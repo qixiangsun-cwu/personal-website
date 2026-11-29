@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="theme-color" content="#eef2f2" />
+<meta name="huxin-build" content="v4.0" />
+<title>湖心 · 一个夏天</title>
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="./src/styles.css?v=4.2" />
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three/build/three.module.js",
+    "three/addons/": "./vendor/three/addons/"
+  }
+}
+</script>
+<script>
+/* 视觉统一：以 1440x900 为设计基准，宽屏等比放大整套 UI。
+   固定 px 的界面在 1920 窗口里会显得小一号，这里把占屏比拉回一致；
+   窄屏（<1100）本来就有 @media 规则，不额外缩小。 */
+(function () {
+  function apply() {
+    var w = window.innerWidth, h = window.innerHeight;
+    var s = w < 1100 ? 1 : Math.min(w / 1440, h / 900);
+    s = Math.max(1, Math.min(1.5, s));
+    document.documentElement.style.setProperty('--ui-scale', s.toFixed(4));
+  }
+  apply();
+  window.addEventListener('resize', apply);
+  window.addEventListener('orientationchange', apply);
+})();
+</script>
+<script>
+/* 启动自检：把「一直转圈 / 点启动没反应」变成看得懂的提示。
+   必须在 module 脚本之前执行 —— file:// 下 module 根本不会加载。 */
+(function () {
+  var shown = false;
+  var esc = function (s) {
+    return String(s).replace(/[&<>]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c];
+    });
+  };
+  var HELP =
+    '<b>请通过本地服务器打开，不要直接双击 index.html。</b>' +
+    '<div>1. 在项目根目录点「启动项目」，或运行 <code>npm start</code></div>' +
+    '<div>2. 双击 <code>湖心/启动.bat</code></div>' +
+    '<div>3. 运行 <code>node 湖心/tools/serve.mjs --open</code>，再打开 <code>http://127.0.0.1:8124</code></div>';
+
+  function paint(title, html) {
+    var l = document.getElementById('loader');
+    var msg = document.getElementById('load-msg');
+    var fix = document.getElementById('load-fix');
+    if (!l || !msg || !fix) return;
+    l.classList.add('failed');
+    msg.textContent = title;
+    fix.innerHTML = html;
+    fix.hidden = false;
+  }
+  function fail(title, html) {
+    if (shown) return;
+    shown = true;
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', function () { paint(title, html); });
+    } else {
+      paint(title, html);
+    }
+  }
+
+  if (location.protocol === 'file:') {
+    fail('这个页面不能用 file:// 打开', HELP);
+    return;
+  }
+
+  window.addEventListener('error', function (e) {
+    var t = e.target;
+    if (t && t !== window && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) {
+      fail('有文件没能加载：' + String(t.src || t.href || '').split('/').pop(),
+        HELP + '<div class="fix-extra">服务已启动的话，按 <code>Ctrl+F5</code> 强制刷新。</div>');
+    } else if (!window.__app && e.message) {
+      fail('启动时出错了', '<div class="fix-extra">' + esc(String(e.message).slice(0, 200)) + '</div>' + HELP);
+    }
+  }, true);
+
+  window.addEventListener('unhandledrejection', function (e) {
+    if (window.__app) return;
+    var m = (e.reason && e.reason.message) || e.reason || '';
+    fail('启动时出错了', '<div class="fix-extra">' + esc(String(m).slice(0, 200)) + '</div>' + HELP);
+  });
+
+  // 资源版本自检：HTML 是新的、CSS/JS 却还是旧缓存时，明确告诉玩家怎么修。
+  // 「两个浏览器显示不一样，一边字号小、快捷键条行数少」多半就是这一个原因。
+  window.addEventListener('load', function () {
+    if (shown) return;
+    var cv = (getComputedStyle(document.documentElement).getPropertyValue('--huxin-css') || '')
+      .trim().replace(/["']/g, '');
+    var jv = window.__huxinJs || '';
+    if (cv === '4.2' && jv === '4.2') return;
+    var what = [];
+    if (cv !== '4.2') what.push('样式表（界面会偏小、快捷键条行数不同）');
+    if (jv !== '4.2') what.push('脚本（新功能会缺失）');
+    fail('有文件用的是旧缓存',
+      '<b>' + what.join('、') + '还是上一版。</b>' +
+      '<div>按 <code>Ctrl+F5</code>（Mac 用 <code>Cmd+Shift+R</code>）强制刷新，或点下面的按钮重新载入。</div>' +
+      '<div class="fix-extra">两个浏览器显示不一样，多半是各自缓存了不同版本的资源；进度不同则是因为存档按浏览器隔离。</div>' +
+      '<div><button id="fix-reload" class="btn">重新载入到最新版</button></div>');
+    var b = document.getElementById('fix-reload');
+    if (b) b.addEventListener('click', function () { location.reload(); });
+  });
+
+  // 兜底：20 秒还没构造出 App，就别再无限转圈了
+  setTimeout(function () {
+    if (!window.__app) {
+      fail('启动超时了', HELP +
+        '<div class="fix-extra">也可能是显卡不支持 WebGL 或浏览器关了硬件加速，按 F12 看控制台报错。</div>');
+    }
+  }, 20000);
+})();
+</script>
+</head>
+<body>
+
+<canvas id="stage"></canvas>
+
+<!-- 屏幕叠加：暖色光晕 + 暗角 -->
+<div id="glow"></div>
+<div id="vignette"></div>
+<div id="warm"></div>
+<div id="shutter"></div>
+
+<!-- 加载 -->
+<div id="loader" class="layer show">
+  <div class="load-inner">
+    <div class="ripple"><i></i><i></i><i></i></div>
+    <p id="load-msg">正在等风停…</p>
+    <div id="load-fix" class="load-fix" hidden></div>
+  </div>
+</div>
+
+<!-- 标题 -->
+<div id="title" class="layer">
+  <div class="title-inner">
+    <div class="sun-mark"></div>
+    <h1>湖 心</h1>
+    <p class="sub">一个夏天，一根竿，一间屋</p>
+    <p class="sub2">24 小时可调的湖光 · 22 种交互 · 14 件模型资产</p>
+    <div class="title-save" id="title-save"></div>
+    <div class="menu">
+      <button id="btn-start" class="btn">坐 下 来</button>
+      <button id="btn-new" class="btn-ghost" hidden>从 头 开 始</button>
+      <button id="btn-help" class="btn-ghost">今 天 能 做 什 么</button>
+      <button id="btn-title-export" class="btn-ghost">导 出 存 档</button>
+    </div>
+    <p class="title-note" id="title-note"></p>
+    <p class="foot">有耳机的话，戴上 · 右上角 VR 圆钮可进头显</p>
+  </div>
+</div>
+
+<!-- 玩法说明 / 交互方式总览 -->
+<div id="help" class="layer dim">
+  <div class="panel wide help-panel">
+    <h2>今天能做什么</h2>
+    <p class="help-lead">核心是钓鱼，整个夏天拆成 <b>22 种交互</b>；木牌上每天给你留三件小事，逛一圈回来鱼情会更好。</p>
+    <div class="help-tabs cat-tabs">
+      <button class="on" data-hl="fish">钓 &amp; 时辰</button>
+      <button data-hl="out">户外 &amp; 发现</button>
+      <button data-hl="in">屋内生活</button>
+      <button data-hl="keep">收藏 &amp; VR</button>
+    </div>
+
+    <div class="help-section on" data-hl="fish">
+      <div class="irow"><span class="inum">01</span><b>钓鱼</b><span>蓄力找甜区，落水选钓点，等浮标，咬钩提竿，收线收下 / 放生前松手「顺势」。</span></div>
+      <div class="irow"><span class="inum">02</span><b>拖动时间</b><span>0–24 小时滑条，天光 / 水色 / 雾 / 室内灯连续变，可 1×/2×/4×/8× 自动流。</span></div>
+      <div class="irow"><span class="inum">06</span><b>撒饵喂鱼 <kbd>R</kbd></b><span>鱼群聚过来，90 秒内咬钩更快、稀有鱼更容易咬。</span></div>
+      <div class="irow"><span class="inum">07</span><b>划船滑向湖心 <kbd>B</kbd></b><span>W/S 划桨、A/D 转舵、Shift 快划，水深影响抛竿距离和稀有度。</span></div>
+      <div class="irow"><span class="inum">09</span><b>泡茶 <kbd>Y</kbd></b><span>青瓷壶、两只杯，喝一口，时辰慢慢走。</span></div>
+      <div class="irow"><span class="inum">16</span><b>换天气 <kbd>N</kbd></b><span>晴 / 薄雾 / 细雨，水色、雾、雨点和鱼情一起变。</span></div>
+    </div>
+
+    <div class="help-section" data-hl="out">
+      <div class="irow"><span class="inum">03</span><b>走动漫游</b><span>鼠标转视角，W A S D 走，Shift 跑，右键一直往前走。</span></div>
+      <div class="irow"><span class="inum">04</span><b>点门 / 用东西</b><span>左键射线点门直接穿；走到灶台、床、桌边按 E 或左键使用。</span></div>
+      <div class="irow"><span class="inum">05</span><b>打水漂 <kbd>G</kbd></b><span>在码头边捡扁石头，跳几下记一下最好的。</span></div>
+      <div class="irow"><span class="inum">08</span><b>采摘 <kbd>Q</kbd></b><span>菜园白菜、岸边野花，摘回来收进采集簿。</span></div>
+      <div class="irow"><span class="inum">12</span><b>岸边电石灯 <kbd>L</kbd></b><span>岸线一排八盏，按一次全亮；入夜自己也会微微亮。</span></div>
+      <div class="irow"><span class="inum">13</span><b>观星 <kbd>O</kbd></b><span>夜里用观星镜认星座，六个记进本子。</span></div>
+      <div class="irow"><span class="inum">14</span><b>放孔明灯 <kbd>K</kbd></b><span>夜里写一句话，灯越过芦苇升到湖心。</span></div>
+    </div>
+
+    <div class="help-section" data-hl="in">
+      <div class="irow"><span class="inum">10</span><b>留声机 <kbd>U</kbd></b><span>湖风 / 细雨 / 虫鸣三张唱片循环。</span></div>
+      <div class="irow"><span class="inum">11</span><b>敲风铃 <kbd>I</kbd></b><span>廊下五根铜管，碰一下响很久。</span></div>
+      <div class="irow"><span class="inum">19</span><b>书柜 · 爷爷的笔记 <kbd>E</kbd></b><span>读过之后稀有鱼更愿意咬钩，笔记会自己泛起微光。</span></div>
+      <div class="irow"><span class="inum">20</span><b>灯与窗帘 <kbd>E</kbd></b><span>门边拉绳开关灯，窗边拉开帘子让白天的光进来。</span></div>
+      <div class="irow"><span class="inum">21</span><b>挂钟 / 木牌 / 照片 / 椅子 <kbd>E</kbd></b><span>挂钟走时辰，木牌写三件委托，墙上照片是一封信，窗边椅子可以坐下。</span></div>
+      <div class="irow"><span class="inum">22</span><b>卧室旧木箱 <kbd>E</kbd></b><span>床尾储物箱锁着，得先在湖里捞到钥匙。</span></div>
+    </div>
+
+    <div class="help-section" data-hl="keep">
+      <div class="irow"><span class="inum">15</span><b>拍明信片 <kbd>P</kbd></b><span>把此刻的时辰、天气、地方和一句话留进相册。</span></div>
+      <div class="irow"><span class="inum">17</span><b>模型资产 <kbd>J</kbd></b><span>14 件 glTF 各在各该在的地方，资产页里可旋转缩放。</span></div>
+      <div class="irow"><span class="inum">18</span><b>VR / WebXR</b><span>右上角 VR 圆钮进头显；没有头显时点开会说明 PCVR / 一体机 / WebXR Emulator。</span></div>
+    </div>
+
+    <div class="help-keys">
+      <span><kbd>X</kbd> 放出鼠标</span>
+      <span><kbd>Esc</kbd> 暂停</span>
+      <span><kbd>Tab</kbd> 图鉴</span>
+      <span><kbd>J</kbd> 手记</span>
+      <span><kbd>H</kbd> 活动条</span>
+      <span><kbd>T</kbd> 下一时辰</span>
+      <span><kbd>F</kbd> 收竿 / 取竿</span>
+    </div>
+    <button class="btn" data-close="help">好</button>
+  </div>
+</div>
+
+<!-- 左侧手记（常驻，自带底色，夜里也看得清） -->
+<aside id="side">
+  <div class="side-head">
+    <div class="st-main">
+      <span id="side-label">清晨</span>
+      <span id="side-clock">06:00</span>
+    </div>
+    <div class="st-day">第 <b>1</b> 天<span id="side-room">屋外</span></div>
+  </div>
+
+  <div class="side-sec">
+    <div class="sec-t">今天 · 木牌上的三件事</div>
+    <div id="side-quests" class="quests"></div>
+  </div>
+
+  <div class="side-sec">
+    <div class="sec-t">这个夏天</div>
+    <div class="goal">
+      <div class="goal-line"><span>图鉴</span><b id="goal-fish">0 / 8</b></div>
+      <div class="goal-line"><span>湖里的东西</span><b id="goal-relic">0 / 5</b></div>
+      <div class="goal-line"><span>鱼篓</span><b id="goal-creel">0 条</b></div>
+      <div class="goal-line"><span>旅程</span><b id="goal-progress">0%</b></div>
+      <div class="progress-track"><i id="goal-bar"></i></div>
+      <div class="goal-tip" id="goal-tip">还有 8 种鱼没见过</div>
+    </div>
+  </div>
+
+  <div class="side-sec">
+    <div class="sec-t">此刻鱼情</div>
+    <div id="side-fish" class="side-fish"></div>
+  </div>
+
+  <div class="side-sec">
+    <div class="sec-t">手边</div>
+    <div id="side-near" class="near-none">走到木屋里看看</div>
+  </div>
+
+  <div class="side-sec grow">
+    <div class="sec-t">最近</div>
+    <ul id="side-log"></ul>
+  </div>
+
+  <div class="side-foot">
+    <kbd>J</kbd> 手记 · <kbd>Tab</kbd> 渔获 · <kbd>左键</kbd> 用 · <kbd>V</kbd> 收起
+  </div>
+</aside>
+
+<!-- HUD -->
+<div id="hud">
+  <div id="hint"></div>
+
+  <!-- 可调时间滑动条：压成一行，标题 + 时钟 + 天气 + 三个按钮 -->
+  <div id="timebar">
+    <div class="tb-row">
+      <span class="tb-title">时辰</span>
+      <b id="tb-clock">06:00</b>
+      <span id="tb-label">清晨</span>
+      <span id="tb-weather-label">晴</span>
+      <div class="tb-actions">
+        <button id="tb-auto">自动 · 1×</button>
+        <button id="tb-weather">换天气</button>
+        <button id="tb-journal">手记 J</button>
+      </div>
+    </div>
+    <input id="time-slider" type="range" min="0" max="24" step="0.05" value="6" aria-label="一天中的时间" />
+    <div class="tb-ticks"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+  </div>
+
+  <!-- 底部工具条：湖畔活动 + 核心快捷键，只占一条边 -->
+  <div id="actbar">
+    <div class="ab-grid" id="ab-grid">
+      <button data-act="skip"><kbd>G</kbd>水漂</button>
+      <button data-act="chum"><kbd>R</kbd>撒饵</button>
+      <button data-act="boat"><kbd>B</kbd>划船</button>
+      <button data-act="gather"><kbd>Q</kbd>采摘</button>
+      <button data-act="tea"><kbd>Y</kbd>泡茶</button>
+      <button data-act="radio"><kbd>U</kbd>留声机</button>
+      <button data-act="chime"><kbd>I</kbd>风铃</button>
+      <button data-act="lantern"><kbd>L</kbd>岸灯</button>
+      <button data-act="stargaze"><kbd>O</kbd>观星</button>
+      <button data-act="wish"><kbd>K</kbd>天灯</button>
+      <button data-act="photo"><kbd>P</kbd>明信片</button>
+      <button data-act="weather"><kbd>N</kbd>天气</button>
+      <button data-act="asset"><kbd>J</kbd>资产</button>
+      <button data-act="cast"><kbd>Tab</kbd>图鉴</button>
+    </div>
+    <div class="ab-foot">
+      <div id="keys">
+        <span><kbd>鼠标</kbd>环顾</span>
+        <span><kbd>WASD</kbd>走 · <kbd>Shift</kbd>跑</span>
+        <span><kbd>左键</kbd>抛竿 / 用</span>
+        <span><kbd>X</kbd>放出鼠标</span>
+        <span><kbd>Esc</kbd>暂停</span>
+        <span><kbd>J</kbd>手记</span>
+        <span><kbd>Tab</kbd>图鉴</span>
+        <span><kbd>T</kbd>时辰</span>
+        <span class="keys-hide"><kbd>H</kbd>隐藏键位</span>
+      </div>
+      <button id="ab-toggle" title="收起活动栏">−</button>
+    </div>
+    <!-- 鼠标自由模式状态条：挂在工具条上沿，工具条换行变高时也不会被压住 -->
+    <div id="mouse-tip">鼠标已放出 · 点上方时辰条 / 底部工具条 / 左侧手记 · 按 <b>X</b> 或点湖面收回</div>
+  </div>
+
+  <div id="cast-bar">
+    <div class="track"><i></i><span class="sweet"></span></div>
+    <div class="scale"><span>近</span><span>甜区 · 抛得更准</span><span>远</span></div>
+  </div>
+
+  <!-- 钓鱼流程步骤条 -->
+  <div id="fish-guide">
+    <div class="fg-steps">
+      <span data-step="cast">蓄力抛竿</span>
+      <span data-step="waiting">等浮标</span>
+      <span data-step="bite">提竿</span>
+      <span data-step="fight">收线</span>
+      <span data-step="landed">收下</span>
+    </div>
+    <div class="fg-info"></div>
+  </div>
+
+  <!-- 划船状态条 -->
+  <div id="boat-hud"><b>湖心 · 船上</b><span id="boat-hud-info">W / S 划桨 · A / D 转舵 · B 回岸</span></div>
+
+  <div id="fight">
+    <div class="top">
+      <span class="fname">上钩了</span>
+      <span class="ftension"><i></i></span>
+    </div>
+    <div class="line"><i></i></div>
+    <div class="hintline">按住左键收线 · 鱼挣扎时松手</div>
+  </div>
+
+  <div id="bite-alert">!</div>
+
+  <div id="catch-card">
+    <div class="cbadge"></div>
+    <div class="cname"></div>
+    <div class="cinfo"></div>
+    <div class="cnote"></div>
+    <div class="cact">左键收进鱼篓 · 右键放回水里</div>
+    <div class="cbtns">
+      <button class="mini" data-catch="keep">收下 · Enter</button>
+      <button class="mini ghost" data-catch="free">放生 · Backspace</button>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+  <div id="activity-note"><h3></h3><p></p><span>点任意处收起</span></div>
+  <div id="reticle"></div>
+</div>
+
+<!-- 渔获 / 图鉴 -->
+<div id="catalog" class="layer dim">
+  <div class="panel wide">
+    <div class="cat-head">
+      <h2>渔获</h2>
+      <div class="cat-tabs">
+        <button class="on" data-tab="creel">鱼篓</button>
+        <button data-tab="fish">图鉴</button>
+        <button data-tab="relic">湖里的东西</button>
+      </div>
+      <button class="x" data-close="catalog">×</button>
+    </div>
+    <div id="cat-sub"></div>
+    <div id="cat-grid"></div>
+  </div>
+</div>
+
+<!-- 湖畔手记：今日 / 玩法 / 资产 / 收藏 / 印记 -->
+<div id="journal" class="layer dim">
+  <div class="panel wide journal-panel">
+    <div class="cat-head">
+      <h2>湖畔手记</h2>
+      <div class="cat-tabs" id="j-tabs">
+        <button class="on" data-jtab="today">今日</button>
+        <button data-jtab="acts">玩法</button>
+        <button data-jtab="assets">模型资产</button>
+        <button data-jtab="album">收藏</button>
+        <button data-jtab="badges">印记</button>
+      </div>
+      <button class="x" data-close="journal">×</button>
+    </div>
+    <div id="j-body"></div>
+    <div id="j-assets" hidden>
+      <div class="ja-left">
+        <canvas id="asset-canvas"></canvas>
+        <p id="asset-caption">拖动旋转 · 滚轮缩放</p>
+      </div>
+      <div class="ja-right"><div id="asset-list"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- 灶台 -->
+<div id="cook" class="layer dim">
+  <div class="panel">
+    <h2>灶台</h2>
+    <p class="tip" id="cook-tip">火已经生起来了。挑一条鱼下锅。</p>
+    <div id="cook-list"></div>
+    <button class="btn-ghost" data-close="cook">算了</button>
+  </div>
+</div>
+
+<!-- 信件 / 旧物 -->
+<div id="letter" class="layer dim">
+  <div class="paper">
+    <div class="glyph"></div>
+    <h3></h3>
+    <p></p>
+    <button class="btn-ghost" data-close="letter">收 起 来</button>
+  </div>
+</div>
+
+<!-- 结局 -->
+<div id="ending" class="layer">
+  <div class="ending-inner">
+    <div class="glyph-big"></div>
+    <h1 id="end-title"></h1>
+    <p id="end-text"></p>
+    <div id="end-summary" class="end-summary"></div>
+    <div class="menu">
+      <button id="btn-again" class="btn">再 坐 一 会</button>
+      <button id="btn-ending-title" class="btn-ghost">回 到 湖 心 首 页</button>
+    </div>
+  </div>
+</div>
+
+<!-- 暂停 -->
+<div id="pause" class="layer dim">
+  <div class="panel">
+    <h2>停一会儿</h2>
+    <p class="tip" id="pause-tip">水面还在动。</p>
+    <p class="tip mouse-tip-line">想点上方时辰条或底部工具条？继续后按 <kbd>X</kbd> 放出鼠标。</p>
+    <button class="btn" data-close="pause">继续</button>
+    <div class="pause-extra">
+      <button class="btn-ghost" id="btn-export">导出存档备份</button>
+      <button class="btn-ghost" id="btn-import">导入存档</button>
+      <input type="file" id="import-file" accept="application/json" hidden />
+      <button class="btn-ghost" id="btn-reset">把图鉴擦干净（重来）</button>
+    </div>
+    <div class="pause-exit">
+      <button class="btn-ghost" id="btn-quit">保存并回到标题页</button>
+      <button class="btn-ghost" id="btn-exit">结束并退出</button>
+    </div>
+  </div>
+</div>
+
+<!-- 结束 / 退出收尾页 -->
+<div id="bye" class="layer">
+  <div class="bye-inner">
+    <div class="sun-mark"></div>
+    <h1>先 到 这 儿</h1>
+    <p>水面还在动，风也还在。<br />这一程已经记下来了。</p>
+    <div id="bye-summary" class="end-summary"></div>
+    <p class="bye-note">现在可以关掉这个标签页；存档已经保存在本机。</p>
+    <div class="menu">
+      <button id="btn-bye-title" class="btn-ghost">再 回 湖 心 首 页</button>
+      <button id="btn-bye-close" class="btn-ghost">关 闭 页 面</button>
+    </div>
+  </div>
+</div>
+
+<div id="fade"></div>
+
+<!-- WebXR 说明卡：没有头显的设备也要能看见 WebXR、能演示、能讲清取舍 -->
+<div id="xr-guide" class="layer dim">
+  <div class="panel wide xr-panel">
+    <h2>在头显里看这个湖</h2>
+    <p class="help-lead">本项目是完整的 <b>WebXR 沉浸式模式</b>：相机姿态交给头显，双手柄各管一半动作，桌面窗口同步镜像。当前设备没有检测到 VR 头显，下面三种方式都能把这一面展示出来。</p>
+    <div class="ilist">
+      <div class="irow"><span class="inum">01</span><b>PCVR（推荐）</b><span>Quest Link / Air Link / SteamVR 连上电脑，用 Chrome 或 Edge 打开 <code>http://127.0.0.1:8124</code>；右上角 VR 圆钮变成实色后点它进入会话。</span></div>
+      <div class="irow"><span class="inum">02</span><b>一体机</b><span>USB 连电脑后执行 <code>adb reverse tcp:8124 tcp:8124</code>，头显浏览器打开 <code>http://localhost:8124</code>；或把项目部署到任意 https 站点（WebXR 要求安全上下文）。</span></div>
+      <div class="irow"><span class="inum">03</span><b>没有设备也能验</b><span>Chrome 安装 <b>WebXR API Emulator</b> 扩展，选一个虚拟头显和双手柄，右上角圆钮即可进入会话；<code>node .test/verify-xr.js</code> 会跑一遍可复现的会话冒烟并留下截图。</span></div>
+    </div>
+    <h3 class="xr-sub">头显里怎么操作</h3>
+    <div class="keys">
+      <span><kbd>左摇杆</kbd> 走动</span>
+      <span><kbd>右摇杆</kbd> 45° 快速转向</span>
+      <span><kbd>扳机</kbd> 抛竿 / 收线 / 收鱼</span>
+      <span><kbd>侧握</kbd> 用东西 / 放生</span>
+      <span><kbd>A / B</kbd> 收放竿 / 坐下</span>
+      <span><kbd>X / Y</kbd> 换时辰 / 声音</span>
+      <span><kbd>右手指向门</kbd> 直接穿过去</span>
+      <span><kbd>摘下头显</kbd> 自动回到暂停页</span>
+    </div>
+    <p class="tip"><b>取舍说明</b>：头显里看不到 DOM，所以桌面那套纸感 HUD 会换成一块柔和跟随视野的 Canvas 画板；为保住双目帧率，进入会话会临时关掉实时阴影、收敛 8 盏石灯的独立点光源、雨点减半，并开启舒适隧道（移动时收窄视野）。鱼竿挂右手柄、咬钩与上岸有震动反馈。桌面版和头显版是<b>同一份场景、同一份存档</b>，不是两个 demo。</p>
+    <button class="btn" data-close="xr-guide">知 道 了</button>
+  </div>
+</div>
+
+<button id="xr-btn" title="进入 VR">VR</button>
+
+<script type="module" src="./src/main.js?v=4.2"></script>
+</body>
+</html>

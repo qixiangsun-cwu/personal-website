@@ -1,0 +1,1989 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>京剧-脸谱VR小馆</title>
+<!--
+  ============================================================
+   VR 红色古风 · 京剧场馆（与脸谱小馆互通的第二座场馆）
+  ------------------------------------------------------------
+   1. 场景：红色戏楼、台口、守旧、出将入相、一桌二椅、台下八仙桌长凳
+   2. 三部剧目：《霸王别姬》《龙凤呈祥》《铡美案》
+   3. 每部戏按“生、旦、净、末、丑”五个行当各塑一个静态角色
+   4. 点击角色弹出“行当 + 剧中人 + 历史依据 + 表演要点”介绍
+   5. 全部为静态模型：不播放动画、不使用视频、不使用任何动画系统
+   6. 依赖：本地 assets/lib/aframe.min.js（断网可用），无任何 CDN
+  ============================================================
+-->
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #1a0303;
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+  }
+  canvas { cursor: grab; }
+  body.dragging canvas { cursor: grabbing; }
+  body.hover canvas { cursor: pointer; }
+
+  /* ===================== 开始界面 ===================== */
+  #start-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 300;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background:
+      radial-gradient(circle at 50% 40%, rgba(140, 24, 24, 0.55), transparent 60%),
+      linear-gradient(180deg, #2b0505, #120202 70%, #2b0505);
+  }
+  #start-screen::before {
+    content: "";
+    position: absolute;
+    inset: 18px;
+    border: 2px solid rgba(201, 162, 75, 0.55);
+    border-radius: 6px;
+    pointer-events: none;
+  }
+  #start-screen.hidden { display: none; }
+  #start-screen h1 {
+    margin: 0;
+    font-family: "STKaiti", "KaiTi", "Songti SC", serif;
+    font-size: 60px;
+    letter-spacing: 12px;
+    color: #e8c87a;
+    text-shadow: 0 0 28px rgba(201, 162, 75, 0.55);
+  }
+  #start-screen h2 {
+    margin: 8px 0 26px;
+    font-family: "STKaiti", "KaiTi", serif;
+    font-size: 20px;
+    font-weight: normal;
+    letter-spacing: 8px;
+    color: #c9a24b;
+  }
+  #start-screen p {
+    max-width: 620px;
+    margin: 0 0 30px;
+    font-size: 14px;
+    line-height: 2;
+    text-align: center;
+    color: #d8c3a0;
+  }
+  #btn-enter {
+    padding: 13px 52px;
+    font-size: 18px;
+    letter-spacing: 8px;
+    color: #2a0404;
+    background: linear-gradient(180deg, #e8c87a, #b08a35);
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    box-shadow: 0 0 24px rgba(201, 162, 75, 0.35);
+  }
+  #btn-enter:hover { filter: brightness(1.1); }
+
+  /* ===================== 顶部控制条 ===================== */
+  #ui-bar {
+    position: fixed;
+    top: 58px;
+    right: 14px;
+    z-index: 100;
+    display: none;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 620px;
+    gap: 10px;
+  }
+  #ui-bar.show { display: flex; }
+  #ui-bar.collapsed { display: none; }
+
+  /* 操作栏收起 / 展开按钮 */
+  #ui-toggle {
+    position: fixed;
+    top: 14px;
+    right: 14px;
+    z-index: 101;
+    display: none;
+    padding: 8px 16px;
+    font-size: 13px;
+    letter-spacing: 1px;
+    color: #f0ddb4;
+    background: rgba(70, 12, 12, 0.85);
+    border: 1px solid #a8843c;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  #ui-toggle.show { display: block; }
+  #ui-toggle:hover { background: rgba(110, 22, 22, 0.95); }
+  .ui-btn {
+    padding: 8px 16px;
+    font-size: 13px;
+    letter-spacing: 1px;
+    color: #f0ddb4;
+    background: rgba(70, 12, 12, 0.85);
+    border: 1px solid #a8843c;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .ui-btn:hover { background: rgba(110, 22, 22, 0.95); }
+
+  /* ===================== 剧目选择（左侧竖排） ===================== */
+  #play-bar {
+    position: fixed;
+    top: 74px;
+    left: 14px;
+    transform: none;
+    z-index: 100;
+    display: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px 12px;
+    background: rgba(36, 6, 6, 0.88);
+    border: 1px solid #a8843c;
+    border-radius: 6px;
+  }
+  #play-bar.show { display: flex; }
+  #play-bar .label {
+    font-size: 13px;
+    letter-spacing: 2px;
+    color: #c9a24b;
+    text-align: center;
+  }
+  .play-btn {
+    padding: 8px 18px;
+    font-size: 14px;
+    letter-spacing: 2px;
+    color: #e6d3ac;
+    background: rgba(92, 15, 15, 0.9);
+    border: 1px solid #7a1414;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .play-btn:hover { background: #7a1414; }
+  .play-btn.active {
+    color: #2a0404;
+    background: linear-gradient(180deg, #e8c87a, #b08a35);
+    border-color: #e8c87a;
+  }
+
+  /* ===================== 剧目简介卡 ===================== */
+  #play-intro {
+    position: fixed;
+    left: 14px;
+    top: 268px;
+    max-height: calc(100vh - 290px);
+    overflow-y: auto;
+    z-index: 100;
+    display: none;
+    width: 260px;
+    padding: 16px 18px;
+    font-size: 13px;
+    line-height: 1.9;
+    color: #e6d3ac;
+    background: rgba(36, 6, 6, 0.9);
+    border: 1px solid #a8843c;
+    border-radius: 6px;
+  }
+  #play-intro.show { display: block; }
+  #play-intro h3 {
+    margin: 0 0 8px;
+    font-family: "STKaiti", "KaiTi", serif;
+    font-size: 20px;
+    letter-spacing: 3px;
+    color: #e8c87a;
+  }
+  #play-intro .meta {
+    margin: 0 0 8px;
+    font-size: 12px;
+    color: #c9a24b;
+  }
+  #play-intro p { margin: 0 0 8px; }
+  #play-intro .roles { color: #ffd24a; font-size: 12.5px; }
+
+  /* ===================== 角色介绍弹窗 ===================== */
+  #popup-mask {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(10, 2, 2, 0.72);
+  }
+  #popup-mask.show { display: flex; }
+  #popup-panel {
+    width: 560px;
+    max-width: 90vw;
+    max-height: 80vh;
+    overflow-y: auto;
+    padding: 26px 30px;
+    background: linear-gradient(180deg, #5c0f0f, #2b0505);
+    border: 2px solid #c9a24b;
+    border-radius: 6px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.65);
+  }
+  #popup-title {
+    margin: 0 0 14px;
+    font-family: "STKaiti", "KaiTi", serif;
+    font-size: 24px;
+    letter-spacing: 4px;
+    color: #e8c87a;
+    border-bottom: 1px solid rgba(201, 162, 75, 0.55);
+    padding-bottom: 10px;
+  }
+  #popup-body {
+    font-size: 14.5px;
+    line-height: 2;
+    color: #f3e3bd;
+    white-space: pre-line;
+  }
+  #popup-close {
+    display: block;
+    width: 100%;
+    margin-top: 18px;
+    padding: 10px 0;
+    font-size: 15px;
+    letter-spacing: 4px;
+    color: #2a0404;
+    background: linear-gradient(180deg, #e0bc6e, #b08a35);
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+
+  /* ===================== 交互说明面板 ===================== */
+  #help-mask {
+    position: fixed;
+    inset: 0;
+    z-index: 210;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(10, 2, 2, 0.72);
+  }
+  #help-mask.show { display: flex; }
+  #help-panel {
+    width: 560px;
+    max-width: 90vw;
+    max-height: 80vh;
+    overflow-y: auto;
+    padding: 26px 30px;
+    background: linear-gradient(180deg, #5c0f0f, #2b0505);
+    border: 2px solid #c9a24b;
+    border-radius: 6px;
+  }
+  #help-panel h2 {
+    margin: 0 0 14px;
+    font-family: "STKaiti", "KaiTi", serif;
+    font-size: 24px;
+    letter-spacing: 4px;
+    color: #e8c87a;
+    border-bottom: 1px solid rgba(201, 162, 75, 0.55);
+    padding-bottom: 10px;
+  }
+  #help-panel p {
+    font-size: 14.5px;
+    line-height: 2;
+    color: #f3e3bd;
+    white-space: pre-line;
+  }
+  #help-close {
+    display: block;
+    width: 100%;
+    margin-top: 18px;
+    padding: 10px 0;
+    font-size: 15px;
+    letter-spacing: 4px;
+    color: #2a0404;
+    background: linear-gradient(180deg, #e0bc6e, #b08a35);
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+
+  /* ===================== 隧道视野 ===================== */
+  #tunnel {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.18s linear;
+    box-shadow: inset 0 0 150px 70px rgba(0, 0, 0, 0.88);
+  }
+
+  /* ===================== 提示 ===================== */
+  #hint {
+    position: fixed;
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%);
+    z-index: 100;
+    display: none;
+    padding: 7px 18px;
+    font-size: 12.5px;
+    color: #d8c3a0;
+    background: rgba(20, 4, 4, 0.72);
+    border: 1px solid rgba(201, 162, 75, 0.45);
+    border-radius: 20px;
+    white-space: nowrap;
+  }
+  #hint.show { display: block; }
+
+  #toast {
+    position: fixed;
+    top: 72px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 260;
+    display: none;
+    max-width: 80vw;
+    padding: 10px 18px;
+    font-size: 13px;
+    line-height: 1.7;
+    color: #f3e3bd;
+    background: rgba(36, 6, 6, 0.95);
+    border: 1px solid #c9a24b;
+    border-radius: 6px;
+    text-align: center;
+  }
+  #toast.show { display: block; }
+</style>
+</head>
+<body>
+
+<!-- ===================== 开始界面 ===================== -->
+<div id="start-screen">
+  <h1>京剧-脸谱VR小馆</h1>
+  <h2>红 色 古 风 · 戏 楼 三 绝</h2>
+  <p>
+    这里是脸谱小馆隔壁的戏楼。台上按“生、旦、净、末、丑”五行当立着五个人物，
+    台下摆着八仙桌与吧凳。<br>
+    请在顶部选择《霸王别姬》《龙凤呈祥》或《铡美案》，
+    台上随即换戏、换人、换站位；点击任何一位角色，可查看其行当、剧中身份与历史依据。
+  </p>
+  <button id="btn-enter">进 入 戏 楼</button>
+</div>
+
+<!-- ===================== 顶部控制条 ===================== -->
+<button id="ui-toggle">收起操作栏 ▴</button>
+<div id="ui-bar">
+  <button id="btn-back" class="ui-btn">← 返回京剧-脸谱VR小馆</button>
+  <button id="btn-reset" class="ui-btn">重置视角</button>
+  <button id="btn-help" class="ui-btn">交互说明</button>
+  <button id="btn-seated" class="ui-btn">站立 1.60m</button>
+  <button id="btn-gaze" class="ui-btn">注视选择 关</button>
+  <button id="btn-quality" class="ui-btn">画质 高</button>
+  <button id="btn-music" class="ui-btn">音乐 关</button>
+</div>
+
+<!-- ===================== 剧目选择 ===================== -->
+<div id="play-bar">
+  <span class="label">剧 目</span>
+  <button class="play-btn" data-play="bawang">霸王别姬</button>
+  <button class="play-btn" data-play="longfeng">龙凤呈祥</button>
+  <button class="play-btn" data-play="zhamei">铡美案</button>
+</div>
+
+<!-- ===================== 剧目简介 ===================== -->
+<div id="play-intro">
+  <h3 id="intro-title">请选择剧目</h3>
+  <div class="meta" id="intro-meta"></div>
+  <p id="intro-text"></p>
+  <div class="roles" id="intro-roles"></div>
+</div>
+
+<!-- ===================== 角色介绍弹窗 ===================== -->
+<div id="popup-mask">
+  <div id="popup-panel">
+    <h2 id="popup-title"></h2>
+    <div id="popup-body"></div>
+    <button id="popup-close">关 闭</button>
+  </div>
+</div>
+
+<div id="help-mask">
+  <div id="help-panel">
+    <h2>交互说明 · 两馆总清单</h2>
+    <p>【两馆通用】
+移动：W A S D（VR 中可用手柄摇杆或传送）
+转向：按住鼠标左键拖动；Q / E 与 VR 摇杆 45° 快速转身
+推拉：鼠标滚轮沿视线前后移动
+瞬移：点击地面任意位置
+点选：点击台上角色或台下观众均可多段对话；VR 手柄激光射线可直接点选
+注视选择：开启后视线停留 1.5 秒即触发
+坐姿：顶部按钮切换 1.15m / 1.60m 视点
+落座：点击八仙桌或吧凳，自动移动到座位并切换坐姿视角
+画质：高 / 低 切换渲染像素比
+音乐：开 / 关 背景音乐（需本地 bgm.mp3）
+重置视角：回到入口初始位置
+操作栏：右上角可收起 / 展开，收起后画面更干净
+
+【脸谱展馆】
+点击八张脸谱：人物生平、色彩寓意与代表剧目
+点击入口讲解员：6 段讲解循环，每点一次讲下一段
+按住盆栽拖动（VR 扳机抓取），松手放下
+后墙公告板：八色脸谱寓意；点击馆内门匾前往戏楼
+
+【戏楼】
+左侧剧目栏：切换《霸王别姬》《龙凤呈祥》《铡美案》，台上换戏、换人、换站位
+点击台上 15 位角色（三出戏 × 生旦净末丑）：先听角色台词，再看行当、剧情与历史依据
+点击台下 6 位观众：每人 3 段观戏闲谈，逐段循环
+点击八仙桌或吧凳：自动落座，切到 1.15m 坐姿视角
+台口左侧返回门：注视停留 2 秒（或点击）回到脸谱展馆
+
+【舒适度】
+默认传送移动；45° 快速转身；移动时隧道视野；10 分钟休息提醒
+
+【总结】
+两馆一体：脸谱展馆看八张三国脸谱、听讲解员六段讲解、抓盆栽、读八色公告板；
+穿过门匾进入戏楼，选三出经典剧目，看十五位角色登台，与台上角色、台下六位观众逐段对话，点击桌椅落座观戏；
+全部为静态模型与 DOM 弹窗，支持键鼠、注视、坐姿与 VR 手柄多条交互通路。</p>
+    <button id="help-close">关 闭</button>
+  </div>
+</div>
+
+<div id="hint">WASD 移动 · 鼠标拖拽转向 · 滚轮推拉 · 点击地面瞬移 · 点击角色看介绍 · VR 手柄可直接点选</div>
+<div id="tunnel"></div>
+<div id="toast"></div>
+
+<!-- ============================ A-Frame 场景 ============================ -->
+<a-scene
+  background="color: #120202"
+  fog="type: exponential; color: #1a0303; density: 0.012"
+  renderer="antialias: true; colorManagement: true; physicallyCorrectLights: false; toneMapping: ACESFilmic; exposure: 0.85"
+  vr-mode-ui="enabled: true">
+
+  <!-- ========== 本地模型资源（pottedPlant.glb 原样加载，不改材质/网格/缩放） ========== -->
+  <a-assets>
+    <a-asset-item id="potted-plant" src="assets/models/pottedPlant.glb"></a-asset-item>
+    <!-- 观众模型（原样加载，仅摆放；不播放模型自带的任何动画） -->
+    <a-asset-item id="aud-female-b" src="assets/models/character-female-b.glb"></a-asset-item>
+    <a-asset-item id="aud-female-c" src="assets/models/character-female-c.glb"></a-asset-item>
+    <a-asset-item id="aud-female-d" src="assets/models/character-female-d.glb"></a-asset-item>
+    <a-asset-item id="aud-female-e" src="assets/models/character-female-e.glb"></a-asset-item>
+    <a-asset-item id="aud-female-f" src="assets/models/character-female-f.glb"></a-asset-item>
+    <a-asset-item id="aud-male-d"   src="assets/models/character-male-d.glb"></a-asset-item>
+    <!-- 观众席座位：吧凳模型原样加载 -->
+    <a-asset-item id="stool-bar-square" src="assets/models/stoolBarSquare.glb"></a-asset-item>
+  </a-assets>
+
+  <!-- ========== 相机（rig 移动 + cam 转向） ========== -->
+  <a-entity id="rig" position="0 0 0.5" theater-mover>
+    <a-entity id="cam"
+              camera="fov: 70; near: 0.1; far: 120; active: true"
+              position="0 1.6 0"
+              look-controls="pointerLockEnabled: false; reverseMouseDrag: false">
+      <a-entity id="gaze-cursor" visible="false" position="0 0 -1"></a-entity>
+    </a-entity>
+  </a-entity>
+
+  <!-- ========== 鼠标射线（拾取角色、地面、门） ========== -->
+  <a-entity id="mouse-cursor"
+            cursor="rayOrigin: mouse"
+            raycaster="objects: .clickable, .floorTarget; far: 60; interval: 80"></a-entity>
+
+  <!-- ========== VR 手柄激光 ========== -->
+  <a-entity id="leftHand" laser-controls="hand: left"
+            raycaster="objects: .clickable, .floorTarget; far: 40"
+            line="color: #ffd24a; opacity: 0.85"></a-entity>
+  <a-entity id="rightHand" laser-controls="hand: right"
+            raycaster="objects: .clickable, .floorTarget; far: 40"
+            line="color: #ffd24a; opacity: 0.85"></a-entity>
+
+  <!-- ========== 灯光 ========== -->
+  <a-entity light="type: ambient; color: #ffd9a0; intensity: 0.40"></a-entity>
+  <a-entity light="type: point; color: #ffd9a0; intensity: 0.95; distance: 30; decay: 1.2"
+            position="0 6.2 -9"></a-entity>
+  <a-entity light="type: point; color: #ff9d6b; intensity: 0.22; distance: 24; decay: 1.4"
+            position="-7 6.2 2"></a-entity>
+  <a-entity light="type: point; color: #ff9d6b; intensity: 0.22; distance: 24; decay: 1.4"
+            position="7 6.2 2"></a-entity>
+
+  <!-- ========== 展厅 / 戏楼 ========== -->
+  <a-entity id="theater-room"></a-entity>
+
+  <!-- ========== 舞台 ========== -->
+  <a-entity id="stage-root"></a-entity>
+
+  <!-- ========== 角色容器（选择剧目后填充） ========== -->
+  <a-entity id="actors-root"></a-entity>
+
+  <!-- ========== 台下观众席（桌椅） ========== -->
+  <a-entity id="audience-root"></a-entity>
+
+  <!-- ========== 盆栽摆件（pottedPlant.glb 原封不动导入，只摆放位置） ========== -->
+  <a-entity id="plants-root">
+    <a-entity class="potted-plant" gltf-model="#potted-plant" position="-5.9 0 -6.6" scale="2.5 2.5 2.5"></a-entity>
+    <a-entity class="potted-plant" gltf-model="#potted-plant" position="5.9 0 -6.6" scale="2.5 2.5 2.5"></a-entity>
+    <a-entity class="potted-plant" gltf-model="#potted-plant" position="-9.4 0 8.4" scale="2.5 2.5 2.5"></a-entity>
+    <a-entity class="potted-plant" gltf-model="#potted-plant" position="9.4 0 8.4" scale="2.5 2.5 2.5"></a-entity>
+  </a-entity>
+
+  <!-- ========== 台下观众（6 位，分别站在每一组桌椅之前，面向戏台） ========== -->
+  <a-entity id="audience-people">
+    <a-entity class="audience-person clickable" gltf-model="#aud-female-b" position="-6 0 -4.15"   rotation="0 180 0" scale="2.2 2.2 2.2"></a-entity>
+    <a-entity class="audience-person clickable" gltf-model="#aud-female-c" position="6 0 -4.15"    rotation="0 180 0" scale="2.2 2.2 2.2"></a-entity>
+    <a-entity class="audience-person clickable" gltf-model="#aud-female-d" position="-2.8 0 -4.15" rotation="0 180 0" scale="2.2 2.2 2.2"></a-entity>
+    <a-entity class="audience-person clickable" gltf-model="#aud-female-e" position="2.8 0 -4.15"  rotation="0 180 0" scale="2.2 2.2 2.2"></a-entity>
+    <a-entity class="audience-person clickable" gltf-model="#aud-female-f" position="-6 0 -0.15"   rotation="0 180 0" scale="2.2 2.2 2.2"></a-entity>
+    <a-entity class="audience-person clickable" gltf-model="#aud-male-d"   position="6 0 -0.15"    rotation="0 180 0" scale="2.2 2.2 2.2"></a-entity>
+  </a-entity>
+
+  <!-- ========== 返回门（入口左侧） ========== -->
+  <a-entity id="back-door"></a-entity>
+</a-scene>
+
+<script src="assets/models/embedded-models.js"></script>
+<script src="assets/lib/aframe.min.js"></script>
+<script>
+/* ============================================================
+   一、基础常量与全局工具
+   ============================================================ */
+var STAGE = { top: 0.6, width: 11, depth: 5.6, frontZ: -7.2, backZ: -12.8, centerZ: -10 };
+var FIRST_PERSON = { x: 0, y: 1.6, z: 0.5 };
+var ROOM = { minX: -10.8, maxX: 10.8, minZ: -6.4, maxZ: 9.2 };
+
+/* 统一取场景元素 */
+var sceneEl = document.querySelector('a-scene');
+
+/* 通用：创建子几何体（全部低分段，控制三角面）
+   注意：a-cylinder 的 radius-top / radius-bottom 在 setAttribute 时不会映射到 geometry，
+   半径会回落到默认 1 米并生成巨大圆盘，因此全场景统一只用 radius 明确的圆柱。 */
+function part(parent, tag, attrs) {
+  var el = document.createElement(tag);
+  for (var k in attrs) { el.setAttribute(k, attrs[k]); }
+  parent.appendChild(el);
+  el.classList.add('clickable');
+  return el;
+}
+
+/* 球体快捷函数：默认 10×6 分段 */
+function sph(parent, x, y, z, r, sx, sy, sz, color, extra) {
+  var a = {
+    position: x + ' ' + y + ' ' + z,
+    radius: r,
+    'segments-width': '10',
+    'segments-height': '6',
+    color: color
+  };
+  if (sx !== 1 || sy !== 1 || sz !== 1) { a.scale = sx + ' ' + sy + ' ' + sz; }
+  if (extra) { for (var k in extra) { a[k] = extra[k]; } }
+  return part(parent, 'a-sphere', a);
+}
+
+/* 长方体快捷函数 */
+function bx(parent, x, y, z, w, h, d, color, rz) {
+  var a = { position: x + ' ' + y + ' ' + z, width: w, height: h, depth: d, color: color };
+  if (rz) { a.rotation = '0 0 ' + rz; }
+  return part(parent, 'a-box', a);
+}
+
+/* 圆柱快捷函数 */
+function cyl(parent, x, y, z, r, h, color, seg) {
+  return part(parent, 'a-cylinder', {
+    position: x + ' ' + y + ' ' + z,
+    radius: r, height: h,
+    'segments-radial': seg || '12',
+    color: color
+  });
+}
+
+/* ============================================================
+   二、Canvas 纹理：守旧、匾额、出将入相、角色名牌
+   （全部本地生成，不依赖任何外部图片）
+   ============================================================ */
+function makeLabel(text, w, h, opts) {
+  opts = opts || {};
+  var c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  var ctx = c.getContext('2d');
+
+  if (opts.bg) {
+    ctx.fillStyle = opts.bg;
+    ctx.fillRect(0, 0, w, h);
+  }
+  if (opts.border) {
+    ctx.strokeStyle = opts.border;
+    ctx.lineWidth = Math.max(4, Math.round(h * 0.03));
+    ctx.strokeRect(ctx.lineWidth / 2, ctx.lineWidth / 2, w - ctx.lineWidth, h - ctx.lineWidth);
+  }
+  if (opts.frame) {
+    ctx.strokeStyle = opts.frame;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(w * 0.045, h * 0.08, w * 0.91, h * 0.84);
+  }
+
+  ctx.fillStyle = opts.fg || '#e8c87a';
+  ctx.font = 'bold ' + (opts.size || Math.round(h * 0.42)) +
+             'px "KaiTi", "STKaiti", "Songti SC", serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, w / 2, h / 2 + (opts.dy || 0));
+
+  return c.toDataURL();
+}
+
+/* 守旧（舞台底幕）：红底金纹 + 剧目名 */
+function makeBackdrop(title) {
+  var c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 512;
+  var ctx = c.getContext('2d');
+
+  /* 红底渐变 */
+  var grad = ctx.createLinearGradient(0, 0, 0, 512);
+  grad.addColorStop(0, '#7a1414');
+  grad.addColorStop(0.5, '#5c0f0f');
+  grad.addColorStop(1, '#3a0808');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 1024, 512);
+
+  /* 金色外框 */
+  ctx.strokeStyle = '#c9a24b';
+  ctx.lineWidth = 14;
+  ctx.strokeRect(24, 24, 976, 464);
+  ctx.lineWidth = 3;
+  ctx.strokeRect(48, 48, 928, 416);
+
+  /* 四角团花 */
+  [[90, 90], [934, 90], [90, 422], [934, 422]].forEach(function (p) {
+    ctx.strokeStyle = 'rgba(201,162,75,0.55)';
+    ctx.lineWidth = 3;
+    for (var r = 18; r <= 42; r += 12) {
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(p[0], p[1], 8, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(201,162,75,0.6)';
+    ctx.fill();
+  });
+
+  /* 中央戏名 */
+  ctx.fillStyle = '#e8c87a';
+  ctx.font = 'bold 92px "KaiTi", "STKaiti", serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(title, 512, 236);
+
+  ctx.fillStyle = 'rgba(201,162,75,0.85)';
+  ctx.font = '28px "KaiTi", serif';
+  ctx.fillText('京 剧 舞 台 · 生 旦 净 末 丑', 512, 330);
+
+  return c.toDataURL();
+}
+
+/* 竖排文字（出将 / 入相 / 楹联） */
+function makeVerticalLabel(text, w, h, opts) {
+  opts = opts || {};
+  var c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  var ctx = c.getContext('2d');
+
+  if (opts.bg) {
+    ctx.fillStyle = opts.bg;
+    ctx.fillRect(0, 0, w, h);
+  }
+  ctx.strokeStyle = opts.frame || '#c9a24b';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(10, 10, w - 20, h - 20);
+
+  ctx.fillStyle = opts.fg || '#e8c87a';
+  ctx.font = 'bold ' + (opts.size || Math.round(w * 0.5)) + 'px "KaiTi", serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  var chars = text.split('');
+  var step = (h - 80) / chars.length;
+  for (var i = 0; i < chars.length; i++) {
+    ctx.fillText(chars[i], w / 2, 55 + step * i + step / 2);
+  }
+  return c.toDataURL();
+}
+
+/* ============================================================
+   三、剧目数据（三部戏 × 生旦净末丑）
+   每个角色：role 行当 / name 剧中人 / face 脸色 / robe 袍色
+            hat 盔帽样式 / beard 髯口 / desc 历史与表演介绍
+   ============================================================ */
+var PLAYS = {
+  bawang: {
+    title: '霸王别姬',
+    meta: '梅派代表作 · 1922 年梅兰芳、杨小楼合作演出',
+    intro: '楚汉相争，项羽兵败垓下，四面楚歌。虞姬在帐中为项羽舞剑解忧，随后自刎，成全霸王突围。'
+         + '全剧以旦角的剑舞与南梆子唱段最为著名。',
+    rolesText: '生：韩信　旦：虞姬　净：项羽　末：项伯　丑：马童',
+    actors: [
+      {
+        role: '生', name: '韩信', pos: [-3.2, -8.4],
+        face: '#f0d3b4', robe: '#1f4e79', hat: 'helmet', beard: false, costume: 'armor',
+        desc: '行当：老生。\n'
+            + '剧中身份：刘邦麾下大将，奉命在九里山设十面埋伏，围困项羽。\n'
+            + '历史依据：韩信为淮阴人，秦末汉初名将，事见《史记·淮阴侯列传》，'
+            + '垓下之战中统率汉军主力。\n'
+            + '表演要点：以唱念与沉稳身段为主，戴帅盔、扎靠，体现统帅气度。'
+      },
+      {
+        role: '旦', name: '虞姬', pos: [0, -8.1],
+        face: '#f7e6d6', robe: '#d4a72c', hat: 'phoenix', beard: false,
+        desc: '行当：青衣 / 花衫。\n'
+            + '剧中身份：项羽的宠姬，垓下被围时帐中舞剑，唱“看大王在帐中和衣睡稳”后自刎。\n'
+            + '历史依据：《史记·项羽本纪》载“有美人名虞，常幸从”。\n'
+            + '作品依据：1922 年梅兰芳与杨小楼合作演出《霸王别姬》，梅兰芳饰虞姬，'
+            + '剑舞与南梆子唱段成为梅派经典。\n'
+            + '扮相：如意冠、鱼鳞甲、黄帔，手持双剑。'
+      },
+      {
+        role: '净', name: '项羽', pos: [3.2, -8.4],
+        face: '#2b2b2b', robe: '#1a1a1a', hat: 'helmet', beard: true, costume: 'armor',
+        paint: '#2b2b2b', desc: '行当：净（勾脸武生）。\n'
+            + '剧中身份：西楚霸王，巨鹿之战破秦军主力，垓下兵败后自刎乌江。\n'
+            + '历史依据：项羽事见《史记·项羽本纪》，为秦末起义军领袖。\n'
+            + '作品依据：杨小楼在《霸王别姬》中以武生勾霸王脸饰演项羽，'
+            + '脸谱重眉阔目、威严悲壮，与虞姬的婉转形成强烈对照。\n'
+            + '表演要点：工架沉稳，唱腔苍劲，突出英雄末路的悲凉。'
+      },
+      {
+        role: '末', name: '项伯', pos: [-2.4, -10.6],
+        face: '#e8c9a8', robe: '#5b3a29', hat: 'oldman', beard: true,
+        desc: '行当：末（老生应工）。\n'
+            + '剧中身份：项羽的叔父，随侍帐中，是陪衬性的长者角色。\n'
+            + '历史依据：项伯为项羽季父，鸿门宴中曾庇护刘邦，事见《史记·项羽本纪》。\n'
+            + '表演要点：以念白与做工为主，戴员外巾、挂白髯，举止稳重。'
+      },
+      {
+        role: '丑', name: '马童', pos: [2.4, -10.6],
+        face: '#f2ddc4', robe: '#2b2b2b', hat: 'clown', beard: false,
+        desc: '行当：武丑。\n'
+            + '剧中身份：项羽的马童，为霸王牵马、备马，是展示翻扑武功的角色。\n'
+            + '表演要点：以翻、扑、跌、打等毯子功见长，动作轻捷，念白诙谐，'
+            + '在悲剧氛围中承担调剂节奏的作用。\n'
+            + '扮相：短打衣裤、小帽、白鼻梁豆腐块脸。'
+      }
+    ]
+  },
+
+  longfeng: {
+    title: '龙凤呈祥',
+    meta: '三国戏 · 由《甘露寺》《回荆州》《芦花荡》连演',
+    intro: '孙权与周瑜设美人计，假意将孙尚香许配刘备，欲困刘备于东吴。'
+         + '刘备依诸葛亮之计过江招亲，得乔玄、吴国太相助，最终携孙尚香返回荆州。'
+         + '行当齐全，是节庆常演的吉祥戏。',
+    rolesText: '生：刘备　旦：孙尚香　净：孙权　末：乔玄　丑：贾化',
+    actors: [
+      {
+        role: '生', name: '刘备', pos: [-3.2, -8.4],
+        face: '#f0d3b4', robe: '#8e2b2b', hat: 'emperor', beard: true,
+        desc: '行当：老生。\n'
+            + '剧中身份：蜀汉昭烈帝刘备，过江赴东吴招亲。\n'
+            + '历史依据：《三国志·蜀书·先主传》载孙权“进妹固好”，'
+            + '《三国演义》第五十四回敷演为“吴国太佛寺看新郎，刘皇叔洞房续佳偶”。\n'
+            + '表演要点：戴王帽、穿红蟒，唱腔以沉稳的西皮为主，'
+            + '马连良等名家均曾饰演。\n'
+            + '名段：“劝千岁杀字休出口”由乔玄唱，刘备在《甘露寺》中重在做工与对白。'
+      },
+      {
+        role: '旦', name: '孙尚香', pos: [0, -8.1],
+        face: '#f9e9dc', robe: '#b03a2e', hat: 'phoenix', beard: false,
+        desc: '行当：旦（青衣 / 花衫）。\n'
+            + '剧中身份：孙权之妹，东吴郡主，嫁给刘备。\n'
+            + '历史依据：《三国志·蜀书·先主传》有“权稍畏之，进妹固好”的记载。\n'
+            + '作品依据：《龙凤呈祥》中“洞房”一折以旦角为主，'
+            + '梅兰芳、张君秋等均曾饰演孙尚香。\n'
+            + '扮相：凤冠、霞帔、宫装，端庄华贵；唱腔华丽婉转。'
+      },
+      {
+        role: '净', name: '孙权', pos: [3.2, -8.4],
+        face: '#f0eee9', robe: '#4a235a', hat: 'emperor', beard: true,
+        paint: '#f0eee9', desc: '行当：净。\n'
+            + '剧中身份：东吴君主孙权，与周瑜定下美人计。\n'
+            + '历史依据：孙权为吴大帝，事见《三国志·吴书·吴主传》。\n'
+            + '表演要点：勾白脸、挂黑髯，唱念威严，表现帝王的城府与气度。\n'
+            + '扮相：王帽、紫蟒，与刘备的红蟒形成色彩对照。'
+      },
+      {
+        role: '末', name: '乔玄', pos: [-2.4, -10.6],
+        face: '#e8c9a8', robe: '#8a6d3b', hat: 'official', beard: true,
+        desc: '行当：末（老生应工）。\n'
+            + '剧中身份：吴国老臣乔玄（乔国老），在甘露寺相亲中促成刘备与孙尚香的婚事。\n'
+            + '历史依据：乔玄为汉末名士，二乔之父，事迹附见《三国志·吴书·周瑜传》。\n'
+            + '作品依据：《甘露寺》中乔玄的大段西皮唱段“劝千岁杀字休出口”是老生名段。\n'
+            + '表演要点：戴相貂、挂白髯，唱腔流畅诙谐，念白风趣。'
+      },
+      {
+        role: '丑', name: '贾化', pos: [2.4, -10.6],
+        face: '#f2ddc4', robe: '#2e5c8a', hat: 'clown', beard: false,
+        desc: '行当：丑。\n'
+            + '剧中身份：东吴武将，奉命行事，在剧中插科打诨。\n'
+            + '作品依据：《龙凤呈祥》中的贾化由丑角应工，以诙谐念白和夸张身段'
+            + '调剂全剧气氛，是“群戏”中不可缺少的喜剧角色。\n'
+            + '扮相：小帽、短袍、白鼻梁豆腐块脸，腰挎腰刀。'
+      }
+    ]
+  },
+
+  zhamei: {
+    title: '铡美案',
+    meta: '包公戏 · 又名《秦香莲》 · 1950 年代整理改编',
+    intro: '陈世美进京赴考，中状元后被招为驸马，隐瞒已有妻室。'
+         + '秦香莲携子女进京寻夫，屡遭迫害，最终告到开封府。包拯不畏皇亲，铡死陈世美。',
+    rolesText: '生：陈世美　旦：秦香莲　净：包拯　末：王延龄　丑：张三阳',
+    actors: [
+      {
+        role: '生', name: '陈世美', pos: [-3.2, -8.4],
+        face: '#f0d3b4', robe: '#8e2b2b', hat: 'official', beard: true,
+        desc: '行当：老生。\n'
+            + '剧中身份：寒门书生，中状元后被招为驸马，隐瞒已娶秦香莲，最终被包拯铡死。\n'
+            + '历史依据：陈世美为戏曲人物，其故事源于宋代包公案与民间说唱，'
+            + '并非《宋史》所载的真实人物。\n'
+            + '作品依据：京剧《铡美案》由传统包公戏整理改编，'
+            + '“闯宫”“杀庙”“公堂”“铡美”等折流传甚广。\n'
+            + '表演要点：戴纱帽、穿红官衣，前段风流得意，后段惊恐狼狈。'
+      },
+      {
+        role: '旦', name: '秦香莲', pos: [0, -8.1],
+        face: '#f9e9dc', robe: '#2e4053', hat: 'none', beard: false,
+        desc: '行当：青衣。\n'
+            + '剧中身份：陈世美原配妻子，携子女进京寻夫，鸣冤告状。\n'
+            + '作品依据：《铡美案》又名《秦香莲》，是京剧舞台上影响最大的包公戏之一；'
+            + '张君秋饰演的秦香莲以唱工见长。\n'
+            + '表演要点：以青衣唱腔为主，“闯宫”“公堂”等折情感层层递进，'
+            + '水袖与跪步配合锣鼓，悲愤而不失端庄。\n'
+            + '扮相：素褶子、青裙、白腰包，头戴银泡。'
+      },
+      {
+        role: '净', name: '包拯', pos: [3.2, -8.4],
+        face: '#1c1c1c', robe: '#1b1b22', hat: 'official-wing', beard: true,
+        paint: '#1c1c1c', desc: '行当：净（铜锤花脸）。\n'
+            + '剧中身份：开封府尹包拯，审理秦香莲状告陈世美一案，不畏皇亲，开铡行刑。\n'
+            + '历史依据：包拯（999—1062），北宋庐州合肥人，官至枢密副使，'
+            + '以刚正不阿著称，民间尊称“包青天”，事见《宋史·包拯传》。\n'
+            + '作品依据：裘盛戎饰演的包拯影响深远，'
+            + '“包龙图打坐在开封府”是铜锤花脸的代表性唱段。\n'
+            + '扮相：黑脸、白色月牙、黑满髯、相貂、黑蟒，威严庄重。'
+      },
+      {
+        role: '末', name: '王延龄', pos: [-2.4, -10.6],
+        face: '#e8c9a8', robe: '#7a5c2e', hat: 'official', beard: true,
+        desc: '行当：末（老生应工）。\n'
+            + '剧中身份：当朝丞相，怜悯秦香莲母子，指点她到开封府告状，并暗中相助。\n'
+            + '作品依据：《铡美案》中王延龄为关键的清官长者形象，'
+            + '以念白和做工推动剧情转折。\n'
+            + '表演要点：戴相貂、挂白髯，台步沉稳，语气持重。'
+      },
+      {
+        role: '丑', name: '张三阳', pos: [2.4, -10.6],
+        face: '#f2ddc4', robe: '#4a5c6b', hat: 'clown', beard: false,
+        desc: '行当：丑。\n'
+            + '剧中身份：客店店主，收留初到京城、走投无路的秦香莲母子。\n'
+            + '作品依据：《铡美案》中的张三阳由丑角应工，'
+            + '以诙谐的念白和市井气十足的身段，与公堂上的肃杀形成对照。\n'
+            + '扮相：小帽、短衫、豆腐块脸，肩搭抹布，腰系围裙。'
+      }
+    ]
+  }
+};
+
+/* 当前选中的剧目 */
+/* ==========================================================
+   角色台词（点击台上人物时，以第一人称“对话”形式呈现）
+   ========================================================== */
+var ACTOR_LINES = {
+  '韩信': '末将韩信，愿为大王背水一战，破楚军于垓下。',
+  '虞姬': '汉兵已略地，四面楚歌声。大王意气尽，贱妾何聊生。',
+  '项羽': '力拔山兮气盖世，时不利兮骓不逝！',
+  '项伯': '项王听我一言：沛公入关，约法三章，未必便是祸事。',
+  '马童': '大王，乌骓马已备好，请速渡乌江！',
+  '刘备': '荆州暂借，待我取西川，必还东吴。',
+  '孙尚香': '既嫁刘郎，便随刘郎；兄长之计，非我所愿。',
+  '孙权': '刘备借荆州，有借无还，孤岂能坐视？',
+  '乔玄': '两家联姻，孙刘和好，此乃江东之福。',
+  '贾化': '杀刘备！杀刘备！……哎呀，杀错了！',
+  '陈世美': '我乃当朝驸马，谁敢动我？',
+  '秦香莲': '夫君，一双儿女千里寻父，你怎能不认？',
+  '包拯': '王子犯法，与庶民同罪。开铡！',
+  '王延龄': '陈世美，你可知负心之罪，天理难容？',
+  '张三阳': '客官，住店吗？小店干净又便宜！'
+};
+
+var currentPlay = null;
+
+/* ============================================================
+   四、戏楼场景搭建
+   ============================================================ */
+function buildRoom() {
+  var root = document.getElementById('theater-room');
+
+  /* 地面 */
+  var floor = document.createElement('a-plane');
+  floor.setAttribute('position', '0 0 0');
+  floor.setAttribute('rotation', '-90 0 0');
+  floor.setAttribute('width', '24');
+  floor.setAttribute('height', '24');
+  floor.setAttribute('color', '#2b0505');
+  floor.classList.add('floorTarget');
+  root.appendChild(floor);
+
+  /* 中央地毯 */
+  var carpet = document.createElement('a-plane');
+  carpet.setAttribute('position', '0 0.012 1.5');
+  carpet.setAttribute('rotation', '-90 0 0');
+  carpet.setAttribute('width', '7');
+  carpet.setAttribute('height', '10');
+  carpet.setAttribute('color', '#5c0f0f');
+  carpet.classList.add('floorTarget');
+  root.appendChild(carpet);
+
+  /* 后墙 / 侧墙 / 前墙 */
+  bx(root, 0, 4, -14, 24, 8, 0.3, '#6b0f0f');
+  bx(root, -12, 4, -2, 0.3, 8, 24, '#5c0f0f');
+  bx(root, 12, 4, -2, 0.3, 8, 24, '#5c0f0f');
+  bx(root, 0, 4, 10, 24, 8, 0.3, '#4a0808');
+
+  /* 墙裙与金色边线 */
+  bx(root, 0, 0.45, -13.82, 24, 0.9, 0.06, '#3a0808');
+  bx(root, -11.82, 0.45, -2, 0.06, 0.9, 24, '#3a0808');
+  bx(root, 11.82, 0.45, -2, 0.06, 0.9, 24, '#3a0808');
+  bx(root, 0, 7.55, -13.8, 24, 0.08, 0.06, '#c9a24b');
+  bx(root, -11.8, 7.55, -2, 0.06, 0.08, 24, '#c9a24b');
+  bx(root, 11.8, 7.55, -2, 0.06, 0.08, 24, '#c9a24b');
+
+  /* 顶棚 */
+  var ceil = document.createElement('a-plane');
+  ceil.setAttribute('position', '0 8 0');
+  ceil.setAttribute('rotation', '90 0 0');
+  ceil.setAttribute('width', '24');
+  ceil.setAttribute('height', '24');
+  ceil.setAttribute('color', '#1a0202');
+  root.appendChild(ceil);
+
+  /* 两侧朱红立柱 + 金环 */
+  [-10.2, 10.2].forEach(function (x) {
+    [8, 2, -4, -10].forEach(function (z) {
+      cyl(root, x, 4, z, 0.24, 8, '#7a1414', '12');
+      part(root, 'a-torus', {
+        position: x + ' 0.35 ' + z, rotation: '-90 0 0', radius: '0.3',
+        'radius-tubular': '0.03', 'segments-tubular': '12', 'segments-radial': '5', color: '#c9a24b'
+      });
+    });
+  });
+
+  /* 宫灯（静态发光球体 + 金盖） */
+  [[-8, -6.8], [8, -6.8], [-8, 4.5], [8, 4.5]].forEach(function (p) {
+    part(root, 'a-cylinder', { position: p[0] + ' 6.3 ' + p[1], radius: '0.03', height: '1.2', color: '#c9a24b' });
+    part(root, 'a-sphere', {
+      position: p[0] + ' 5.65 ' + p[1], radius: '0.32',
+      'segments-width': '10', 'segments-height': '8',
+      color: '#c0392b', emissive: '#7a1414', 'emissive-intensity': '0.6'
+    });
+    part(root, 'a-cylinder', { position: p[0] + ' 5.95 ' + p[1], radius: '0.14', height: '0.08', color: '#c9a24b' });
+    part(root, 'a-cylinder', { position: p[0] + ' 5.35 ' + p[1], radius: '0.10', height: '0.06', color: '#c9a24b' });
+  });
+}
+
+/* ---------- 舞台 ---------- */
+function buildStage() {
+  var root = document.getElementById('stage-root');
+
+  /* 台基 */
+  bx(root, 0, STAGE.top / 2, STAGE.centerZ, STAGE.width, STAGE.top, STAGE.depth, '#4a0808');
+  /* 台口正面金色回纹装饰线 */
+  bx(root, 0, 0.12, -7.19, 10.6, 0.05, 0.03, '#c9a24b');
+  bx(root, 0, 0.50, -7.19, 10.6, 0.05, 0.03, '#c9a24b');
+  [-4.2, -2.1, 0, 2.1, 4.2].forEach(function (x) {
+    bx(root, x, 0.31, -7.19, 0.04, 0.38, 0.03, '#c9a24b');
+  });
+  /* 台面红毯 */
+  var stageTop = document.createElement('a-plane');
+  stageTop.setAttribute('position', '0 ' + (STAGE.top + 0.005) + ' ' + STAGE.centerZ);
+  stageTop.setAttribute('rotation', '-90 0 0');
+  stageTop.setAttribute('width', (STAGE.width - 0.4) + '');
+  stageTop.setAttribute('height', (STAGE.depth - 0.4) + '');
+  stageTop.setAttribute('material', 'shader: flat; color: #6b0f0f');
+  root.appendChild(stageTop);
+
+  /* 台口立柱 */
+  bx(root, -5.5, 3.8, -7.2, 0.55, 7.6, 0.55, '#7a1414');
+  bx(root, 5.5, 3.8, -7.2, 0.55, 7.6, 0.55, '#7a1414');
+  bx(root, 0, 7.5, -7.2, 11.6, 0.55, 0.6, '#7a1414');
+  bx(root, 0, 7.2, -7.15, 11.6, 0.10, 0.62, '#c9a24b');
+
+  /* 台口匾额 */
+  var plaque = document.createElement('a-plane');
+  plaque.setAttribute('position', '0 8.15 -7.15');
+  plaque.setAttribute('width', '4.2');
+  plaque.setAttribute('height', '0.9');
+  plaque.setAttribute('material', 'src: url(' + makeLabel('京 剧 舞 台', 512, 110, {
+    bg: '#3a0808', fg: '#e8c87a', border: '#c9a24b', size: 56
+  }) + '); shader: flat; transparent: true; side: double');
+  root.appendChild(plaque);
+
+  /* 守旧（可随剧目更换文字） */
+  var backdrop = document.createElement('a-plane');
+  backdrop.setAttribute('id', 'backdrop');
+  backdrop.setAttribute('position', '0 4.25 -12.9');
+  backdrop.setAttribute('width', '9.6');
+  backdrop.setAttribute('height', '5.9');
+  backdrop.setAttribute('material', 'src: url(' + makeBackdrop('好 戏 开 场') + '); shader: flat; side: double');
+  root.appendChild(backdrop);
+
+  /* 出将 / 入相 门帘 */
+  [['出将', -4.35], ['入相', 4.35]].forEach(function (d) {
+    var door = document.createElement('a-plane');
+    door.setAttribute('position', d[1] + ' 2.0 -12.85');
+    door.setAttribute('width', '1.5');
+    door.setAttribute('height', '3.0');
+    door.setAttribute('material', 'src: url(' + makeVerticalLabel(d[0], 150, 300, {
+      bg: '#4a0808', fg: '#e8c87a', frame: '#c9a24b', size: 46
+    }) + '); shader: flat; transparent: true; side: double');
+    root.appendChild(door);
+
+    /* 门框 */
+    bx(root, d[1] - 0.85, 2.0, -12.82, 0.12, 3.2, 0.1, '#c9a24b');
+    bx(root, d[1] + 0.85, 2.0, -12.82, 0.12, 3.2, 0.1, '#c9a24b');
+    bx(root, d[1], 3.6, -12.82, 1.82, 0.12, 0.1, '#c9a24b');
+  });
+
+  /* 楹联（台口两侧） */
+  [['出将入相', -5.5], ['好戏连台', 5.5]].forEach(function (s) {
+    var couplet = document.createElement('a-plane');
+    couplet.setAttribute('position', s[1] + ' 4.1 ' + (-7.2 + 0.34));
+    couplet.setAttribute('width', '0.42');
+    couplet.setAttribute('height', '2.6');
+    couplet.setAttribute('material', 'src: url(' + makeVerticalLabel(s[0], 90, 520, {
+      bg: '#3a0808', fg: '#e8c87a', frame: '#c9a24b', size: 42
+    }) + '); shader: flat; transparent: true; side: double');
+    root.appendChild(couplet);
+  });
+
+  /* 一桌二椅（舞台中后方） */
+  bx(root, 0, 1.12, -11.0, 0.95, 0.08, 0.95, '#5c2c14');   // 桌面
+  bx(root, 0, 0.9, -11.0, 0.14, 0.42, 0.14, '#3e1c0c');    // 桌腿
+  bx(root, 0, 0.62, -11.0, 0.7, 0.06, 0.7, '#3e1c0c');    // 桌撑
+  [-1.15, 1.15].forEach(function (x) {
+    bx(root, x, 0.9, -10.9, 0.55, 0.06, 0.5, '#7a3b1c');    // 椅面
+    bx(root, x, 1.2, -11.14, 0.55, 0.6, 0.06, '#7a3b1c');   // 椅背
+    bx(root, x - 0.2, 0.76, -10.9, 0.06, 0.32, 0.06, '#3e1c0c');
+    bx(root, x + 0.2, 0.76, -10.9, 0.06, 0.32, 0.06, '#3e1c0c');
+  });
+  /* 桌围（金色刺绣） */
+  bx(root, 0, 0.92, -10.53, 0.9, 0.42, 0.03, '#8c1c1c');
+  bx(root, 0, 1.12, -10.52, 0.9, 0.04, 0.02, '#c9a24b');
+}
+
+/* ---------- 台下观众席：八仙桌 + 长凳 + 茶碗 ---------- */
+function buildAudience() {
+  var root = document.getElementById('audience-root');
+  var tables = [[-6, -2.6], [6, -2.6], [-2.8, -2.6], [2.8, -2.6], [-6, 1.4], [6, 1.4]];
+
+  tables.forEach(function (p) {
+    /* 桌面 */
+    cyl(root, p[0], 0.76, p[1], 0.72, 0.07, '#1a0a04', '16');
+    /* 红色桌布（flat 材质，避免顶光把桌面打亮） */
+    part(root, 'a-cylinder', {
+      position: p[0] + ' 0.80 ' + p[1], radius: '0.70', height: '0.015',
+      'segments-radial': '16', material: 'color: #5c0f0f; roughness: 1; metalness: 0'
+    });
+    /* 桌腿 */
+    cyl(root, p[0], 0.38, p[1], 0.10, 0.76, '#1a0a04', '8');
+    /* 桌围 */
+    cyl(root, p[0], 0.5, p[1], 0.68, 0.4, '#3a0808', '16');
+
+    /* 点击桌面 / 吧凳 → 落座视角（眼高 1.15m，面向戏台） */
+    var seatHit = document.createElement('a-cylinder');
+    seatHit.setAttribute('position', p[0] + ' 0.88 ' + p[1]);
+    seatHit.setAttribute('radius', '0.78');
+    seatHit.setAttribute('height', '0.3');
+    seatHit.setAttribute('material', 'transparent: true; opacity: 0');
+    seatHit.classList.add('clickable');
+    seatHit.addEventListener('click', function () {
+      if (window.sitAtSeat) { window.sitAtSeat(p[0], p[1] + 1.05); }
+    });
+    root.appendChild(seatHit);
+
+    /* 四只吧凳（stoolBarSquare.glb 原样替换长凳，面朝八仙桌） */
+    [[0, 1.05, 180], [0, -1.05, 0], [1.05, 0, 90], [-1.05, 0, -90]].forEach(function (s) {
+      var holder = document.createElement('a-entity');
+      holder.setAttribute('position', (p[0] + s[0]) + ' 0 ' + (p[1] + s[1]));
+      holder.setAttribute('rotation', '0 ' + s[2] + ' 0');
+      holder.classList.add('clickable');
+      holder.addEventListener('click', function (evt) {
+        if (evt.stopPropagation) { evt.stopPropagation(); }
+        if (window.sitAtSeat) { window.sitAtSeat(p[0] + s[0], p[1] + s[1]); }
+      });
+
+      var stool = document.createElement('a-entity');
+      stool.setAttribute('gltf-model', '#stool-bar-square');
+      stool.setAttribute('scale', '1.85 1.85 1.85');
+      /* 抵消模型自身原点偏移，让凳脚正好落在座位点位 */
+      stool.setAttribute('position', '-0.245 0 0.213');
+      holder.appendChild(stool);
+      root.appendChild(holder);
+    });
+
+    /* 茶碗（用固定半径圆柱，避免 radius-top 失效变成大圆盘） */
+    [[-0.25, 0.2], [0.25, -0.2]].forEach(function (t) {
+      cyl(root, p[0] + t[0], 0.86, p[1] + t[1], 0.05, 0.09, '#f0e6d2', '8');
+    });
+  });
+
+  /* 桌椅全部使用哑光材质，避免顶光在桌面形成大片高光 */
+  Array.prototype.forEach.call(root.children, function (el) {
+    el.setAttribute('material', 'roughness', 1);
+    el.setAttribute('material', 'metalness', 0);
+  });
+}
+
+/* ============================================================
+   五、角色模型：生旦净末丑
+   全部静态几何体，无骨骼、无动画
+   ============================================================ */
+function buildActor(c) {
+  var g = document.createElement('a-entity');
+  g.setAttribute('position', c.pos[0] + ' ' + STAGE.top + ' ' + c.pos[1]);
+  g.setAttribute('rotation', '0 0 0');
+  g.setAttribute('scale', '1.12 1.12 1.12');   /* 略放大，台下远处也能看清行当与盔头 */
+
+  var robe = c.robe;
+  var trim = '#c9a24b';
+  var skin = c.face;
+  /* 行当默认戏服：旦=帔，丑=短打，其余=蟒；项羽单独指定靠 */
+  var costume = c.costume || (c.role === '旦' ? 'pei' : (c.role === '丑' ? 'short' : 'mang'));
+  var trouser = c.trouser || (c.role === '旦' ? '#f2ead8' : (c.role === '丑' ? '#d8d0c0' : '#1a1a1a'));
+  var beardColor = (c.role === '末') ? '#f5f5f5' : '#111111';
+
+  /* ---------- 双腿与厚底靴（人体基础，白靴底参照图） ---------- */
+  [-1, 1].forEach(function (s) {
+    bx(g, 0.115 * s, 0.018, 0.05, 0.17, 0.03, 0.32, '#f0ede4');    // 白靴底
+    bx(g, 0.115 * s, 0.085, 0.05, 0.16, 0.13, 0.30, '#111111');    // 靴
+    cyl(g, 0.11 * s, 0.31, 0, 0.058, 0.34, trouser, '8');          // 小腿
+    cyl(g, 0.11 * s, 0.66, 0, 0.075, 0.34, trouser, '8');          // 大腿
+  });
+  cyl(g, 0, 0.88, 0, 0.155, 0.14, trouser, '10');                  // 胯
+
+  /* ---------- 躯干（腰 / 胸 / 肩） ---------- */
+  cyl(g, 0, 1.00, 0, 0.16, 0.18, robe, '10');
+  cyl(g, 0, 1.22, 0, 0.178, 0.30, robe, '10');
+  sph(g, -0.20, 1.35, 0, 0.078, 1, 0.85, 1, robe);
+  sph(g, 0.20, 1.35, 0, 0.078, 1, 0.85, 1, robe);
+
+  /* ---------- 双臂：上臂 / 肘 / 前臂 / 手（略微外展，和躯干分开） ---------- */
+  [-1, 1].forEach(function (s) {
+    part(g, 'a-cylinder', {
+      position: (0.275 * s) + ' 1.20 0', radius: '0.050', height: '0.28',
+      rotation: '0 0 ' + (14 * s), 'segments-radial': '8', color: skin
+    });
+    sph(g, 0.305 * s, 1.065, 0.01, 0.050, 1, 1, 1, skin);
+    part(g, 'a-cylinder', {
+      position: (0.33 * s) + ' 0.95 0.02', radius: '0.045', height: '0.24',
+      rotation: '0 0 ' + (7 * s), 'segments-radial': '8', color: skin
+    });
+    /* 手掌 + 拇指（衣袖不再包住手臂，直接露出小臂与手） */
+    sph(g, 0.35 * s, 0.815, 0.03, 0.05, 0.9, 1.15, 0.85, skin);
+    part(g, 'a-cylinder', {
+      position: (0.375 * s) + ' 0.84 0.05', radius: '0.016', height: '0.06',
+      rotation: '0 0 ' + (28 * s), 'segments-radial': '6', color: skin
+    });
+    /* 腕口滚边（短圈，只护手腕，不遮手臂；旦角为白水袖口） */
+    part(g, 'a-cylinder', {
+      position: (0.34 * s) + ' 0.885 0.02', radius: '0.052', height: '0.05',
+      rotation: '0 0 ' + (9 * s), 'segments-radial': '8',
+      color: (c.role === '旦' ? '#f5efe0' : '#2e6f6a')
+    });
+  });
+
+  /* ---------- 脖子与头 ---------- */
+  cyl(g, 0, 1.43, 0, 0.055, 0.10, skin, '8');
+  sph(g, 0, 1.55, 0, 0.105, 1, 1.22, 0.95, skin);
+  sph(g, -0.105, 1.55, 0, 0.022, 1, 1.2, 0.8, skin);
+  sph(g, 0.105, 1.55, 0, 0.022, 1, 1.2, 0.8, skin);
+
+  /* ---------- 五官 ---------- */
+  sph(g, -0.038, 1.565, 0.088, 0.018, 1, 1, 0.6, '#ffffff');
+  sph(g, 0.038, 1.565, 0.088, 0.018, 1, 1, 0.6, '#ffffff');
+  sph(g, -0.038, 1.565, 0.098, 0.009, 1, 1, 0.6, '#1a1a1a');
+  sph(g, 0.038, 1.565, 0.098, 0.009, 1, 1, 0.6, '#1a1a1a');
+  bx(g, -0.042, 1.605, 0.095, 0.06, 0.012, 0.015, '#1a1a1a', 8);
+  bx(g, 0.042, 1.605, 0.095, 0.06, 0.012, 0.015, '#1a1a1a', -8);
+  bx(g, 0, 1.485, 0.098, 0.042, 0.012, 0.015, '#b03a2e');
+  sph(g, 0, 1.535, 0.105, 0.016, 1, 1.4, 1, '#e6b08a');
+
+  /* ---------- 旦角：粉色面颊 ---------- */
+  if (c.role === '旦') {
+    sph(g, -0.06, 1.54, 0.085, 0.025, 1, 0.8, 0.3, '#e8a0a0');
+    sph(g, 0.06, 1.54, 0.085, 0.025, 1, 0.8, 0.3, '#e8a0a0');
+  }
+
+  /* ---------- 净角：简易脸谱勾画 ---------- */
+  if (c.paint) {
+    sph(g, 0, 1.62, 0.06, 0.06, 1.5, 0.55, 0.45, '#f2f2f2');
+    sph(g, -0.038, 1.565, 0.084, 0.04, 1, 0.7, 0.3, '#0c0c0c');
+    sph(g, 0.038, 1.565, 0.084, 0.04, 1, 0.7, 0.3, '#0c0c0c');
+    bx(g, -0.045, 1.61, 0.093, 0.075, 0.018, 0.015, '#f5f5f5', 16);
+    bx(g, 0.045, 1.61, 0.093, 0.075, 0.018, 0.015, '#f5f5f5', -16);
+  }
+
+  /* ---------- 丑角：豆腐块 ---------- */
+  if (c.role === '丑') {
+    sph(g, 0, 1.545, 0.096, 0.042, 1.2, 1.15, 0.3, '#ffffff');
+    sph(g, 0, 1.525, 0.115, 0.012, 1, 1, 0.8, '#c0392b');
+  }
+
+  /* ---------- 髯口 ---------- */
+  if (c.beard) {
+    bx(g, 0, 1.415, 0.088, 0.10, 0.13, 0.05, beardColor);
+    bx(g, 0, 1.315, 0.085, 0.08, 0.11, 0.045, beardColor);
+    bx(g, 0, 1.22, 0.082, 0.055, 0.10, 0.04, beardColor);
+    bx(g, -0.065, 1.47, 0.09, 0.05, 0.05, 0.025, beardColor, -12);
+    bx(g, 0.065, 1.47, 0.09, 0.05, 0.05, 0.025, beardColor, 12);
+  }
+
+  /* ---------- 戏服（蟒 / 帔 / 靠 / 短打） ---------- */
+  buildCostume(g, c, costume, robe, trim, trouser);
+
+  /* ---------- 角色名牌 ---------- */
+  var label = document.createElement('a-plane');
+  label.setAttribute('position', '0 2.12 0');
+  label.setAttribute('width', '1.25');
+  label.setAttribute('height', '0.34');
+  label.setAttribute('material', 'src: url(' + makeLabel(c.role + ' · ' + c.name, 400, 110, {
+    bg: 'rgba(36,6,6,0.85)', fg: '#ffd24a', border: '#c9a24b', size: 46
+  }) + '); shader: flat; transparent: true; side: double');
+  label.classList.add('clickable');
+  g.appendChild(label);
+
+  /* ---------- 点击拾取：所有子件都挂 class 并绑定事件 ---------- */
+  Array.prototype.forEach.call(g.children, function (child) {
+    if (child.tagName === 'A-PLANE' && child !== label) { return; }
+    child.classList.add('clickable');
+  });
+
+  /* 鼠标悬停指针 */
+  Array.prototype.forEach.call(g.children, function (child) {
+    child.addEventListener('mouseenter', function () {
+      document.body.classList.add('hover');
+    });
+    child.addEventListener('mouseleave', function () {
+      document.body.classList.remove('hover');
+    });
+  });
+
+  /* 点击：与人物对话（第一人称台词 + 行当/剧情/历史介绍） */
+  g.addEventListener('click', function () {
+    var line = ACTOR_LINES[c.name];
+    var title = '与「' + c.name + '」对话 · ' + c.role + '｜' + currentPlay.title;
+    var body = (line ? '【' + c.name + '】“' + line + '”\n\n' : '') + c.desc;
+    showPopup(title, body);
+  });
+
+  return g;
+}
+
+/* ==========================================================
+   戏服：蟒（mang）/ 帔（pei）/ 靠（armor）/ 短打（short）
+   配色按京剧传统戏服：红蟒、蓝蟒、黑蟒、秋香蟒、黄帔、青褶子
+   ========================================================== */
+function buildCostume(g, c, costume, robe, trim, trouser) {
+  if (costume === 'pei') {
+    /* 旦角：短褙子 + 云肩 + 霞帔（不使用任何环绕圆环） */
+    cyl(g, 0, 0.88, 0, 0.20, 0.22, robe, '12');
+    [-0.12, 0, 0.12].forEach(function (x) {
+      sph(g, x, 1.42, 0.10, 0.026, 1, 1, 1, '#e8c87a');
+    });
+    bx(g, -0.075, 1.12, 0.168, 0.055, 0.48, 0.02, trim, 3);
+    bx(g, 0.075, 1.12, 0.168, 0.055, 0.48, 0.02, trim, -3);
+    /* 参照图三：紫色腰封 + 前襟粉色花卉刺绣 */
+    bx(g, 0, 0.95, 0.172, 0.28, 0.06, 0.02, '#8a6bb5');
+    sph(g, 0, 0.95, 0.185, 0.02, 1, 1, 0.5, '#e8c87a');
+    [-0.09, 0.09].forEach(function (x) {
+      sph(g, x, 0.86, 0.19, 0.022, 1.2, 1, 0.3, '#d98bb0');
+      sph(g, x - 0.025, 0.845, 0.192, 0.012, 1, 1, 0.3, '#7fc4d8');
+      sph(g, x + 0.025, 0.845, 0.192, 0.012, 1, 1, 0.3, '#7fc4d8');
+    });
+    return;
+  }
+
+  if (costume === 'armor') {
+    /* 靠：靠肚、护心镜、肩甲、靠腿、四面靠旗（无环绕圆环） */
+    bx(g, 0, 1.20, 0.10, 0.36, 0.34, 0.16, robe);
+    sph(g, 0, 1.24, 0.19, 0.05, 1, 1, 0.5, trim);
+    [-1, 1].forEach(function (s) {
+      sph(g, 0.21 * s, 1.38, 0, 0.105, 1, 0.65, 1, robe);
+      /* 参照图二：肩甲红绒球 */
+      sph(g, 0.21 * s, 1.47, 0, 0.04, 1, 1, 1, '#c0392b');
+    });
+    /* 靠肚金边 */
+    bx(g, 0, 1.32, 0.185, 0.30, 0.03, 0.02, trim);
+    bx(g, 0, 1.10, 0.185, 0.30, 0.03, 0.02, trim);
+    /* 霸王双翎（参照图二，向后上方挑出） */
+    if (c.name === '项羽') {
+      [-1, 1].forEach(function (s) {
+        part(g, 'a-cylinder', {
+          position: (0.11 * s) + ' 1.98 -0.22', radius: '0.012', height: '0.95',
+          rotation: '-32 0 ' + (10 * s), 'segments-radial': '6', color: '#6b4a2a'
+        });
+        part(g, 'a-cylinder', {
+          position: (0.22 * s) + ' 2.38 -0.62', radius: '0.010', height: '0.55',
+          rotation: '-58 0 ' + (14 * s), 'segments-radial': '6', color: '#6b4a2a'
+        });
+      });
+    }
+    bx(g, -0.15, 0.66, 0.15, 0.18, 0.5, 0.03, robe);
+    bx(g, 0.15, 0.66, 0.15, 0.18, 0.5, 0.03, robe);
+    bx(g, -0.27, 0.66, 0, 0.03, 0.5, 0.22, robe);
+    bx(g, 0.27, 0.66, 0, 0.03, 0.5, 0.22, robe);
+    [-0.24, -0.10, 0.10, 0.24].forEach(function (x) {
+      part(g, 'a-cylinder', {
+        position: x + ' 1.60 -0.12', radius: '0.008', height: '0.66',
+        rotation: '-20 0 0', 'segments-radial': '5', color: trim
+      });
+      bx(g, x, 1.90, -0.32, 0.13, 0.20, 0.012, '#b03a2e');
+      bx(g, x, 1.995, -0.32, 0.13, 0.015, 0.014, trim);
+    });
+    return;
+  }
+
+  if (costume === 'short') {
+    /* 短打：短衣下摆 + 白腰包（无环绕圆环） */
+    cyl(g, 0, 0.90, 0, 0.20, 0.26, robe, '10');
+    bx(g, 0, 0.72, 0.155, 0.30, 0.36, 0.02, '#f2ead8');
+    return;
+  }
+
+  /* 蟒袍：短下摆（露腿）+ 前襟金边（无环绕圆环） */
+  cyl(g, 0, 0.88, 0, 0.21, 0.22, robe, '12');
+  bx(g, -0.055, 1.06, 0.168, 0.02, 0.24, 0.02, trim);
+  bx(g, 0.055, 1.06, 0.168, 0.02, 0.24, 0.02, trim);
+  sph(g, -0.12, 1.20, 0.162, 0.022, 1, 1, 0.4, trim);
+  sph(g, 0.12, 1.20, 0.162, 0.022, 1, 1, 0.4, trim);
+
+  /* 参照图一：斜领青绿滚边、胸前团云、腰封、海水江崖下摆 */
+  bx(g, -0.075, 1.325, 0.166, 0.18, 0.035, 0.02, '#2e6f6a', 26);
+  bx(g, 0.075, 1.325, 0.166, 0.18, 0.035, 0.02, '#2e6f6a', -26);
+  sph(g, 0, 1.18, 0.176, 0.028, 1.7, 1, 0.3, '#2e6f6a');
+  sph(g, -0.045, 1.155, 0.174, 0.017, 1, 1, 0.35, '#e8c87a');
+  sph(g, 0.045, 1.155, 0.174, 0.017, 1, 1, 0.35, '#e8c87a');
+  bx(g, 0, 0.955, 0.177, 0.30, 0.07, 0.02, '#2e6f6a');
+  sph(g, 0, 0.955, 0.19, 0.024, 1, 1, 0.4, '#e8c87a');
+  bx(g, 0, 0.80, 0.19, 0.36, 0.055, 0.02, '#2e6f6a');
+  [-0.12, -0.04, 0.04, 0.12].forEach(function (x) {
+    bx(g, x, 0.762, 0.196, 0.055, 0.032, 0.016, '#7fc4d8', 12);
+  });
+}
+
+/* 盔帽样式 */
+function buildHat(g, c) {
+  var accent = '#c9a24b';
+  var style = c.hat;
+
+  if (style === 'phoenix') {
+    /* 凤冠（参照图三：紫色冠体 + 珍珠 + 蓝穗 + 后垂长发） */
+    part(g, 'a-cylinder', { position: '0 1.70 0', radius: '0.155', height: '0.09', 'segments-radial': '12', color: '#8a6bb5' });
+    part(g, 'a-cylinder', { position: '0 1.755 0', radius: '0.10', height: '0.035', 'segments-radial': '10', color: '#c9a24b' });
+    [-0.09, 0, 0.09].forEach(function (x) {
+      sph(g, x, 1.80, 0.04, 0.028, 1, 1, 1, '#e8c87a');
+    });
+    [-0.07, 0, 0.07].forEach(function (x) {
+      sph(g, x, 1.755, 0.10, 0.016, 1, 1, 1, '#f5efe0');
+    });
+    sph(g, -0.15, 1.72, 0.02, 0.03, 1, 1.4, 1, '#c0392b');
+    sph(g, 0.15, 1.72, 0.02, 0.03, 1, 1.4, 1, '#c0392b');
+    bx(g, -0.175, 1.60, 0, 0.028, 0.18, 0.02, '#4a7fa5');
+    bx(g, 0.175, 1.60, 0, 0.028, 0.18, 0.02, '#4a7fa5');
+    bx(g, 0, 1.50, -0.09, 0.13, 0.34, 0.06, '#111111');
+  }
+
+  if (style === 'emperor') {
+    /* 王帽 */
+    part(g, 'a-cylinder', { position: '0 1.70 0', radius: '0.15', height: '0.14', 'segments-radial': '12', color: '#111111' });
+    part(g, 'a-cylinder', { position: '0 1.78 0', radius: '0.085', height: '0.05', 'segments-radial': '10', color: accent });
+    bx(g, 0, 1.81, 0, 0.24, 0.05, 0.12, accent);
+    [-0.09, 0, 0.09].forEach(function (x) {
+      sph(g, x, 1.85, 0.02, 0.022, 1, 1, 1, '#e8c87a');
+    });
+  }
+
+  if (style === 'helmet') {
+    /* 帅盔 / 霸王盔（参照图二：红绒球顶 + 青绿额板 + 蓝穗） */
+    sph(g, 0, 1.72, 0, 0.17, 1, 0.62, 1, '#111111');
+    bx(g, 0, 1.70, 0.16, 0.16, 0.09, 0.02, '#2e6f6a');
+    part(g, 'a-cylinder', { position: '0 1.89 0', radius: '0.02', height: '0.12', 'segments-radial': '6', color: accent });
+    sph(g, 0, 2.02, 0, 0.05, 1, 1, 1, '#c0392b');
+    sph(g, 0, 1.93, 0, 0.045, 1, 0.85, 1, '#c0392b');
+    bx(g, -0.175, 1.60, 0, 0.026, 0.17, 0.02, '#2e6f6a');
+    bx(g, 0.175, 1.60, 0, 0.026, 0.17, 0.02, '#2e6f6a');
+  }
+
+  if (style === 'official') {
+    /* 纱帽（含帽翅） */
+    part(g, 'a-cylinder', { position: '0 1.69 0', radius: '0.14', height: '0.14', 'segments-radial': '12', color: '#111111' });
+    bx(g, 0, 1.655, 0, 0.34, 0.04, 0.26, '#111111');
+    bx(g, -0.24, 1.72, 0, 0.16, 0.06, 0.04, '#111111', 6);
+    bx(g, 0.24, 1.72, 0, 0.16, 0.06, 0.04, '#111111', -6);
+  }
+
+  if (style === 'oldman') {
+    /* 员外巾 */
+    bx(g, 0, 1.71, 0, 0.26, 0.13, 0.24, '#3a2a1a');
+    bx(g, 0, 1.64, 0.02, 0.30, 0.04, 0.28, '#3a2a1a');
+    bx(g, 0, 1.78, 0, 0.14, 0.06, 0.14, '#c9a24b');
+  }
+
+  if (style === 'clown') {
+    /* 丑角小帽 */
+    part(g, 'a-cylinder', { position: '0 1.70 0', radius: '0.105', height: '0.10', 'segments-radial': '10', color: '#111111' });
+    sph(g, 0, 1.76, 0, 0.028, 1, 1, 1, '#c0392b');
+  }
+
+  if (style === 'none') {
+    /* 青衣：头面（银泡 + 发髻 + 后垂长发，参照图三） */
+    sph(g, 0, 1.70, -0.02, 0.10, 1, 0.8, 0.9, '#111111');
+    bx(g, 0, 1.50, -0.09, 0.12, 0.34, 0.06, '#111111');
+    sph(g, -0.13, 1.66, 0.02, 0.02, 1, 1, 1, '#e8c87a');
+    sph(g, 0.13, 1.66, 0.02, 0.02, 1, 1, 1, '#e8c87a');
+    bx(g, -0.15, 1.58, 0.02, 0.022, 0.12, 0.015, '#4a7fa5');
+    bx(g, 0.15, 1.58, 0.02, 0.022, 0.12, 0.015, '#4a7fa5');
+  }
+}
+
+/* ============================================================
+   六、剧目切换：重建台上五个角色
+   ============================================================ */
+function selectPlay(key) {
+  var play = PLAYS[key];
+  if (!play) { return; }
+  currentPlay = play;
+
+  /* 更新舞台守旧 */
+  var backdrop = document.getElementById('backdrop');
+  if (backdrop) {
+    backdrop.setAttribute('material', 'src: url(' + makeBackdrop(play.title) + '); shader: flat; side: double');
+  }
+
+  /* 清空旧角色（静态重建，无过渡动画） */
+  var root = document.getElementById('actors-root');
+  while (root.firstChild) { root.removeChild(root.firstChild); }
+
+  /* 逐个重建五行当 */
+  play.actors.forEach(function (c) {
+    root.appendChild(buildActor(c));
+  });
+
+  /* 更新顶部按钮状态 */
+  Array.prototype.forEach.call(document.querySelectorAll('.play-btn'), function (btn) {
+    btn.classList.toggle('active', btn.getAttribute('data-play') === key);
+  });
+
+  /* 更新剧目简介 */
+  document.getElementById('intro-title').textContent = play.title;
+  document.getElementById('intro-meta').textContent = play.meta;
+  document.getElementById('intro-text').textContent = play.intro;
+  document.getElementById('intro-roles').textContent = play.rolesText;
+
+  /* 角色是动态创建的，class 加上后必须刷新射线拾取列表，否则点不到人物 */
+  refreshClicks();
+
+  showToast('已换戏：《' + play.title + '》，台上五个行当就位', 3000);
+}
+
+/* 刷新所有射线（鼠标/手柄/注视）的拾取对象列表 */
+function refreshClicks() {
+  Array.prototype.forEach.call(document.querySelectorAll('[raycaster]'), function (el) {
+    if (el.components && el.components.raycaster) {
+      el.components.raycaster.refreshObjects();
+    }
+  });
+}
+
+/* ============================================================
+   七、UI 交互
+   ============================================================ */
+var popupMask = document.getElementById('popup-mask');
+
+function showPopup(title, body) {
+  document.getElementById('popup-title').textContent = title;
+  document.getElementById('popup-body').textContent = body;
+  popupMask.classList.add('show');
+}
+
+document.getElementById('popup-close').addEventListener('click', function () {
+  popupMask.classList.remove('show');
+});
+
+var toastTimer = null;
+function showToast(text, ms) {
+  var t = document.getElementById('toast');
+  t.textContent = text;
+  t.classList.add('show');
+  if (toastTimer) { clearTimeout(toastTimer); }
+  toastTimer = setTimeout(function () { t.classList.remove('show'); }, ms || 3500);
+}
+
+/* 开始进入 */
+document.getElementById('btn-enter').addEventListener('click', function () {
+  document.getElementById('start-screen').classList.add('hidden');
+  document.getElementById('ui-bar').classList.add('show');
+  document.getElementById('ui-toggle').classList.add('show');
+  document.getElementById('play-bar').classList.add('show');
+  document.getElementById('play-intro').classList.add('show');
+  document.getElementById('hint').classList.add('show');
+  window.__entered = true;
+});
+
+/* 带 #auto 打开时自动进入并选戏，便于截图与演示 */
+if (location.hash.indexOf('auto') >= 0) {
+  setTimeout(function () {
+    document.getElementById('btn-enter').click();
+    var btn = document.querySelector('.play-btn[data-play="bawang"]');
+    if (btn) { btn.click(); }
+  }, 400);
+}
+
+/* 调试：列出台上角色中横向尺寸超过 0.9m 的部件，定位异常大圆盘 */
+if (location.hash.indexOf('debug') >= 0) {
+  setTimeout(function () {
+    var out = [];
+    var rootEl = document.getElementById('actors-root');
+    Array.prototype.forEach.call(rootEl.children, function (actor) {
+      Array.prototype.forEach.call(actor.children, function (ch) {
+        if (!ch.object3D) { return; }
+        var box = new AFRAME.THREE.Box3().setFromObject(ch.object3D);
+        var sz = new AFRAME.THREE.Vector3();
+        box.getSize(sz);
+        if (sz.x > 0.9) {
+          out.push(ch.tagName + ' | X=' + sz.x.toFixed(2) + ' Y=' + sz.y.toFixed(2) +
+                   ' Z=' + sz.z.toFixed(2) + ' | ' + (ch.outerHTML || '').slice(0, 220));
+        }
+      });
+    });
+    var d = document.createElement('div');
+    d.style.cssText = 'position:fixed;left:10px;bottom:10px;max-width:92vw;max-height:45vh;overflow:auto;background:#000;color:#0f0;font:12px monospace;z-index:99999;padding:8px;white-space:pre';
+    d.textContent = out.length ? out.join('\n') : '没有超过 0.9m 的横向部件';
+    document.body.appendChild(d);
+  }, 2500);
+}
+
+/* 操作栏收起 / 展开 */
+document.getElementById('ui-toggle').addEventListener('click', function () {
+  var bar = document.getElementById('ui-bar');
+  var collapsed = bar.classList.toggle('collapsed');
+  this.textContent = collapsed ? '展开操作栏 ▾' : '收起操作栏 ▴';
+});
+
+/* 剧目按钮 */
+Array.prototype.forEach.call(document.querySelectorAll('.play-btn'), function (btn) {
+  btn.addEventListener('click', function () {
+    selectPlay(btn.getAttribute('data-play'));
+  });
+});
+
+/* 返回脸谱小馆 */
+document.getElementById('btn-back').addEventListener('click', function () {
+  location.href = 'index.html';
+});
+
+/* 重置视角 */
+document.getElementById('btn-reset').addEventListener('click', function () {
+  var rig = document.getElementById('rig');
+  rig.setAttribute('position', FIRST_PERSON.x + ' 0 ' + FIRST_PERSON.z);
+  var cam = document.getElementById('cam');
+  cam.setAttribute('position', '0 ' + FIRST_PERSON.y + ' 0');
+  var look = cam.components['look-controls'];
+  if (look) {
+    look.yawObject.rotation.y = 0;
+    look.pitchObject.rotation.x = 0;
+  }
+});
+
+/* ============================================================
+   七·五、与脸谱展馆配套的交互
+   滚轮推拉 / 坐姿视点 / 注视选择 / 画质切换 / 音乐开关 / 交互说明
+   ============================================================ */
+var sceneT  = document.querySelector('a-scene');
+var camT    = document.getElementById('cam');
+var rigT    = document.getElementById('rig');
+var seatedT = false;
+
+/* 滚轮：沿视线前后推拉 */
+function onWheelT(e) {
+  if (!window.__entered || sceneT.is('vr-mode')) { return; }
+  e.preventDefault();
+  var look = camT.components['look-controls'];
+  var yaw = look ? look.yawObject.rotation.y : 0;
+  var step = (e.deltaY < 0 ? 1 : -1) * 0.5;
+  var pos = rigT.getAttribute('position');
+  pos.x = Math.max(ROOM.minX, Math.min(ROOM.maxX, pos.x - Math.sin(yaw) * step));
+  pos.z = Math.max(ROOM.minZ, Math.min(ROOM.maxZ, pos.z - Math.cos(yaw) * step));
+  rigT.setAttribute('position', pos);
+}
+window.addEventListener('wheel', function (e) {
+  if (!sceneT.canvas || e.target !== sceneT.canvas) { return; }
+  onWheelT(e);
+}, { passive: false });
+
+window.addEventListener('keydown', function (e) {
+  if (!window.__entered) { return; }
+  var k = e.key.toLowerCase();
+  if (k !== 'q' && k !== 'e') { return; }
+  var look = camT.components['look-controls'];
+  if (!look) { return; }
+  look.yawObject.rotation.y += (k === 'q' ? 1 : -1) * Math.PI / 4;   // 45° 快速转身
+});
+
+/* 进入 VR 后 10 分钟休息提醒 */
+sceneT.addEventListener('enter-vr', function () {
+  setTimeout(function () {
+    if (sceneT.is('vr-mode')) {
+      showToast('已连续沉浸约 10 分钟，建议摘下头显休息片刻', 8000);
+    }
+  }, 600000);
+});
+
+/* 点击桌椅落座：移动到位 + 眼高 1.15m + 面向戏台 */
+window.sitAtSeat = function (x, z) {
+  if (!window.__entered) { return; }
+  var rig = document.getElementById('rig');
+  rig.setAttribute('position', { x: x, y: 0, z: z });
+  var look = camT.components['look-controls'];
+  if (look) {
+    look.yawObject.rotation.y = 0;
+    look.pitchObject.rotation.x = 0;
+  }
+  seatedT = true;
+  camT.setAttribute('position', '0 1.15 0');
+  document.getElementById('btn-seated').textContent = '坐姿 1.15m';
+  showToast('已落座：视点高 1.15 米，面向戏台观戏', 3000);
+};
+
+/* 交互说明 */
+document.getElementById('btn-help').addEventListener('click', function () {
+  document.getElementById('help-mask').classList.add('show');
+});
+document.getElementById('help-close').addEventListener('click', function () {
+  document.getElementById('help-mask').classList.remove('show');
+});
+
+/* 坐姿 / 站姿：切换视点高度 */
+var btnSeatedT = document.getElementById('btn-seated');
+btnSeatedT.addEventListener('click', function () {
+  seatedT = !seatedT;
+  camT.setAttribute('position', '0 ' + (seatedT ? 1.15 : 1.60) + ' 0');
+  btnSeatedT.textContent = seatedT ? '坐姿 1.15m' : '站立 1.60m';
+  showToast(seatedT ? '已切换为坐姿通路：眼高 1.15 米' : '已切换为站立通路：眼高 1.60 米', 3000);
+});
+
+/* 注视选择：视线停留 1.5 秒触发（适合单手柄 / 不便按键） */
+var btnGazeT = document.getElementById('btn-gaze');
+var gazeT = false;
+btnGazeT.addEventListener('click', function () {
+  gazeT = !gazeT;
+  var g = document.getElementById('gaze-cursor');
+  if (gazeT) {
+    g.setAttribute('raycaster', 'objects: .clickable, .floorTarget; far: 20; interval: 100');
+    g.setAttribute('cursor', 'fuse: true; fuseTimeout: 1500; rayOrigin: entity');
+    g.setAttribute('visible', true);
+  } else {
+    g.removeAttribute('cursor');
+    g.removeAttribute('raycaster');
+    g.setAttribute('visible', false);
+  }
+  btnGazeT.textContent = '注视选择 ' + (gazeT ? '开' : '关');
+  showToast(gazeT ? '注视选择已开启：视线停留 1.5 秒即可触发' : '注视选择已关闭', 3000);
+});
+
+/* 画质：像素比 2.00 ↔ 1.00 */
+var btnQualityT = document.getElementById('btn-quality');
+var highT = true;
+btnQualityT.addEventListener('click', function () {
+  highT = !highT;
+  var pr = highT ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+  if (sceneT.renderer) { sceneT.renderer.setPixelRatio(pr); }
+  btnQualityT.textContent = highT ? '画质 高' : '画质 低';
+  showToast('画质切换：渲染像素比 ' + pr.toFixed(2), 2500);
+});
+
+/* 音乐：本地 bgm.mp3 开关 */
+var btnMusicT = document.getElementById('btn-music');
+var bgmT = null;
+var bgmOnT = false;
+btnMusicT.addEventListener('click', function () {
+  if (!bgmT) {
+    bgmT = new Audio('assets/audio/bgm.mp3');
+    bgmT.loop = true;
+  }
+  if (bgmOnT) {
+    bgmT.pause();
+    bgmOnT = false;
+    btnMusicT.textContent = '音乐 关';
+    showToast('背景音乐已关闭', 2500);
+  } else {
+    bgmT.play().then(function () {
+      bgmOnT = true;
+      btnMusicT.textContent = '音乐 开';
+      showToast('背景音乐已开启', 2500);
+    }).catch(function () {
+      showToast('未找到 bgm.mp3，请把音频文件放到本文件夹', 3500);
+    });
+  }
+});
+
+/* ============================================================
+   八、移动组件：WASD + 边界限制
+   ============================================================ */
+AFRAME.registerComponent('theater-mover', {
+  schema: {},
+
+  init: function () {
+    this.keys = {};
+    this.bind();
+  },
+
+  bind: function () {
+    var self = this;
+    window.addEventListener('keydown', function (e) {
+      self.keys[e.key.toLowerCase()] = true;
+    });
+    window.addEventListener('keyup', function (e) {
+      self.keys[e.key.toLowerCase()] = false;
+    });
+  },
+
+  tick: function (t, dt) {
+    if (!window.__entered) { return; }
+    if (!dt) { return; }
+    var scene = this.el.sceneEl;
+    if (scene.is('vr-mode')) { return; }   // VR 中用传送，不做键盘移动
+
+    var speed = 3.2 * (dt / 1000);
+    var cam = document.getElementById('cam');
+    var yaw = cam.components['look-controls'].yawObject.rotation.y;
+
+    var forward = 0;
+    var strafe = 0;
+    if (this.keys['w']) { forward += 1; }
+    if (this.keys['s']) { forward -= 1; }
+    if (this.keys['a']) { strafe -= 1; }
+    if (this.keys['d']) { strafe += 1; }
+    if (!forward && !strafe) {
+      document.getElementById('tunnel').style.opacity = 0;
+      return;
+    }
+    document.getElementById('tunnel').style.opacity = 1;
+
+    var dx = (Math.sin(yaw) * -forward + Math.cos(yaw) * strafe) * speed;
+    var dz = (Math.cos(yaw) * -forward - Math.sin(yaw) * strafe) * speed;
+
+    var pos = this.el.getAttribute('position');
+    pos.x = Math.max(ROOM.minX, Math.min(ROOM.maxX, pos.x + dx));
+    pos.z = Math.max(ROOM.minZ, Math.min(ROOM.maxZ, pos.z + dz));
+    pos.y = 0;
+    this.el.setAttribute('position', pos);
+  }
+});
+
+/* ============================================================
+   九、点击地面瞬移
+   ============================================================ */
+document.getElementById('theater-room').addEventListener('click', function (evt) {
+  var target = evt.target;
+  if (!target.classList.contains('floorTarget')) { return; }
+
+  var point = evt.detail.intersection && evt.detail.intersection.point;
+  if (!point) { return; }
+
+  var rig = document.getElementById('rig');
+  rig.setAttribute('position', {
+    x: Math.max(ROOM.minX, Math.min(ROOM.maxX, point.x)),
+    y: 0,
+    z: Math.max(ROOM.minZ, Math.min(ROOM.maxZ, point.z))
+  });
+});
+
+/* ============================================================
+   十、返回门（戏楼入口左侧，回到脸谱小馆）
+   ============================================================ */
+function buildBackDoor() {
+  var g = document.getElementById('back-door');
+  g.setAttribute('position', '-8.6 0 9.75');
+  g.setAttribute('rotation', '0 180 0');   /* 门面朝展厅内（-z），玩家回望即可看到 */
+
+  /* 门框 */
+  bx(g, -0.75, 1.6, 0, 0.14, 3.2, 0.14, '#c9a24b');
+  bx(g, 0.75, 1.6, 0, 0.14, 3.2, 0.14, '#c9a24b');
+  bx(g, 0, 3.2, 0, 1.64, 0.14, 0.14, '#c9a24b');
+  /* 门扇 */
+  bx(g, 0, 1.55, 0.02, 1.35, 3.0, 0.08, '#3a0808');
+  /* 门匾 */
+  var sign = document.createElement('a-plane');
+  sign.setAttribute('position', '0 3.55 0.12');
+  sign.setAttribute('width', '1.9');
+  sign.setAttribute('height', '0.5');
+  sign.setAttribute('material', 'src: url(' + makeLabel('← 京剧-脸谱VR小馆', 460, 100, {
+    bg: '#3a0808', fg: '#e8c87a', border: '#c9a24b', size: 36
+  }) + '); shader: flat; transparent: true; side: double');
+  sign.classList.add('clickable');
+  g.appendChild(sign);
+
+  /* 点击返回 */
+  Array.prototype.forEach.call(g.children, function (child) {
+    child.classList.add('clickable');
+    child.classList.add('doorTarget');
+    child.addEventListener('mouseenter', function () { document.body.classList.add('hover'); });
+    child.addEventListener('mouseleave', function () { document.body.classList.remove('hover'); });
+  });
+  g.addEventListener('click', function () {
+    location.href = 'index.html';
+  });
+
+  /* ---------- 注视返回门 2 秒自动出门（无需点击、无需开启注视选择） ----------
+     在相机上挂一条只打门的射线，视线连续停留 2 秒即回到脸谱展馆 */
+  var doorGazeRay = document.createElement('a-entity');
+  doorGazeRay.setAttribute('raycaster', 'objects: .doorTarget; far: 12; interval: 100');
+  document.getElementById('cam').appendChild(doorGazeRay);
+
+  var gazeStart = 0, left = false;
+  setInterval(function () {
+    if (left) { return; }
+    var rc = doorGazeRay.components && doorGazeRay.components.raycaster;
+    if (!rc || !rc.intersections.length) { gazeStart = 0; return; }
+    var now = performance.now();
+    if (!gazeStart) { gazeStart = now; }
+    if (now - gazeStart >= 2000) {
+      left = true;
+      location.href = 'index.html';
+    }
+  }, 100);
+}
+
+/* ============================================================
+   十一、初始化
+   ============================================================ */
+document.addEventListener('DOMContentLoaded', function () {
+  buildRoom();
+  buildStage();
+  buildAudience();
+  buildBackDoor();
+
+  /* 默认不选剧目，玩家自行选择 */
+  document.getElementById('intro-title').textContent = '请选择剧目';
+  document.getElementById('intro-meta').textContent = '台上将按“生旦净末丑”五个行当呈现';
+  document.getElementById('intro-text').textContent =
+    '选择顶部任一剧目后，舞台底幕与五个角色的站位会同时更换。点击角色可查看详细的行当、剧情与历史依据。';
+  document.getElementById('intro-roles').textContent = '';
+
+  console.log('[京剧场馆] 场景初始化完成：戏楼、舞台、观众席、返回门');
+  console.log('[京剧场馆] 剧目数据就绪：霸王别姬 / 龙凤呈祥 / 铡美案');
+
+  /* 盆栽摆件加载日志（模型原样使用，不读取动画、不改材质） */
+  Array.prototype.forEach.call(document.querySelectorAll('.potted-plant'), function (el) {
+    el.addEventListener('model-loaded', function () {
+      console.log('[京剧场馆] pottedPlant.glb 加载成功（静态摆件，未做任何修改）');
+    });
+    el.addEventListener('model-error', function () {
+      console.error('[京剧场馆] pottedPlant.glb 加载失败：请确认文件位于 assets/models/');
+    });
+  });
+
+  /* 观众模型加载日志 + 多段对话（与讲解员一致：每点一次讲下一段，循环） */
+  var AUD_TALK = {
+    'aud-female-b': { name: '青衫女客', lines: [
+      '我从城西赶来看戏，就为听虞姬那一段二六。',
+      '《霸王别姬》最动人的不是开打，而是帐中那一段生死离别。',
+      '听说梅兰芳先生演虞姬，剑舞讲究拧身、下腰、亮相，至今无人能及。'
+    ]},
+    'aud-female-c': { name: '绣帕女客', lines: [
+      '包大人一开口，满场都不敢出声，那才叫威严。',
+      '这出《铡美案》里，秦香莲告的是当朝驸马，靠王延龄递状、包公接案。',
+      '黑头唱腔讲究黄钟大吕，一句“开铡”能把房梁震得嗡嗡作响。'
+    ]},
+    'aud-female-d': { name: '云肩女客', lines: [
+      '孙尚香这一身宫装，水袖一甩，真像从画里走出来的。',
+      '《龙凤呈祥》原是《甘露寺》《回荆州》连演，图的是孙刘和好。',
+      '旦角水袖有抖、抛、甩、挑，讲究袖随身走、身随眼动。'
+    ]},
+    'aud-female-e': { name: '珠花女客', lines: [
+      '《龙凤呈祥》是吉庆戏，逢年过节最常演，图个和和美美。',
+      '刘备过江招亲，周瑜本用美人计，结果赔了夫人又折兵。',
+      '这出戏行当齐全，生旦净丑都有发挥，最见班子功底。'
+    ]},
+    'aud-female-f': { name: '素衣女客', lines: [
+      '您瞧霸王那张黑十字门脸，往台上一站，气势就压住了。',
+      '项羽扎黑靠、戴霸王盔，四面靠旗一展，满台都是杀气。',
+      '可他唱到“力拔山兮气盖世”，又让人听出英雄末路的悲凉。'
+    ]},
+    'aud-male-d': { name: '长衫男客', lines: [
+      '《铡美案》里陈世美一甩纱帽，台下准齐声叫好。',
+      '陈世美从状元到驸马，一步错、步步错，终究瞒不过包公。',
+      '这出戏最见老生、青衣、黑头的对手戏，唱做念打都吃功夫。'
+    ]}
+  };
+  Array.prototype.forEach.call(document.querySelectorAll('.audience-person'), function (el) {
+    el.addEventListener('model-loaded', function () {
+      console.log('[京剧场馆] 观众模型加载成功：' + el.getAttribute('gltf-model'));
+    });
+    el.addEventListener('model-error', function () {
+      console.error('[京剧场馆] 观众模型加载失败：' + el.getAttribute('gltf-model'));
+    });
+
+    /* 点击观众 → 多段对话，每点一次讲下一段 */
+    el.classList.add('clickable');
+    var talkIndex = 0;
+    el.addEventListener('click', function () {
+      var key = (el.getAttribute('gltf-model') || '').replace('#', '');
+      var d = AUD_TALK[key];
+      if (!d) { return; }
+      var total = d.lines.length;
+      showPopup(
+        '与「' + d.name + '」对话 · 台下观众（' + (talkIndex + 1) + ' / ' + total + '）',
+        d.lines[talkIndex] + '\n\n（关闭面板后再次点击，可继续下一段）'
+      );
+      talkIndex = (talkIndex + 1) % total;
+    });
+  });
+});
+
+/* ============================================================
+   file:// 兜底：直接双击 HTML 时浏览器禁止 fetch 本地 GLB，
+   这里改用 embedded-models.js 里的自包含 glTF（JSON + 内嵌贴图），
+   通过 data URI 交给 gltf-model，模型依然可见。
+   ============================================================ */
+if (location.protocol === 'file:' && window.EMBEDDED_MODELS) {
+  var patchModel = function (el) {
+    if (!el.getAttribute) { return; }
+    var v = el.getAttribute('gltf-model');
+    if (v && v.charAt(0) === '#' && window.EMBEDDED_MODELS[v.slice(1)]) {
+      el.setAttribute('gltf-model', window.EMBEDDED_MODELS[v.slice(1)]);
+    }
+  };
+  var patchTree = function (root) {
+    if (root.nodeType === 1) { patchModel(root); }
+    Array.prototype.forEach.call(root.querySelectorAll ? root.querySelectorAll('[gltf-model]') : [], patchModel);
+  };
+  patchTree(document);
+  new MutationObserver(function (list) {
+    list.forEach(function (m) {
+      Array.prototype.forEach.call(m.addedNodes, function (n) {
+        if (n.nodeType === 1) { patchTree(n); }
+      });
+    });
+  }).observe(document.body, { childList: true, subtree: true });
+  var sceneEl2 = document.querySelector('a-scene');
+  if (sceneEl2) { sceneEl2.addEventListener('loaded', function () { patchTree(document); }); }
+  setTimeout(function () { patchTree(document); }, 800);
+  setTimeout(function () { patchTree(document); }, 2500);
+}
+</script>
+</body>
+</html>

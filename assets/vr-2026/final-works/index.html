@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>期末大作业展示区 · 2026年虚拟现实技术</title>
+<title>学生期末作品墙 · 2026年虚拟现实技术</title>
 <meta name="description" content="中华女子学院《虚拟现实技术》2026 秋季学期期末大作业展示区：40 份个人 WebXR 作品，2026-12-02 集中展示后陆续上线。">
 <style>
   :root{
@@ -84,7 +84,15 @@
   }
   .card:hover{border-color:var(--accent);box-shadow:0 8px 24px rgba(90,82,200,.14);transform:translateY(-3px);}
   .cover{position:relative;aspect-ratio:16/9;background:var(--accent-soft);overflow:hidden;}
-  .cover img{width:100%;height:100%;object-fit:cover;display:block;}
+  .cover img{width:100%;height:100%;object-fit:cover;display:block;position:relative;z-index:1;}
+  .cover .ph{
+    position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:8px;padding:18px;text-align:center;
+    background:linear-gradient(135deg,#3d3585 0%,#5a52c8 100%);color:#fff;
+  }
+  .cover .ph .ph-t{font-size:18px;font-weight:700;line-height:1.5;max-width:90%;}
+  .cover .ph .ph-n{font-size:13px;color:#ded9f7;letter-spacing:1px;}
+  .cover.no-cover .ph{display:flex;}
   .cover .no{
     position:absolute;left:10px;top:10px;background:var(--accent-deep);color:#fff;
     font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;
@@ -142,7 +150,7 @@
 <header class="hero">
   <div class="hero-inner">
     <div class="kicker">虚拟现实技术 · 2026 秋 · 期末大作业</div>
-    <h1>期末大作业展示区</h1>
+    <h1>学生期末作品墙</h1>
     <p class="sub">
       这里展示每位同学独立完成的 <b>WebXR 虚拟现实作品</b>：6 次课堂作业的积累、自己设想的方案（≥10 种交互方式 + 模型资产），
       以及一个功能完备、尽可能美观的成品。
@@ -258,13 +266,20 @@
   }
 
   function card(item, index) {
-    var href = item.href || ('./' + item.id + '/');
-    var cover = item.cover || ('./' + item.id + '/cover.jpg');
+    var href = item.href || ('./works/' + item.id + '/');
+    var cover = item.cover ? ('./' + String(item.cover).replace(/^\.\//, '')) : '';
+    var ph = '<div class="ph"><div class="ph-t">' + esc(item.title || '') + '</div>' +
+      '<div class="ph-n">' + esc(item.name || '') + '</div></div>';
+    var media = ph;
+    if (cover) {
+      media = ph + '<img src="' + esc(cover) + '" alt="' + esc((item.name || '') + '的作品封面') +
+        '" loading="lazy" onerror="this.style.display=\'none\'">';
+    }
     return '' +
       '<a class="card" href="' + esc(href) + '">' +
         '<div class="cover">' +
           '<span class="no">No.' + (index + 1) + '</span>' +
-          '<img src="' + esc(cover) + '" alt="' + esc((item.name || '') + '的作品封面') + '" loading="lazy">' +
+          media +
         '</div>' +
         '<div class="meta2">' +
           '<span class="kind">' + esc(item.kind || '期末大作业') + '</span>' +

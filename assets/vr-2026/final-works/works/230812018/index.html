@@ -1,0 +1,4761 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>武思夷 - VR 街机厅 - WebXR for PICO Neo 3</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { overflow:hidden; background:#000; font-family:'Microsoft YaHei','Segoe UI',sans-serif; }
+  canvas { display:block; }
+
+  #vr-container { position:fixed; left:12px; bottom:12px; z-index:100; }
+
+  #crosshair {
+    position:fixed; top:50%; left:50%;
+    width:28px; height:28px; margin:-14px 0 0 -14px;
+    z-index:50; pointer-events:none; display:none;
+  }
+  #crosshair::before,#crosshair::after { content:''; position:absolute; background:rgba(255,255,255,.85); border-radius:2px; }
+  #crosshair::before { top:50%; left:0; right:0; height:3px; margin-top:-1.5px; }
+  #crosshair::after { left:50%; top:0; bottom:0; width:3px; margin-left:-1.5px; }
+  #crosshair .dot { position:absolute; top:50%; left:50%; width:4px; height:4px; margin:-2px 0 0 -2px; background:#f44; border-radius:50%; }
+
+  #score-display {
+    position:fixed; top:12px; right:12px; z-index:100;
+    color:#0ff; font-size:22px; font-weight:bold;
+    text-shadow:0 0 8px #0ff; padding:8px 20px;
+    background:rgba(0,0,0,.55); border-radius:10px;
+    border:1px solid rgba(0,255,255,.4);
+  }
+  #score-display .mode { font-size:12px; color:#ff88cc; margin-left:10px; font-weight:normal; text-shadow:none; }
+
+  /* 节奏游戏判定文字 */
+  #rhythm-feedback {
+    position: fixed; top: 38%; left: 50%;
+    transform: translate(-50%,-50%) scale(1);
+    font-size: 34px; font-weight: bold; letter-spacing: 2px;
+    color: #fff; opacity: 0; pointer-events: none; z-index: 90;
+    transition: opacity .25s ease, transform .25s ease;
+    text-shadow: 0 0 20px rgba(255,255,255,.8);
+  }
+
+  /* 节奏游戏倒计时 */
+  #rhythm-timer {
+    position: fixed; top: 100px; right: 12px; z-index: 100;
+    color: #c78cff; font-size: 14px; font-weight: bold;
+    padding: 6px 14px; border-radius: 8px;
+    background: rgba(20,8,40,.85);
+    border: 1px solid rgba(170,68,255,.45);
+    display: none;
+  }
+
+  /* 通用结算面板（节奏 / 射击 / 打地鼠 / 抓娃娃共用） */
+  .result-panel {
+    position: fixed; top: 50%; left: 50%;
+    transform: translate(-50%,-50%) scale(.92);
+    width: 300px; padding: 22px 24px;
+    background: linear-gradient(160deg, rgba(20,10,55,.97), rgba(8,15,40,.97));
+    border: 2px solid rgba(170,68,255,.55);
+    border-radius: 14px; z-index: 150;
+    color: #dfe7ff; text-align: center;
+    box-shadow: 0 0 40px rgba(170,68,255,.35);
+    display: none; opacity: 0;
+    transition: opacity .25s ease, transform .25s ease;
+  }
+  .result-panel.show { display: block; opacity: 1; transform: translate(-50%,-50%) scale(1); }
+  .result-panel .rr-title { font-size: 14px; color: #b78cff; letter-spacing: 2px; margin-bottom: 8px; }
+  .result-panel .rr-grade { font-size: 56px; font-weight: bold; line-height: 1.1; margin-bottom: 10px; text-shadow: 0 0 24px currentColor; }
+  .result-panel .rr-line { font-size: 13px; line-height: 1.9; color: #c8d6e5; }
+  .result-panel .rr-btn {
+    margin-top: 14px; padding: 8px 26px; cursor: pointer;
+    background: rgba(120,40,220,.55); color: #fff;
+    border: 1px solid rgba(180,120,255,.7); border-radius: 8px;
+    font-family: inherit; font-size: 13px;
+  }
+  .result-panel .rr-btn:hover { background: rgba(150,60,255,.75); }
+
+  /* 通用挑战倒计时 */
+  #round-timer {
+    position: fixed; top: 62px; right: 12px; z-index: 100;
+    color: #ffcf66; font-size: 14px; font-weight: bold;
+    padding: 6px 14px; border-radius: 8px;
+    background: rgba(40,26,8,.88);
+    border: 1px solid rgba(255,180,60,.45);
+    display: none;
+  }
+
+  #round-result .rr-grade { font-size: 40px; color: #ffd700; }
+
+  /* 右下角功能按钮 */
+  #hud-actions {
+    position: fixed; right: 12px; bottom: 12px; z-index: 100;
+    display: flex; flex-wrap: wrap; justify-content: flex-end;
+    gap: 8px; max-width: 340px;
+  }
+  #hud-actions button {
+    padding: 9px 14px; font-size: 12px; cursor: pointer;
+    background: rgba(20,30,60,.88); color: #cfe4ff;
+    border: 1px solid rgba(80,150,255,.5); border-radius: 9px;
+    font-family: inherit;
+  }
+  #hud-actions button:hover { background: rgba(40,70,140,.95); }
+
+  #claw-controls {
+    position:fixed; left:12px; bottom:60px; z-index:100;
+    display:none; gap:5px; flex-direction:column; align-items:center;
+  }
+  #claw-controls .row { display:flex; gap:5px; }
+  #claw-controls button {
+    width:52px; height:52px; font-size:22px; cursor:pointer;
+    background:rgba(0,80,180,.82); color:#fff;
+    border:2px solid #09f; border-radius:10px; user-select:none;
+    transition:background .1s;
+  }
+  #claw-controls button:active { background:rgba(0,140,255,.92); }
+  #claw-controls button.grab {
+    width:130px; font-size:16px;
+    background:rgba(170,0,90,.82); border-color:#f48;
+  }
+  #claw-controls button.grab:active { background:rgba(255,68,136,.92); }
+
+  #mode-toggle {
+    position:fixed; right:12px; bottom:12px; z-index:100;
+    padding:10px 18px; font-size:13px; cursor:pointer;
+    background:rgba(0,80,180,.85); color:#fff;
+    border:2px solid #09f; border-radius:10px;
+  }
+  #mode-toggle:active { background:rgba(0,140,255,.95); }
+
+  #info {
+    position:fixed; top:12px; left:12px; z-index:100;
+    color:#ccc; font-size:11px; line-height:1.7;
+    background:rgba(10,10,26,.85); padding:10px 14px;
+    border-radius:10px; max-width:280px;
+    border:1px solid rgba(0,255,200,.25);
+    box-shadow:0 4px 18px rgba(0,200,200,.12);
+  }
+  #info .student-id {
+    color:#ffd700; font-size:14px; font-weight:bold;
+    text-shadow:0 0 6px rgba(255,215,0,.5);
+    border-bottom:1px solid rgba(255,215,0,.25);
+    padding-bottom:6px; margin-bottom:6px;
+  }
+  #info .section-title { color:#0f8; font-weight:bold; font-size:12px; }
+  #info .vr-info { display:none; color:#6cf; }
+  #info .vr-info .section-title { color:#08f; }
+  #info .exit-hint { color:#f88; font-size:10px; margin-top:4px; padding-top:4px; border-top:1px solid rgba(255,100,100,.2); }
+  body.vr-mode #info .desktop-info { display:none; }
+  body.vr-mode #info .vr-info { display:block; }
+  body.vr-mode #crosshair, body.vr-mode #claw-controls { display:none !important; }
+
+  #student-banner {
+    position:fixed; top:12px; left:50%;
+    transform:translateX(-50%); z-index:100;
+    background:linear-gradient(135deg,rgba(20,10,50,.9),rgba(10,30,60,.9));
+    border:1px solid rgba(255,215,0,.35); border-radius:8px;
+    padding:6px 20px; text-align:center;
+    box-shadow:0 2px 12px rgba(255,215,0,.15);
+  }
+  #student-banner .name { color:#ffd700; font-size:16px; font-weight:bold; text-shadow:0 0 8px rgba(255,215,0,.4); }
+  #student-banner .id { color:#aaa; font-size:11px; margin-left:10px; }
+  body.vr-mode #student-banner { display:none; }
+
+  #loading {
+    position:fixed; top:50%; left:50%;
+    transform:translate(-50%,-50%); color:#fff;
+    font-size:20px; z-index:200;
+  }
+
+  #mode-toggle > button, #vr-container > button {
+    font-family:inherit !important;
+  }
+</style>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.js",
+    "three/addons/": "./vendor/addons/"
+  }
+}
+</script>
+</head>
+<body>
+
+<div id="loading">正在加载 VR 街机厅…</div>
+
+<div id="student-banner">
+  <span class="name">武思夷</span><span class="id">学号：230812018</span>
+</div>
+
+<div id="info">
+  <div class="student-id">武思夷 230812018</div>
+  <div class="desktop-info">
+    <span class="section-title">桌面操作</span><br>
+    按住左键拖动：环顾四周<br>
+    W/A/S/D 移动 · Q/E 旋转<br>
+    左键单击：射击 / 按钮 / 抓取<br>
+    再点一次：投掷手中物体<br>
+    T 键：传送 / 平滑移动切换<br>
+    B 键：生成飞镖 · G 键：节奏挑战<br>
+    1/2/3：射击 / 地鼠 / 抓娃娃<br>
+    左下角：爪娃娃机方向键<br>
+    右下角：30s / 重置 / 灯光 / 音效<br>
+    <span class="section-title">游戏与计分</span><br>
+    ①射击：靶值 5 / 10 / 15 分<br>
+    ②抓娃娃：抓到 +20 分<br>
+    ③打地鼠：敲中 +15 分<br>
+    ④飞镖：粉圈内投，1~10 分<br>
+    ⑤画板：先按 START 再作画<br>
+    ⑥节奏：P30 / G20 / 好10 +连击<br>
+    ⑦保龄球：黄圈内投，每瓶 +10<br>
+    ⑧灯光 / 音效：场景开关<br>
+    <span class="section-title">挑战与结算</span><br>
+    6 个游戏均为 30 秒限时挑战<br>
+    时间到弹结算：次数 / 成败 / 得分<br>
+    每累计 100 分弹恭喜面板<br>
+    显示总分与各游戏分项得分<br>
+  </div>
+  <div class="vr-info">
+    <span class="section-title">VR 操作</span><br>
+    扳机键(Select)：射击 / 按钮 / 绘画<br>
+    握把键(Grip)：抓取 / 投掷 / 挥击<br>
+    左手柄摇杆：前后左右移动<br>
+    右手柄摇杆：视角左右旋转<br>
+    长按右手柄摇杆：传送模式<br>
+    Menu键：退出确认<br>
+    <span class="section-title">游戏项目</span><br>
+    ①射击场 ②爪娃娃机 ③打地鼠<br>
+    ④飞镖投掷 ⑤涂鸦画板 ⑥节奏音乐<br>
+    ⑦发光球 ⑧灯光 / 音乐开关<br>
+  </div>
+  <div class="exit-hint">
+    退出VR：场景内 EXIT 按钮 / 左下角 VR按钮 / 头显系统键
+  </div>
+</div>
+
+<div id="vr-container"></div>
+<div id="crosshair"><div class="dot"></div></div>
+<div id="score-display">得分: 0 <span class="mode" id="move-mode-tag">[平滑移动]</span></div>
+<div id="rhythm-feedback"></div>
+<div id="rhythm-timer"></div>
+<div id="round-timer"></div>
+
+<div id="round-result" class="result-panel">
+  <div class="rr-title" id="round-title">挑战结束</div>
+  <div class="rr-grade" id="round-score">0 分</div>
+  <div class="rr-line" id="round-l1"></div>
+  <div class="rr-line" id="round-l2"></div>
+  <div class="rr-line" id="round-l3"></div>
+  <div class="rr-line" id="round-l4"></div>
+  <button class="rr-btn" id="rr-close2">关闭</button>
+</div>
+
+<div id="score-celebration" class="result-panel">
+  <div class="rr-title">恭喜达成里程碑</div>
+  <div class="rr-grade" id="celebrate-score">0 分</div>
+  <div class="rr-line" id="celebrate-l1"></div>
+  <div class="rr-line" id="celebrate-l2"></div>
+  <div class="rr-line" id="celebrate-l3"></div>
+  <div class="rr-line" id="celebrate-l4"></div>
+  <div class="rr-line" id="celebrate-l5"></div>
+  <div class="rr-line" id="celebrate-l6"></div>
+  <button class="rr-btn" id="celebrate-close">关闭</button>
+</div>
+
+<div id="rhythm-result" class="result-panel">
+  <div class="rr-title">节奏挑战结束</div>
+  <div class="rr-grade" id="rr-grade">--</div>
+  <div class="rr-line" id="rr-line1"></div>
+  <div class="rr-line" id="rr-line2"></div>
+  <div class="rr-line" id="rr-line3"></div>
+  <button class="rr-btn" id="rr-close">关闭</button>
+</div>
+
+<div id="doodle-result" class="result-panel">
+  <div class="rr-title">画作完成</div>
+  <div class="rr-line" id="dr-info"></div>
+  <img id="dr-img" style="width:200px;height:200px;margin:10px auto;display:block;border-radius:8px;border:2px solid #aa44ff;background:#fff;" />
+  <div class="rr-line">使用的颜色</div>
+  <div id="dr-colors" style="display:flex;justify-content:center;gap:6px;margin-top:8px;flex-wrap:wrap;"></div>
+  <button class="rr-btn" id="dr-close">关闭</button>
+</div>
+
+<div id="hud-actions">
+  <button id="btn-round-shooting">射击 30s</button>
+  <button id="btn-round-mole">地鼠 30s</button>
+  <button id="btn-round-claw">抓娃娃 30s</button>
+  <button id="btn-round-dart">飞镖 30s</button>
+  <button id="btn-round-rhythm">节奏 30s</button>
+  <button id="btn-round-bowling">保龄球 30s</button>
+  <button id="btn-reset">重置得分</button>
+  <button id="btn-lights">灯光：开</button>
+  <button id="btn-mute">音效：开</button>
+</div>
+
+<div id="claw-controls">
+  <div class="row"><button data-action="claw-forward">↑</button></div>
+  <div class="row">
+    <button data-action="claw-left">←</button>
+    <button data-action="claw-back">↓</button>
+    <button data-action="claw-right">→</button>
+  </div>
+  <button class="grab" data-action="claw-grab">抓 取</button>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { VRButton } from 'three/addons/webxr/VRButton.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// ===================== 全局变量 =====================
+let scene, camera, renderer, clock, raycaster;
+let rig, controllerL, controllerR, controllerGripL, controllerGripR;
+let rayLineL, rayLineR;
+let interactiveObjects = [];
+let grabbableObjects = [];
+let highlightObj = null;
+let score = 0;
+const scoreByGame = { shooting: 0, mole: 0, claw: 0, dart: 0, rhythm: 0, bowling: 0 };
+let nextScoreMilestone = 100;
+let soundMuted = false;
+let desktopDrawing = false;
+const scoreDisplay = document.getElementById('score-display');
+
+// VR 移动
+let moveMode = 'smooth'; // 'smooth' or 'teleport'
+let teleportIndicator = null;
+let teleportValid = false;
+
+// 桌面控制
+let isDragging = false, prevX = 0, prevY = 0;
+let yaw = 0, pitch = 0;
+const keys = {};
+let desktopGrabbed = null;
+
+// VR 控制
+let vrGrabbed = null, vrGrabController = null;
+
+// 灯光
+let lightsOn = true;
+let allLights = [];
+let ambientLight = null;
+
+// 临时变量
+const _v1 = new THREE.Vector3();
+const _v2 = new THREE.Vector3();
+const _v3 = new THREE.Vector3();
+const UP_AXIS = new THREE.Vector3(0, 1, 0);
+const _m1 = new THREE.Matrix4();
+
+// ===================== 工具函数 =====================
+function playSound(freq, dur, type='square', vol=0.12) {
+  if (soundMuted) return;
+  try {
+    if (!window._actx) window._actx = new (window.AudioContext||window.webkitAudioContext)();
+    const ctx = window._actx;
+    if (ctx.state === 'suspended') ctx.resume();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(vol, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + dur);
+  } catch(e) {}
+}
+
+function makeTextTexture(text, bg, fg='#fff', w=256, h=256) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = bg; ctx.fillRect(0,0,w,h);
+  ctx.fillStyle = fg;
+  // 按文本宽度自适应字号，避免 DART / LIGHTS / MUSIC 等长单词被裁切
+  let fs = Math.floor(h * 0.4);
+  ctx.font = 'bold ' + fs + 'px Arial';
+  while (ctx.measureText(text).width > w * 0.86 && fs > 8) {
+    fs -= 2;
+    ctx.font = 'bold ' + fs + 'px Arial';
+  }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, w/2, h/2);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeNeonSign(text, color) {
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#000'; ctx.fillRect(0,0,1024,256);
+  // 按文本宽度自适应字号，避免长文字被裁切
+  let fs = 120;
+  ctx.font = 'bold ' + fs + 'px Arial';
+  while (ctx.measureText(text).width > 960 && fs > 24) {
+    fs -= 4;
+    ctx.font = 'bold ' + fs + 'px Arial';
+  }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.shadowColor = color; ctx.shadowBlur = 30;
+  ctx.fillStyle = color;
+  ctx.fillText(text, 512, 128);
+  ctx.fillText(text, 512, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshBasicMaterial({ map:tex, transparent:true });
+}
+
+// ===================== 初始化 =====================
+function init() {
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0a0a1a);
+  scene.fog = new THREE.Fog(0x0a0a1a, 24, 62);
+
+  // VR Rig
+  rig = new THREE.Group();
+  scene.add(rig);
+
+  camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.1, 2000);
+  camera.position.set(0, 1.6, 2);
+  camera.rotation.order = 'YXZ';
+  rig.add(camera);
+
+  renderer = new THREE.WebGLRenderer({ antialias:true });
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.xr.enabled = true;
+  renderer.xr.setReferenceSpaceType('local-floor');
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  document.body.appendChild(renderer.domElement);
+
+  clock = new THREE.Clock();
+  raycaster = new THREE.Raycaster();
+
+  setupLighting();
+  buildRoom();
+  buildClawMachine();
+  buildShootingGallery();
+  buildMoleGame();        // 打地鼠
+  buildDartGame();        // 飞镖
+  buildDoodleBoard();     // 涂鸦板
+  buildRhythmGame();      // 节奏音乐游戏
+  buildLightMusicPanel(); // 灯光音乐面板
+  buildDecorations();
+  buildFixedAssets();     // 加载 Duck / Fox 固定模型资产
+  buildInfoPanels();
+  buildGameGuides();      // 各小游戏玩法说明牌
+  buildExitButton();
+  buildGrabbableBalls();
+  buildBowling();
+  buildTeleportIndicator();
+  buildEnvironment();
+  buildVRResultPanel();
+  buildVRTimerPanel();
+  buildVRHintPanel();
+  buildVRScoreBoard();
+  buildVRResetButton();
+
+  setupVRControllers();
+  setupDesktopControls();
+  setupVRButton();
+  setupHudButtons();
+
+  window.addEventListener('resize', onResize);
+
+  renderer.xr.addEventListener('sessionstart', () => {
+    document.body.classList.add('vr-mode');
+    if (window._actx && window._actx.state === 'suspended') window._actx.resume();
+  });
+  renderer.xr.addEventListener('sessionend', () => {
+    document.body.classList.remove('vr-mode');
+    showDesktopUI();
+  });
+
+  document.getElementById('loading').style.display = 'none';
+  showDesktopUI();
+  renderer.setAnimationLoop(animate);
+}
+
+// ===================== 灯光 =====================
+function setupLighting() {
+  ambientLight = new THREE.AmbientLight(0x334466, 0.4);
+  scene.add(ambientLight);
+  allLights.push(ambientLight);
+
+  const hemi = new THREE.HemisphereLight(0x4466aa, 0x221144, 0.5);
+  scene.add(hemi);
+  allLights.push(hemi);
+
+  const light1 = new THREE.PointLight(0xff44aa, 0.8, 8);
+  light1.position.set(-5, 3, -2.5);
+  scene.add(light1);
+  allLights.push(light1);
+
+  const light2 = new THREE.PointLight(0x44aaff, 0.8, 8);
+  light2.position.set(4.2, 3, -4.2);
+  scene.add(light2);
+  allLights.push(light2);
+
+  const light3 = new THREE.PointLight(0xffffff, 0.5, 12);
+  light3.position.set(0, 3.6, 0);
+  scene.add(light3);
+  allLights.push(light3);
+
+  // 打地鼠区域绿光
+  const light4 = new THREE.PointLight(0x44ff88, 0.6, 7);
+  light4.position.set(7.5, 3, 3.6);
+  scene.add(light4);
+  allLights.push(light4);
+
+  // 涂鸦板区域紫光
+  const light5 = new THREE.PointLight(0xaa44ff, 0.6, 7);
+  light5.position.set(-6.8, 3, 6.5);
+  scene.add(light5);
+  allLights.push(light5);
+
+  // 飞镖区橙光
+  const light6 = new THREE.PointLight(0xff8844, 0.6, 7);
+  light6.position.set(0, 3, -7);
+  scene.add(light6);
+  allLights.push(light6);
+
+  // 记录基础强度与颜色，供呼吸律动与开关恢复使用
+  allLights.forEach(l => {
+    l.userData.baseIntensity = l.intensity;
+    l.userData.baseColor = l.color.clone();
+    l.userData.baseHSL = { h: 0, s: 0, l: 0 };
+    l.color.getHSL(l.userData.baseHSL);
+  });
+}
+
+function toggleLights() {
+  lightsOn = !lightsOn;
+  allLights.forEach(l => {
+    const base = l.userData.baseIntensity;
+    if (base === undefined) return;
+    if (l.isAmbientLight || l.isHemisphereLight) {
+      l.intensity = lightsOn ? base * 1.6 : base * 0.25;
+    } else {
+      l.intensity = lightsOn ? base * 2.2 : base * 0.1;
+    }
+    if (lightsOn && l.userData.baseColor) {
+      l.color.copy(l.userData.baseColor);
+    }
+  });
+  scene.background = new THREE.Color(lightsOn ? 0x0a0a1a : 0x000005);
+  const btn = document.getElementById('btn-lights');
+  if (btn) btn.textContent = '灯光：' + (lightsOn ? '开' : '关');
+  flashHint(lightsOn ? '灯光已开启' : '灯光已关闭');
+  playSound(lightsOn ? 660 : 330, 0.15, 'sine', 0.12);
+}
+
+// 灯光律动：强度呼吸 + 色相轻微摆动
+let lightPulseTime = 0;
+
+function updateLightPulse(delta) {
+  if (!lightsOn) return;
+  lightPulseTime += delta;
+
+  allLights.forEach((l, i) => {
+    const base = l.userData.baseIntensity;
+    if (base === undefined) return;
+    if (l.isAmbientLight || l.isHemisphereLight) return;
+
+    const phase = i * 1.9;
+
+    // 强度呼吸（开灯时整体提亮 2.2 倍，让开/关对比更明显）
+    l.intensity = base * 2.2 * (0.78 + Math.sin(lightPulseTime * 1.3 + phase) * 0.22);
+
+    // 色相缓慢摆动（复用缓存的 HSL，避免每帧分配对象）
+    const hsl = l.userData.baseHSL;
+    l.color.setHSL(
+      (hsl.h + Math.sin(lightPulseTime * 0.4 + phase) * 0.03 + 1) % 1,
+      hsl.s,
+      hsl.l
+    );
+  });
+}
+
+// ===================== 房间 =====================
+function buildRoom() {
+  const W = 24, D = 24, H = 5.5;
+
+  const floorTex = createFloorTexture();
+  const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(W, D),
+    new THREE.MeshStandardMaterial({
+      map: floorTex,
+      roughness: 0.15,
+      metalness: 0.7,
+      envMapIntensity: 1.0
+    })
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  const ceil = new THREE.Mesh(
+    new THREE.PlaneGeometry(W, D),
+    new THREE.MeshStandardMaterial({ color: 0x111122, roughness: 0.9 })
+  );
+  ceil.rotation.x = Math.PI / 2;
+  ceil.position.y = H;
+  scene.add(ceil);
+
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0x1a1a30, roughness: 0.8 });
+  const wallGeo = new THREE.PlaneGeometry(W, H);
+
+  const wallN = new THREE.Mesh(wallGeo, wallMat);
+  wallN.position.set(0, H/2, -D/2);
+  scene.add(wallN);
+  const wallS = new THREE.Mesh(wallGeo, wallMat);
+  wallS.position.set(0, H/2, D/2);
+  wallS.rotation.y = Math.PI;
+  scene.add(wallS);
+  const wallE = new THREE.Mesh(new THREE.PlaneGeometry(D, H), wallMat);
+  wallE.position.set(W/2, H/2, 0);
+  wallE.rotation.y = -Math.PI / 2;
+  scene.add(wallE);
+  const wallW = new THREE.Mesh(new THREE.PlaneGeometry(D, H), wallMat);
+  wallW.position.set(-W/2, H/2, 0);
+  wallW.rotation.y = Math.PI / 2;
+  scene.add(wallW);
+
+  // 墙上霓虹灯条 - 更多更密
+  const stripMat1 = new THREE.MeshBasicMaterial({ color: 0xff00aa });
+  const stripMat2 = new THREE.MeshBasicMaterial({ color: 0x00aaff });
+  const stripMat3 = new THREE.MeshBasicMaterial({ color: 0xffaa00 });
+  for (let i = 0; i < 4; i++) {
+    const y = 0.4 + i * 0.75;
+    const s1 = new THREE.Mesh(new THREE.BoxGeometry(W*0.85, 0.04, 0.02), i%2===0?stripMat1:stripMat2);
+    s1.position.set(0, y, -D/2 + 0.02);
+    scene.add(s1);
+    const s2 = new THREE.Mesh(new THREE.BoxGeometry(W*0.85, 0.04, 0.02), i%2===0?stripMat2:stripMat1);
+    s2.position.set(0, y, D/2 - 0.02);
+    scene.add(s2);
+  }
+
+  // 天花板吊灯
+  for (let i = -2; i <= 2; i++) {
+    const cord = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.005, 0.005, 0.5, 4),
+      new THREE.MeshBasicMaterial({ color: 0x444444 })
+    );
+    cord.position.set(i * 4, H - 0.25, -2);
+    scene.add(cord);
+    const lamp = new THREE.Mesh(
+      new THREE.SphereGeometry(0.12, 16, 12),
+      new THREE.MeshBasicMaterial({ color: [0xff44aa,0x00ffff,0xffff00,0x44ff44,0xff44ff][i+2] })
+    );
+    lamp.position.set(i * 4, H - 0.5, -2);
+    scene.add(lamp);
+  }
+
+  // 墙上海报装饰
+  const posterColors = [0x222244, 0x442222, 0x224422, 0x444422];
+  for (let i = 0; i < 4; i++) {
+    const poster = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.8, 1.0),
+      new THREE.MeshStandardMaterial({ color: posterColors[i], roughness: 0.7, emissive: posterColors[i], emissiveIntensity: 0.15 })
+    );
+    if (i === 0) { poster.position.set(-6.5, 2.4, -11.85); poster.rotation.y = 0; }
+    if (i === 1) { poster.position.set(6.5, 2.4, -11.85); poster.rotation.y = 0; }
+    if (i === 2) { poster.position.set(-11.85, 2.4, 3); poster.rotation.y = Math.PI / 2; }
+    if (i === 3) { poster.position.set(11.85, 2.4, 3); poster.rotation.y = -Math.PI / 2; }
+    scene.add(poster);
+  }
+}
+
+function createFloorTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  const grd = ctx.createRadialGradient(256, 256, 0, 256, 256, 400);
+  grd.addColorStop(0, '#1a1a4e');
+  grd.addColorStop(1, '#050518');
+  ctx.fillStyle = grd;
+  ctx.fillRect(0, 0, 512, 512);
+  ctx.strokeStyle = '#0066cc';
+  ctx.lineWidth = 3;
+  for (let i = 0; i <= 8; i++) {
+    const p = i * 64;
+    ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, 512); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(512, p); ctx.stroke();
+  }
+  ctx.strokeStyle = '#00aaff';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 8; i++) {
+    const p = i * 64;
+    ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, 512); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(512, p); ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(4.5, 4.5);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// 一次性生成环境反射贴图：让地面与金属/玻璃材质产生霓虹反射
+function buildEnvironment() {
+  try {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    const envRT = pmrem.fromScene(scene, 0.04);
+    scene.environment = envRT.texture;
+    pmrem.dispose();
+  } catch (e) {
+    // 环境贴图生成失败时不影响主场景
+  }
+}
+
+// ===================== 爪娃娃机 =====================
+const claw = {
+  group: null, clawGroup: null, fingers: [],
+  state: 'idle', clawX: 0, clawZ: 0, targetY: 1.4, clawY: 1.4,
+  fingerAngle: 1, prizes: [], grabbedPrize: null, buttons: [],
+  machinePos: new THREE.Vector3(-5, 0, -2.5),
+  moveDir: { x: 0, z: 0 }, controllingCtrl: null, animTime: 0,
+  chuteX: 0.6,
+  xMin: -0.65, xMax: 0.65, zMin: -0.3, zMax: 0.3,
+  yHome: 1.4, yDrop: 0.9,
+};
+
+function buildClawMachine() {
+  const g = new THREE.Group();
+  g.position.copy(claw.machinePos);
+  claw.group = g;
+
+  const W = 1.8, D = 1.0, H = 2.3;
+  const baseH = 0.45;
+  const boxH = 1.6;
+  const topH = 0.25;
+
+  // 30 秒挑战开始按钮（贴在底座正面左侧，避开方向键与 GRAB）
+  addRoundStartButton(g, 'START', 'round-claw', '#ff4488', 0.5, 0.2, -0.62, 0.28, D / 2 + 0.02, Math.PI);
+
+  const baseMat = new THREE.MeshStandardMaterial({ color: 0xff2266, metalness: 0.4, roughness: 0.4, emissive: 0x220011 });
+  const base = new THREE.Mesh(new THREE.BoxGeometry(W, baseH, D), baseMat);
+  base.position.y = baseH / 2;
+  g.add(base);
+
+  const baseStripe = new THREE.Mesh(
+    new THREE.BoxGeometry(W + 0.02, 0.04, D + 0.02),
+    new THREE.MeshBasicMaterial({ color: 0xffff00 })
+  );
+  baseStripe.position.y = baseH - 0.05;
+  g.add(baseStripe);
+
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: 0xaaccff, transparent: true, opacity: 0.12,
+    metalness: 0.1, roughness: 0.05, transmission: 0.8, ior: 1.3,
+  });
+  const box = new THREE.Mesh(new THREE.BoxGeometry(W - 0.1, boxH, D - 0.1), glassMat);
+  box.position.y = baseH + boxH / 2;
+  g.add(box);
+
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x4400aa, metalness: 0.6, roughness: 0.3, emissive: 0x110033 });
+  const frameT = 0.05;
+  for (const [sx, sz] of [[-1,-1],[1,-1],[-1,1],[1,1]]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(frameT, boxH, frameT), frameMat);
+    post.position.set(sx * (W/2 - 0.05), baseH + boxH/2, sz * (D/2 - 0.05));
+    g.add(post);
+  }
+  const topFrame = new THREE.Mesh(new THREE.BoxGeometry(W, frameT, D), frameMat);
+  topFrame.position.y = baseH + boxH;
+  g.add(topFrame);
+
+  const top = new THREE.Mesh(new THREE.BoxGeometry(W, topH, D), baseMat.clone());
+  top.position.y = baseH + boxH + topH / 2;
+  g.add(top);
+
+  for (let i = 0; i < 5; i++) {
+    const lamp = new THREE.Mesh(
+      new THREE.SphereGeometry(0.04, 12, 8),
+      new THREE.MeshBasicMaterial({ color: [0xff0000,0x00ff00,0x0000ff,0xffff00,0xff00ff][i] })
+    );
+    lamp.position.set(-0.6 + i * 0.3, baseH + boxH + topH + 0.02, 0);
+    g.add(lamp);
+  }
+
+  const clawGroup = new THREE.Group();
+  clawGroup.position.set(0, claw.yHome, 0);
+  g.add(clawGroup);
+  claw.clawGroup = clawGroup;
+
+  const rail = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.02, 0.02, W - 0.3, 8),
+    new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.9, roughness: 0.2 })
+  );
+  rail.rotation.z = Math.PI / 2;
+  rail.position.y = 0.05;
+  clawGroup.add(rail);
+
+  const arm = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.015, 0.015, 0.3, 8),
+    new THREE.MeshStandardMaterial({ color: 0xaaaaaa, metalness: 0.8, roughness: 0.3 })
+  );
+  arm.position.y = -0.1;
+  clawGroup.add(arm);
+
+  const head = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.04, 0.05, 0.06, 12),
+    new THREE.MeshStandardMaterial({ color: 0xff8800, metalness: 0.7, roughness: 0.3 })
+  );
+  head.position.y = -0.25;
+  clawGroup.add(head);
+
+  for (let i = 0; i < 3; i++) {
+    const angle = (i / 3) * Math.PI * 2;
+    const pivot = new THREE.Group();
+    pivot.position.set(Math.cos(angle) * 0.04, -0.28, Math.sin(angle) * 0.04);
+    pivot.rotation.y = -angle + Math.PI / 2;
+
+    const finger = new THREE.Mesh(
+      new THREE.BoxGeometry(0.02, 0.15, 0.01),
+      new THREE.MeshStandardMaterial({ color: 0xff6600, metalness: 0.6, roughness: 0.4 })
+    );
+    finger.position.y = -0.07;
+    pivot.add(finger);
+
+    const tip = new THREE.Mesh(
+      new THREE.ConeGeometry(0.012, 0.04, 6),
+      new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.9, roughness: 0.1 })
+    );
+    tip.position.y = -0.16;
+    pivot.add(tip);
+
+    clawGroup.add(pivot);
+    claw.fingers.push(pivot);
+  }
+
+  const prizeColors = [0xff4444, 0x44ff44, 0x4444ff, 0xffff44, 0xff44ff, 0x44ffff, 0xff8844, 0x8844ff];
+  for (let i = 0; i < 14; i++) {
+    const prize = new THREE.Mesh(
+      new THREE.SphereGeometry(0.06, 16, 12),
+      new THREE.MeshStandardMaterial({
+        color: prizeColors[i % prizeColors.length],
+        emissive: prizeColors[i % prizeColors.length],
+        emissiveIntensity: 0.3,
+        metalness: 0.3, roughness: 0.4
+      })
+    );
+    prize.position.set(
+      (Math.random() - 0.5) * (W - 0.4),
+      baseH + 0.08 + Math.random() * 0.15,
+      (Math.random() - 0.5) * (D - 0.3)
+    );
+    prize.userData = { isPrize: true, grabbed: false };
+    g.add(prize);
+    claw.prizes.push(prize);
+  }
+
+  const btnY = 0.25;
+  const btnZ = D / 2 + 0.02;
+  const btnSize = 0.13;
+  const btnDepth = 0.03;
+
+  const dirs = [
+    { label: '\u2190', action: 'claw-left',   x: -0.18, y: btnY + 0.18, color: '#0055bb' },
+    { label: '\u2192', action: 'claw-right',   x:  0.18, y: btnY + 0.18, color: '#0055bb' },
+    { label: '\u2191', action: 'claw-forward', x:  0,    y: btnY + 0.36, color: '#0055bb' },
+    { label: '\u2193', action: 'claw-back',    x:  0,    y: btnY,        color: '#0055bb' },
+  ];
+
+  for (const d of dirs) {
+    const btn = create3DButton(d.label, d.color, btnSize, btnDepth);
+    btn.position.set(d.x, d.y, btnZ);
+    btn.userData.action = d.action;
+    g.add(btn);
+    claw.buttons.push(btn);
+    interactiveObjects.push(btn);
+  }
+
+  const grabBtn = create3DButton('GRAB', '#aa0055', 0.18, btnDepth);
+  grabBtn.position.set(0, btnY - 0.22, btnZ);
+  grabBtn.userData.action = 'claw-grab';
+  g.add(grabBtn);
+  claw.buttons.push(grabBtn);
+  interactiveObjects.push(grabBtn);
+
+  const chuteHole = new THREE.Mesh(
+    new THREE.BoxGeometry(0.3, 0.12, 0.02),
+    new THREE.MeshBasicMaterial({ color: 0x000000 })
+  );
+  chuteHole.position.set(claw.chuteX, baseH * 0.5, D/2 + 0.01);
+  g.add(chuteHole);
+
+  const titleTex = makeNeonSign('CLAW MACHINE', '#ff44aa');
+  const title = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.375), titleTex);
+  title.position.set(0, baseH + boxH + topH + 0.15, 0);
+  g.add(title);
+
+  scene.add(g);
+}
+
+function create3DButton(label, bgColor, size, depth) {
+  const tex = makeTextTexture(label, bgColor, '#ffffff', 256, 256);
+  const mat = new THREE.MeshStandardMaterial({
+    map: tex, emissive: 0x333322, emissiveIntensity: 0.3, roughness: 0.5, metalness: 0.3
+  });
+  const btn = new THREE.Mesh(new THREE.BoxGeometry(size, size, depth), mat);
+  btn.userData.isButton = true;
+  return btn;
+}
+
+// 正面朝向 -Z 的按钮（用于贴在机器正面，文字不会镜像）
+function createFacingButton(label, bgColor, w, h) {
+  const group = new THREE.Group();
+
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(w, h, 0.04),
+    new THREE.MeshStandardMaterial({
+      color: bgColor, metalness: 0.4, roughness: 0.4,
+      emissive: bgColor, emissiveIntensity: 0.25
+    })
+  );
+  group.add(body);
+
+  const tex = makeTextTexture(label, bgColor, '#ffffff', 256, 128);
+  // 用带自发光贴图的 Standard 材质，准星/VR 射线指到时可以整体变亮
+  const face = new THREE.Mesh(
+    new THREE.PlaneGeometry(w, h),
+    new THREE.MeshStandardMaterial({
+      map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.45,
+      roughness: 0.6, metalness: 0.1
+    })
+  );
+  face.position.z = -0.022;
+  face.rotation.y = Math.PI;
+  group.add(face);
+
+  group.userData.isButton = true;
+  return group;
+}
+
+function updateClawMachine(delta) {
+  switch (claw.state) {
+    case 'idle':
+      if (claw.moveDir.x !== 0 || claw.moveDir.z !== 0) {
+        claw.clawX += claw.moveDir.x * 0.6 * delta;
+        claw.clawZ += claw.moveDir.z * 0.6 * delta;
+        claw.clawX = THREE.MathUtils.clamp(claw.clawX, claw.xMin, claw.xMax);
+        claw.clawZ = THREE.MathUtils.clamp(claw.clawZ, claw.zMin, claw.zMax);
+      }
+      break;
+    case 'dropping':
+      claw.targetY = claw.yDrop;
+      if (Math.abs(claw.clawY - claw.targetY) < 0.03) {
+        claw.state = 'grabbing';
+        claw.animTime = 0;
+        checkPrizeGrab();
+        playSound(300, 0.15, 'square');
+      }
+      break;
+    case 'grabbing':
+      claw.animTime += delta;
+      if (claw.animTime > 0.8) {
+        claw.state = 'lifting';
+        claw.targetY = claw.yHome;
+        playSound(500, 0.1, 'square');
+      }
+      break;
+    case 'lifting':
+      if (Math.abs(claw.clawY - claw.targetY) < 0.03) {
+        claw.state = 'toChute';
+        claw.animTime = 0;
+      }
+      break;
+    case 'toChute':
+      claw.clawX = THREE.MathUtils.lerp(claw.clawX, claw.chuteX, 2.5 * delta);
+      if (Math.abs(claw.clawX - claw.chuteX) < 0.05) {
+        claw.state = 'releasing';
+        claw.animTime = 0;
+      }
+      break;
+    case 'releasing':
+      claw.animTime += delta;
+      if (claw.animTime > 0.5) {
+        if (claw.grabbedPrize) {
+          const p = claw.grabbedPrize;
+          p.userData.grabbed = false;
+          p.position.set(claw.chuteX, 0.22, 0.45);
+          p.userData.rollOut = {
+            vx: (Math.random() - 0.5) * 1.1,
+            vz: 0.7 + Math.random() * 0.9,
+            vy: 0.35 + Math.random() * 0.45,
+            spin: 4 + Math.random() * 5
+          };
+          claw.grabbedPrize = null;
+          score += 20;
+          scoreByGame.claw += 20;
+          updateScore();
+          roundSuccess('claw', 20);
+          playSound(880, 0.3, 'sine', 0.15);
+          playSound(1320, 0.3, 'sine', 0.1);
+        }
+        claw.state = 'returning';
+        claw.animTime = 0;
+      }
+      break;
+    case 'returning':
+      claw.clawX = THREE.MathUtils.lerp(claw.clawX, 0, 2.5 * delta);
+      claw.clawZ = THREE.MathUtils.lerp(claw.clawZ, 0, 2.5 * delta);
+      if (Math.abs(claw.clawX) < 0.03 && Math.abs(claw.clawZ) < 0.03) {
+        claw.state = 'idle';
+        claw.clawX = 0; claw.clawZ = 0;
+      }
+      break;
+  }
+
+  claw.clawY = THREE.MathUtils.lerp(claw.clawY, claw.targetY, 6 * delta);
+  claw.clawGroup.position.set(claw.clawX, claw.clawY, claw.clawZ);
+
+  let fingerTarget = 1;
+  if (claw.state === 'grabbing' || claw.state === 'lifting' || claw.state === 'toChute') {
+    fingerTarget = 0;
+  } else if (claw.state === 'releasing') {
+    fingerTarget = 1;
+  }
+  claw.fingerAngle = THREE.MathUtils.lerp(claw.fingerAngle, fingerTarget, 6 * delta);
+  claw.fingers.forEach(pivot => {
+    pivot.rotation.x = THREE.MathUtils.lerp(0.5, -0.3, claw.fingerAngle);
+  });
+
+  if (claw.grabbedPrize) {
+    claw.grabbedPrize.position.set(
+      claw.clawX, claw.clawY - 0.35, claw.clawZ
+    );
+  }
+
+  // 奖品从出口滚落到机器外（刷新页面即重置）
+  for (const p of claw.prizes) {
+    const ro = p.userData.rollOut;
+    if (!ro) continue;
+    // 随机方向滚出，落到地面任意合理位置
+    p.position.x += ro.vx * delta;
+    p.position.z += ro.vz * delta;
+    p.position.y += ro.vy * delta;
+    ro.vy -= 3.5 * delta;
+    const damp = Math.pow(0.12, delta);
+    ro.vx *= damp;
+    ro.vz *= damp;
+    p.rotation.x += ro.spin * delta;
+    p.rotation.z += ro.spin * 0.4 * delta;
+    if (p.position.y <= 0.05) {
+      p.position.y = 0.05;
+      p.userData.rollOut = null;
+    }
+  }
+}
+
+function checkPrizeGrab() {
+  const clawPos = new THREE.Vector3(claw.clawX, claw.clawY - 0.35, claw.clawZ);
+  let nearest = null, nearestDist = 0.18;
+  claw.prizes.forEach(p => {
+    if (p.userData.grabbed) return;
+    const d = p.position.distanceTo(clawPos);
+    if (d < nearestDist) { nearestDist = d; nearest = p; }
+  });
+  if (nearest) {
+    claw.grabbedPrize = nearest;
+    nearest.userData.grabbed = true;
+    playSound(440, 0.15, 'square');
+  }
+}
+
+function handleClawAction(action, isDown) {
+  if (action === 'claw-left')   claw.moveDir.x = isDown ? -1 : (claw.moveDir.x < 0 ? 0 : claw.moveDir.x);
+  if (action === 'claw-right')  claw.moveDir.x = isDown ?  1 : (claw.moveDir.x > 0 ? 0 : claw.moveDir.x);
+  if (action === 'claw-forward') claw.moveDir.z = isDown ? -1 : (claw.moveDir.z < 0 ? 0 : claw.moveDir.z);
+  if (action === 'claw-back')    claw.moveDir.z = isDown ?  1 : (claw.moveDir.z > 0 ? 0 : claw.moveDir.z);
+  if (action === 'claw-grab' && isDown && claw.state === 'idle') {
+    claw.state = 'dropping';
+    roundAttempt('claw');
+    playSound(200, 0.1, 'square');
+  }
+}
+
+// ===================== 射击场 =====================
+const gallery = {
+  group: null, targets: [], spawnTimer: 0, maxActive: 3,
+  gunFlashR: null, gunFlashTimer: 0, pos: new THREE.Vector3(4.2, 0, -4.2),
+};
+
+function buildShootingGallery() {
+  const g = new THREE.Group();
+  g.position.copy(gallery.pos);
+  gallery.group = g;
+
+  const wallW = 3.5, wallH = 2.2;
+
+  // 30 秒挑战开始按钮（贴在柜台正面）
+  addRoundStartButton(g, 'START', 'round-shooting', '#ffaa22', 0.55, 0.22, 0, 0.35, 0.47, Math.PI);
+
+  const wall = new THREE.Mesh(
+    new THREE.BoxGeometry(wallW, wallH, 0.15),
+    new THREE.MeshStandardMaterial({ color: 0x223366, roughness: 0.7, metalness: 0.2 })
+  );
+  wall.position.y = wallH / 2;
+  g.add(wall);
+
+  const neonMat = new THREE.MeshBasicMaterial({ color: 0x00ccff });
+  const t = 0.04;
+  [
+    [wallW + 0.04, t, 0.02, 0, wallH, 0.08],
+    [wallW + 0.04, t, 0.02, 0, 0, 0.08],
+    [t, wallH + 0.04, 0.02, -wallW/2, wallH/2, 0.08],
+    [t, wallH + 0.04, 0.02, wallW/2, wallH/2, 0.08],
+  ].forEach(([w, h, d, x, y, z]) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), neonMat);
+    m.position.set(x, y, z);
+    g.add(m);
+  });
+
+  const slotCount = 5;
+  const slotSpacing = wallW / slotCount;
+  const targetY = 1.3;
+  const colors = [0xff3333, 0xffaa33, 0x33ff33, 0x3333ff, 0xff33ff];
+  const points = [10, 5, 15, 5, 10];
+
+  for (let i = 0; i < slotCount; i++) {
+    const x = (i - (slotCount - 1) / 2) * slotSpacing;
+    const slotFrame = new THREE.Mesh(
+      new THREE.TorusGeometry(0.22, 0.03, 8, 20),
+      new THREE.MeshStandardMaterial({ color: 0x444444, metalness: 0.8, roughness: 0.3 })
+    );
+    slotFrame.position.set(x, targetY, 0.09);
+    g.add(slotFrame);
+
+    const target = createTarget(colors[i], points[i]);
+    target.position.set(x, targetY - 0.4, 0.08);
+    target.userData.homeY = targetY;
+    target.userData.downY = targetY - 0.4;
+    target.userData.slotX = x;
+    g.add(target);
+    gallery.targets.push(target);
+    interactiveObjects.push(target);
+  }
+
+  const scoreBoard = new THREE.Mesh(
+    new THREE.BoxGeometry(1.2, 0.35, 0.05),
+    new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0x002244 })
+  );
+  scoreBoard.position.set(0, wallH + 0.3, 0.05);
+  g.add(scoreBoard);
+
+  const scoreTex = makeNeonSign('SHOOTING GALLERY', '#00ccff');
+  const scoreSign = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.375), scoreTex);
+  scoreSign.position.set(0, wallH + 0.3, 0.085);
+  g.add(scoreSign);
+
+  const counter = new THREE.Mesh(
+    new THREE.BoxGeometry(wallW + 0.5, 0.1, 0.4),
+    new THREE.MeshStandardMaterial({ color: 0x334466, roughness: 0.6, metalness: 0.3 })
+  );
+  counter.position.set(0, 0.5, 0.25);
+  g.add(counter);
+
+  scene.add(g);
+}
+
+function createTarget(color, points) {
+  const group = new THREE.Group();
+  group.userData = { isTarget: true, state: 'down', timer: 0, lifetime: 3, points: points, hit: false };
+
+  const ring = new THREE.Mesh(
+    new THREE.CircleGeometry(0.2, 24),
+    new THREE.MeshStandardMaterial({ color: color, emissive: color, emissiveIntensity: 0.4, roughness: 0.5 })
+  );
+  group.add(ring);
+
+  const white = new THREE.Mesh(
+    new THREE.CircleGeometry(0.13, 24),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x333333, roughness: 0.5 })
+  );
+  white.position.z = 0.001;
+  group.add(white);
+
+  const center = new THREE.Mesh(
+    new THREE.CircleGeometry(0.06, 16),
+    new THREE.MeshStandardMaterial({ color: color, emissive: color, emissiveIntensity: 0.6 })
+  );
+  center.position.z = 0.002;
+  group.add(center);
+
+  group.userData.ring = ring;
+  return group;
+}
+
+function updateShootingGallery(delta) {
+  gallery.spawnTimer += delta;
+  if (gallery.spawnTimer > 1.2) {
+    gallery.spawnTimer = 0;
+    const inactive = gallery.targets.filter(t => t.userData.state === 'down' && !t.userData.hit);
+    if (inactive.length > 0) {
+      const active = gallery.targets.filter(t => t.userData.state === 'up').length;
+      if (active < gallery.maxActive) {
+        const pick = inactive[Math.floor(Math.random() * inactive.length)];
+        pick.userData.state = 'goingUp';
+        pick.userData.timer = 0;
+        playSound(600, 0.05, 'sine', 0.06);
+      }
+    }
+  }
+
+  gallery.targets.forEach(t => {
+    const ud = t.userData;
+    switch (ud.state) {
+      case 'goingUp':
+        t.position.y = THREE.MathUtils.lerp(t.position.y, ud.homeY, 8 * delta);
+        if (Math.abs(t.position.y - ud.homeY) < 0.02) {
+          t.position.y = ud.homeY;
+          ud.state = 'up';
+          ud.timer = 0;
+        }
+        break;
+      case 'up':
+        ud.timer += delta;
+        if (ud.timer > ud.lifetime) {
+          ud.state = 'goingDown';
+        }
+        break;
+      case 'goingDown':
+        t.position.y = THREE.MathUtils.lerp(t.position.y, ud.downY, 8 * delta);
+        if (Math.abs(t.position.y - ud.downY) < 0.02) {
+          t.position.y = ud.downY;
+          ud.state = 'down';
+          ud.hit = false;
+          ud.ring.material.emissiveIntensity = 0.4;
+        }
+        break;
+      case 'hit':
+        ud.timer += delta;
+        ud.ring.material.emissiveIntensity = 2 * Math.sin(ud.timer * 30);
+        if (ud.timer > 0.3) {
+          ud.state = 'goingDown';
+          ud.ring.material.emissiveIntensity = 0.4;
+        }
+        break;
+    }
+  });
+
+  if (gallery.gunFlashTimer > 0) {
+    gallery.gunFlashTimer -= delta;
+    if (gallery.gunFlashR) {
+      gallery.gunFlashR.material.opacity = Math.max(0, gallery.gunFlashTimer / 0.12);
+      gallery.gunFlashR.visible = gallery.gunFlashTimer > 0;
+    }
+  }
+}
+
+function hitTarget(target) {
+  if (target.userData.state !== 'up' && target.userData.state !== 'goingUp') return;
+  target.userData.state = 'hit';
+  target.userData.timer = 0;
+  score += target.userData.points;
+  scoreByGame.shooting += target.userData.points;
+  updateScore();
+  roundSuccess('shooting', target.userData.points);
+  flashHint('命中！+' + target.userData.points, '#66ff88');
+  playSound(1000, 0.1, 'sine', 0.15);
+  playSound(1500, 0.15, 'sine', 0.1);
+}
+
+// ===================== 打地鼠游戏 =====================
+const moleGame = {
+  group: null, moles: [], difficultyTimer: 0, difficulty: 1, hitFlashTimer: 0,
+  pos: new THREE.Vector3(7.5, 0, 3.6),
+};
+
+function buildMoleGame() {
+  const g = new THREE.Group();
+  g.position.copy(moleGame.pos);
+  moleGame.group = g;
+
+  // 30 秒挑战开始按钮（与招牌同朝向，贴在桌台 +Z 前立面下方）
+  addRoundStartButton(g, 'START', 'round-mole', '#66dd44', 0.55, 0.22, 0, 0.6, 1.22, Math.PI);
+
+  // 桌台
+  const table = new THREE.Mesh(
+    new THREE.BoxGeometry(2.4, 0.1, 2.4),
+    new THREE.MeshStandardMaterial({ color: 0x335522, roughness: 0.6, metalness: 0.3 })
+  );
+  table.position.y = 0.7;
+  g.add(table);
+
+  const tableTop = new THREE.Mesh(
+    new THREE.BoxGeometry(2.5, 0.02, 2.5),
+    new THREE.MeshStandardMaterial({ color: 0x55aa33, roughness: 0.5, metalness: 0.3, emissive: 0x225511 })
+  );
+  tableTop.position.y = 0.76;
+  g.add(tableTop);
+
+  // 霓虹边框
+  const neonFrame = new THREE.Mesh(
+    new THREE.TorusGeometry(1.24, 0.03, 8, 64),
+    new THREE.MeshBasicMaterial({ color: 0x44ff88 })
+  );
+  neonFrame.rotation.x = Math.PI / 2;
+  neonFrame.position.y = 0.77;
+  g.add(neonFrame);
+
+  // 9 个洞 + 地鼠 (3x3)
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 3; c++) {
+      const x = (c - 1) * 0.62;
+      const z = (r - 1) * 0.62;
+
+      // 洞
+      const hole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.18, 0.04, 24),
+        new THREE.MeshStandardMaterial({ color: 0x000000 })
+      );
+      hole.position.set(x, 0.77, z);
+      g.add(hole);
+
+      // 地鼠洞边环
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.18, 0.015, 8, 24),
+        new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.6 })
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(x, 0.795, z);
+      g.add(ring);
+
+      // 地鼠
+      const moleGroup = new THREE.Group();
+      moleGroup.position.set(x, 0.795, z);
+
+      // 身体
+      const body = new THREE.Mesh(
+        new THREE.SphereGeometry(0.14, 16, 12),
+        new THREE.MeshStandardMaterial({ color: 0x885522, roughness: 0.6 })
+      );
+      body.position.y = -0.1;
+      moleGroup.add(body);
+
+      // 脸 (亮色)
+      const face = new THREE.Mesh(
+        new THREE.SphereGeometry(0.11, 16, 12),
+        new THREE.MeshStandardMaterial({ color: 0xcc8844, roughness: 0.5 })
+      );
+      face.position.set(0, -0.08, 0.08);
+      face.scale.set(1, 0.9, 0.5);
+      moleGroup.add(face);
+
+      // 眼睛
+      const eyeMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xff0000, emissiveIntensity: 0.5 });
+      const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), eyeMat);
+      eyeL.position.set(-0.04, -0.05, 0.13);
+      moleGroup.add(eyeL);
+      const eyeR = eyeL.clone();
+      eyeR.position.x = 0.04;
+      moleGroup.add(eyeR);
+
+      // 鼻子
+      const nose = new THREE.Mesh(
+        new THREE.SphereGeometry(0.018, 8, 6),
+        new THREE.MeshStandardMaterial({ color: 0xff3333 })
+      );
+      nose.position.set(0, -0.08, 0.15);
+      moleGroup.add(nose);
+
+      moleGroup.userData = { isMole: true, state: 'hidden', timer: 0, hit: false };
+      g.add(moleGroup);
+      moleGame.moles.push(moleGroup);
+      interactiveObjects.push(moleGroup);
+    }
+  }
+
+  // 标题
+  const titleTex = makeNeonSign('WHACK-A-MOLE', '#44ff88');
+  const title = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.45), titleTex);
+  title.position.set(0, 1.55, 0);
+  title.rotation.x = -0.3;
+  g.add(title);
+
+  scene.add(g);
+}
+
+function updateMoleGame(delta) {
+  moleGame.difficultyTimer += delta;
+  if (moleGame.difficultyTimer > 30) {
+    moleGame.difficultyTimer = 0;
+    moleGame.difficulty = Math.min(moleGame.difficulty + 0.3, 3);
+  }
+
+  moleGame.moles.forEach(mole => {
+    const ud = mole.userData;
+    switch (ud.state) {
+      case 'hidden':
+        ud.timer += delta;
+        if (ud.timer > 1.5 / moleGame.difficulty) {
+          if (Math.random() < 0.6) {
+            ud.state = 'rising';
+            ud.timer = 0;
+          }
+          ud.timer = 0;
+        }
+        mole.position.y = 0.795;
+        break;
+      case 'rising':
+        mole.position.y = THREE.MathUtils.lerp(mole.position.y, 0.92, 10 * delta);
+        if (Math.abs(mole.position.y - 0.92) < 0.005) {
+          mole.position.y = 0.92;
+          ud.state = 'up';
+          ud.timer = 0;
+        }
+        break;
+      case 'up':
+        ud.timer += delta;
+        if (ud.timer > (0.8 / moleGame.difficulty)) {
+          ud.state = 'falling';
+        }
+        break;
+      case 'falling':
+        mole.position.y = THREE.MathUtils.lerp(mole.position.y, 0.795, 10 * delta);
+        if (Math.abs(mole.position.y - 0.795) < 0.005) {
+          mole.position.y = 0.795;
+          ud.state = 'hidden';
+          ud.hit = false;
+          ud.timer = 0;
+        }
+        break;
+      case 'hit':
+        mole.position.y = THREE.MathUtils.lerp(mole.position.y, 0.795, 14 * delta);
+        ud.timer += delta;
+        if (ud.timer > 0.4) {
+          ud.state = 'hidden';
+          ud.hit = false;
+          ud.timer = 0;
+        }
+        break;
+    }
+  });
+}
+
+function hitMole(mole) {
+  const ud = mole.userData;
+  roundAttempt('mole');
+  if (ud.state !== 'up') return false;
+  if (ud.hit) return false;
+  ud.hit = true;
+  ud.state = 'hit';
+  ud.timer = 0;
+  score += 15;
+  scoreByGame.mole += 15;
+  updateScore();
+  roundSuccess('mole', 15);
+  flashHint('打中地鼠 +15', '#66ff88');
+  playSound(700, 0.08, 'square', 0.15);
+  playSound(1100, 0.08, 'sine', 0.1);
+  return true;
+}
+
+// ===================== 飞镖游戏 =====================
+const dartGame = {
+  group: null, darts: [], target: null, scoreMult: [1,2,3,4,5,6,7,8,9,10],
+  pos: new THREE.Vector3(0, 0, -7),
+};
+
+// 地面粉色投镖光圈（玩家必须站在圈内投掷才计分）
+const DART_ZONE = { x: 0, z: -4.9, r: 1.2 };
+
+function buildDartGame() {
+  const g = new THREE.Group();
+  g.position.copy(dartGame.pos);
+  dartGame.group = g;
+
+  // 靶盘（多层圆环）
+  const targetGroup = new THREE.Group();
+  targetGroup.position.set(0, 1.5, 0);
+
+  const rings = [
+    { r: 0.5, c: 0xffffff },
+    { r: 0.42, c: 0xff4444 },
+    { r: 0.34, c: 0xffffff },
+    { r: 0.26, c: 0xff4444 },
+    { r: 0.18, c: 0xffffff },
+    { r: 0.10, c: 0xff4444 },
+    { r: 0.04, c: 0xffff00 },
+  ];
+
+  for (const ring of rings) {
+    const mesh = new THREE.Mesh(
+      new THREE.CircleGeometry(ring.r, 48),
+      new THREE.MeshStandardMaterial({ color: ring.c, roughness: 0.5, metalness: 0.2 })
+    );
+    mesh.position.z = 0.01 + (0.5 - ring.r) * 0.1;
+    targetGroup.add(mesh);
+  }
+
+  // 外框
+  const frame = new THREE.Mesh(
+    new THREE.TorusGeometry(0.52, 0.025, 8, 48),
+    new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.7, roughness: 0.3 })
+  );
+  frame.position.z = -0.01;
+  targetGroup.add(frame);
+
+  targetGroup.userData = { isDartTarget: true };
+  g.add(targetGroup);
+  dartGame.target = targetGroup;
+  interactiveObjects.push(targetGroup);
+
+  // 标题
+  const titleTex = makeNeonSign('DART THROW', '#ff8844');
+  const title = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.4), titleTex);
+  title.position.set(0, 2.5, 0);
+  g.add(title);
+
+  // 30 秒挑战按钮（靶盘右侧）
+  const dartStart = create3DButton('START', '#ff8844', 0.28, 0.03);
+  dartStart.position.set(0.8, 1.5, 0.08);
+  dartStart.userData.action = 'dart-start';
+  g.add(dartStart);
+  interactiveObjects.push(dartStart);
+
+  scene.add(g);
+}
+
+function createDart() {
+  const dart = new THREE.Group();
+
+  const shaft = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.015, 0.012, 0.18, 8),
+    new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.7 })
+  );
+  dart.add(shaft);
+
+  const tip = new THREE.Mesh(
+    new THREE.ConeGeometry(0.012, 0.06, 8),
+    new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.9 })
+  );
+  tip.position.y = -0.12;
+  dart.add(tip);
+
+  const flight = new THREE.Mesh(
+    new THREE.ConeGeometry(0.035, 0.05, 4),
+    new THREE.MeshStandardMaterial({ color: 0xff4444, emissive: 0xaa2222, emissiveIntensity: 0.2 })
+  );
+  flight.position.y = 0.1;
+  dart.add(flight);
+
+  dart.userData = { grabbable: true, grabbed: false, velocity: new THREE.Vector3(), radius: 0.02, prevPos: new THREE.Vector3(), isDart: true, stuck: false, used: false, noScore: false };
+  return dart;
+}
+
+function updateDarts(delta) {
+  dartGame.darts.forEach(dart => {
+    if (dart.userData.stuck) return;
+
+    if (dart.userData.grabbed) {
+      if (vrGrabbed === dart && vrGrabController) {
+        vrGrabController.getWorldPosition(_v1);
+        _v2.copy(_v1).sub(dart.userData.prevPos).divideScalar(Math.max(delta, 0.001));
+        dart.userData.velocity.copy(_v2);
+        dart.userData.prevPos.copy(_v1);
+        vrGrabController.getWorldDirection(_v2);
+        dart.position.copy(_v1).addScaledVector(_v2, 0.15);
+        // 尾翼朝向手柄，尖端朝向投掷方向
+        _v3.copy(_v1).sub(dart.position).normalize();
+        dart.quaternion.setFromUnitVectors(UP_AXIS, _v3);
+      } else if (desktopGrabbed === dart) {
+        _v1.set(0, 0, -1).applyEuler(camera.rotation);
+        dart.position.copy(camera.position).addScaledVector(_v1, 1.2);
+        // 尾翼朝向自己，尖端朝向准星前方
+        _v3.copy(camera.position).sub(dart.position).normalize();
+        dart.quaternion.setFromUnitVectors(UP_AXIS, _v3);
+        dart.userData.prevPos.copy(dart.position);
+      }
+      return;
+    }
+
+    // 重力
+    dart.userData.velocity.y -= 9.8 * delta;
+    dart.position.addScaledVector(dart.userData.velocity, delta);
+
+    // 旋转：尖端始终朝向飞行方向
+    if (dart.userData.velocity.lengthSq() > 0.01) {
+      _v3.copy(dart.userData.velocity).normalize().negate();
+      dart.quaternion.setFromUnitVectors(UP_AXIS, _v3);
+    }
+
+    // 检测是否击中靶盘
+    const targetPos = new THREE.Vector3(0, 1.5, 0).add(dartGame.group.position);
+    const dToTarget = dart.position.distanceTo(targetPos);
+    const targetForward = new THREE.Vector3(0, 0, 1);
+    const dartToTarget = dart.position.clone().sub(targetPos);
+    const dist = dartToTarget.length();
+    dartToTarget.normalize();
+    const dot = dartToTarget.dot(targetForward);
+
+    if (dot > 0.7 && dist < 0.8 && dart.userData.velocity.z < 0) {
+      // 计算命中点
+      const hitY = dart.position.y - targetPos.y;
+      const hitX = dart.position.x - targetPos.x;
+      const r = Math.sqrt(hitY * hitY + hitX * hitX);
+
+      dart.userData.stuck = true;
+      dart.userData.grabbed = false;
+      dart.userData.used = true;
+      dart.userData.velocity.set(0, 0, 0);
+
+      // 环数计分
+      let points = 1;
+      if (r < 0.04) points = 10;
+      else if (r < 0.10) points = 9;
+      else if (r < 0.18) points = 7;
+      else if (r < 0.26) points = 5;
+      else if (r < 0.34) points = 3;
+      else if (r < 0.42) points = 2;
+      else points = 1;
+
+      if (!dart.userData.noScore) {
+        score += points;
+        scoreByGame.dart += points;
+        updateScore();
+        roundSuccess('dart', points);
+        flashHint('命中 ' + points + ' 环 +' + points, '#66ff88');
+      } else {
+        flashHint('未在粉色光圈内投掷，本次不计分', '#ffaa44');
+      }
+      playSound(400, 0.1, 'square', 0.1);
+      playSound(points * 100, 0.15, 'sine', 0.12);
+
+      dart.position.copy(targetPos).addScaledVector(dartToTarget, 0.52);
+      dart.position.z += 0.02;
+    }
+
+    // 地面：未命中的飞镖落地后停止
+    if (dart.position.y < 0.05) {
+      dart.position.y = 0.05;
+      dart.userData.velocity.set(0, 0, 0);
+      dart.rotation.z = Math.PI / 2;
+    }
+    // 墙壁
+    const lim = 11.8;
+    if (dart.position.x > lim) { dart.position.x = lim; dart.userData.velocity.x *= -0.3; }
+    if (dart.position.x < -lim) { dart.position.x = -lim; dart.userData.velocity.x *= -0.3; }
+    if (dart.position.z > lim) { dart.position.z = lim; dart.userData.velocity.z *= -0.3; }
+    if (dart.position.z < -lim) { dart.position.z = -lim; dart.userData.velocity.z *= -0.3; }
+  });
+}
+
+// 投掷距离检查：太近或太远都拦截并提示
+function dartThrowAllowed() {
+  camera.getWorldPosition(_v2);
+  _v1.set(0, 1.5, 0).add(dartGame.group.position);
+  const dist = _v2.distanceTo(_v1);
+  if (dist < 1.2) {
+    flashHint('离靶盘太近，请后退再投', '#ffaa44');
+    return false;
+  }
+  if (dist > 6.5) {
+    flashHint('离靶盘太远，请走近一些', '#ffaa44');
+    return false;
+  }
+  return true;
+}
+
+// 玩家是否站在粉色投镖光圈内（圈外投掷不计分）
+function inDartZone() {
+  camera.getWorldPosition(_v2);
+  return Math.hypot(_v2.x - DART_ZONE.x, _v2.z - DART_ZONE.z) <= DART_ZONE.r;
+}
+
+function spawnDart() {
+  const dart = createDart();
+  dart.position.set(0, 0.35, -4.5);
+  scene.add(dart);
+  dartGame.darts.push(dart);
+  grabbableObjects.push(dart);
+  interactiveObjects.push(dart);
+  playSound(500, 0.06, 'sine', 0.08);
+}
+
+// ===================== 涂鸦画板 =====================
+const doodle = {
+  group: null, canvas: null, ctx: null, texture: null, brushColor: '#000000', brushSize: 0.025,
+  pos: new THREE.Vector3(-6.8, 0, 6.5), vrDrawing: false,
+  active: false, lastX: null, lastY: null,
+  pickMode: false, pendingColor: null, usedColors: new Set(), eraser: false,
+};
+
+function buildDoodleBoard() {
+  const g = new THREE.Group();
+  g.position.copy(doodle.pos);
+  doodle.group = g;
+
+  // 画架
+  const easelMat = new THREE.MeshStandardMaterial({ color: 0x443322, roughness: 0.7 });
+
+  // 两根直棍支架（贴在画板后方两侧）
+  const legGeo = new THREE.CylinderGeometry(0.02, 0.025, 1.9, 8);
+  [-0.52, 0.52].forEach(x => {
+    const leg = new THREE.Mesh(legGeo, easelMat);
+    leg.position.set(x, 0.95, -0.06);
+    g.add(leg);
+  });
+
+  // 画板 Canvas
+  doodle.canvas = document.createElement('canvas');
+  doodle.canvas.width = 1024;
+  doodle.canvas.height = 1024;
+  doodle.ctx = doodle.canvas.getContext('2d');
+  doodle.ctx.fillStyle = '#ffffff';
+  doodle.ctx.fillRect(0, 0, 1024, 1024);
+  doodle.ctx.strokeStyle = '#000';
+  doodle.ctx.lineWidth = 1;
+  doodle.ctx.strokeRect(2, 2, 1020, 1020);
+
+  doodle.texture = new THREE.CanvasTexture(doodle.canvas);
+  doodle.texture.colorSpace = THREE.SRGBColorSpace;
+
+  const board = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.0, 1.0),
+    new THREE.MeshBasicMaterial({ map: doodle.texture, side: THREE.DoubleSide, fog: false })
+  );
+  board.position.set(0, 1.4, 0);
+  board.userData.isDoodleBoard = true;
+  g.add(board);
+  interactiveObjects.push(board);
+
+  doodle.board = board;
+
+  // 画板边框
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x884422, metalness: 0.3, roughness: 0.5 });
+  const frameT = 0.02;
+  const frameW = new THREE.Mesh(new THREE.BoxGeometry(1.04, frameT, frameT), frameMat);
+  frameW.position.set(0, 1.4 + 0.5, 0); g.add(frameW);
+  frameW.position.set(0, 1.4 - 0.5, 0); g.add(frameW.clone());
+  const frameV = new THREE.Mesh(new THREE.BoxGeometry(frameT, 1.04, frameT), frameMat);
+  frameV.position.set(-0.5, 1.4, 0); g.add(frameV);
+  frameV.position.set(0.5, 1.4, 0); g.add(frameV.clone());
+
+  // ===== 左侧控制面板（横向排列，与画板分离）=====
+  const controls = new THREE.Group();
+  controls.position.set(-0.85, 1.4, 0.12);
+  g.add(controls);
+
+  function addCtrl(label, action, color, x, y) {
+    const b = create3DButton(label, color, 0.16, 0.03);
+    b.position.set(x, y, 0);
+    b.userData.action = action;
+    controls.add(b);
+    interactiveObjects.push(b);
+    return b;
+  }
+
+  addCtrl('FINISH', 'doodle-finish', '#cc3333', -0.10, 0.55);
+  addCtrl('CLEAR', 'doodle-clear', '#cc3333', 0.10, 0.55);
+  addCtrl('START', 'doodle-start', '#228844', -0.10, 0.30);
+  addCtrl('ERASE', 'doodle-eraser', '#556677', 0.10, 0.30);
+
+  // 颜色面板（两行横向排列，每个色块带白色外圈，黑色也清晰可见）
+  const colors = ['#000000', '#ff0000', '#ff8800', '#ffff00', '#00ff00',
+                  '#00aaff', '#0000ff', '#aa00ff', '#ff00aa', '#ffffff'];
+  colors.forEach((c, i) => {
+    const col = i % 5;
+    const row = Math.floor(i / 5);
+    const cx = (col - 2) * 0.11;
+    const cy = 0.02 - row * 0.11;
+
+    const ring = new THREE.Mesh(
+      new THREE.CircleGeometry(0.042, 20),
+      new THREE.MeshBasicMaterial({ color: 0xffffff })
+    );
+    ring.position.set(cx, cy, -0.001);
+    controls.add(ring);
+
+    const btn = new THREE.Mesh(
+      new THREE.CircleGeometry(0.033, 18),
+      new THREE.MeshBasicMaterial({ color: c })
+    );
+    btn.position.set(cx, cy, 0.001);
+    btn.userData.isColorBtn = true;
+    btn.userData.color = c;
+    btn.userData.action = 'doodle-color-' + c.replace('#', '');
+    controls.add(btn);
+    interactiveObjects.push(btn);
+  });
+
+  addCtrl('SELECT', 'doodle-select', '#2255aa', -0.10, -0.22);
+  addCtrl('CONFIRM', 'doodle-confirm', '#227744', 0.10, -0.22);
+
+  // 标题
+  const titleTex = makeNeonSign('DOODLE ART', '#aa44ff');
+  const title = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.35), titleTex);
+  title.position.set(0, 2.15, 0);
+  g.add(title);
+
+  scene.add(g);
+}
+
+function drawOnBoard(worldPos) {
+  if (!doodle.board || !doodle.ctx) return;
+  // 转换到画板局部坐标
+  const localPos = doodle.board.worldToLocal(worldPos.clone());
+  // localPos.x, localPos.y 范围约 [-0.5, 0.5]
+  if (Math.abs(localPos.x) > 0.5 || Math.abs(localPos.y) > 0.5) return;
+
+  const px = (localPos.x + 0.5) * doodle.canvas.width;
+  const py = (-localPos.y + 0.5) * doodle.canvas.height;
+
+  const radius = (doodle.eraser ? doodle.brushSize * 1.9 : doodle.brushSize) * doodle.canvas.width;
+  const ctx = doodle.ctx;
+  const paintColor = doodle.eraser ? '#ffffff' : doodle.brushColor;
+
+  ctx.strokeStyle = paintColor;
+  ctx.fillStyle = paintColor;
+  ctx.lineWidth = radius * 2;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  if (doodle.lastX === null) {
+    // 起笔：落一个圆点
+    ctx.beginPath();
+    ctx.arc(px, py, radius, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // 与上一个采样点连成线段，快速移动也不会断成点串
+    ctx.beginPath();
+    ctx.moveTo(doodle.lastX, doodle.lastY);
+    ctx.lineTo(px, py);
+    ctx.stroke();
+  }
+
+  doodle.lastX = px;
+  doodle.lastY = py;
+  if (!doodle.eraser) doodle.usedColors.add(doodle.brushColor);
+  doodle.texture.needsUpdate = true;
+}
+
+// 扫描画板像素，只统计当前仍然可见的颜色
+function collectCanvasColors() {
+  const palette = [
+    [0, 0, 0], [255, 0, 0], [255, 136, 0], [255, 255, 0], [0, 255, 0],
+    [0, 170, 255], [0, 0, 255], [170, 0, 255], [255, 0, 170]
+  ];
+  const hexes = ['#000000', '#ff0000', '#ff8800', '#ffff00', '#00ff00',
+                 '#00aaff', '#0000ff', '#aa00ff', '#ff00aa'];
+  const found = new Set();
+  const data = doodle.ctx.getImageData(0, 0, 1024, 1024).data;
+
+  for (let i = 0; i < data.length; i += 16) {
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    for (let k = 0; k < palette.length; k++) {
+      const p = palette[k];
+      if (Math.abs(r - p[0]) + Math.abs(g - p[1]) + Math.abs(b - p[2]) < 90) {
+        found.add(hexes[k]);
+        break;
+      }
+    }
+  }
+  return found;
+}
+
+function finishDoodle() {
+  doodle.active = false;
+  doodle.vrDrawing = false;
+  doodle.lastX = null;
+  doodle.lastY = null;
+
+  const used = collectCanvasColors();
+
+  const box = document.getElementById('doodle-result');
+  if (box) {
+    const img = document.getElementById('dr-img');
+    if (img) img.src = doodle.canvas.toDataURL('image/png');
+
+    const info = document.getElementById('dr-info');
+    if (info) info.textContent = '共使用 ' + used.size + ' 种颜色';
+
+    const wrap = document.getElementById('dr-colors');
+    if (wrap) {
+      wrap.innerHTML = '';
+      used.forEach(c => {
+        const dot = document.createElement('span');
+        dot.style.cssText =
+          'width:18px;height:18px;border-radius:50%;border:2px solid #fff;background:' + c;
+        wrap.appendChild(dot);
+      });
+    }
+
+    box.classList.add('show');
+  }
+
+  if (renderer.xr.isPresenting) {
+    showVRResult({
+      label: '画作完成',
+      score: 0,
+      scoreText: '完成',
+      lines: [
+        '使用颜色数 ' + used.size,
+        Array.from(used).join(' ')
+      ]
+    });
+  }
+}
+
+function updateDoodle() {
+  // VR绘画：右手扳机按住 + 指向画板
+  if (renderer.xr.isPresenting && controllerR) {
+    const hit = getControllerRayHit(controllerR);
+    if (hit) {
+      const parent = findInteractiveParent(hit.object);
+      if (parent && parent.userData.isDoodleBoard && doodle.vrDrawing && doodle.active) {
+        const pt = hit.point.clone();
+        drawOnBoard(pt);
+      }
+    }
+  }
+}
+
+// ===================== 节奏音乐游戏 =====================
+const rhythm = {
+  group: null,
+  blocks: [],
+  spawnTimer: 0,
+  judgeY: 1.25,
+  topY: 2.55,
+  speed: 1.2,
+  combo: 0,
+  maxCombo: 0,
+  stats: { perfect: 0, great: 0, good: 0, miss: 0 },
+  judgeLineMesh: null,
+  laneColors: [0xff44aa, 0x44aaff, 0x44ff88, 0xffaa44],
+  pos: new THREE.Vector3(0, 0, 7.5),
+  active: false,
+  timeLeft: 0,
+  roundScore: 0,
+};
+
+function buildRhythmGame() {
+  const g = new THREE.Group();
+  g.position.copy(rhythm.pos);
+  rhythm.group = g;
+
+  const W = 2.0, D = 0.7, baseH = 0.9;
+
+  // 底座
+  const base = new THREE.Mesh(
+    new THREE.BoxGeometry(W, baseH, D),
+    new THREE.MeshStandardMaterial({ color: 0x221144, metalness: 0.5, roughness: 0.4, emissive: 0x110033 })
+  );
+  base.position.y = baseH / 2;
+  g.add(base);
+
+  // 底座霓虹条
+  const strip = new THREE.Mesh(
+    new THREE.BoxGeometry(W + 0.02, 0.05, D + 0.02),
+    new THREE.MeshBasicMaterial({ color: 0xaa44ff })
+  );
+  strip.position.y = baseH - 0.03;
+  g.add(strip);
+
+  // 背板
+  const back = new THREE.Mesh(
+    new THREE.BoxGeometry(W, 2.0, 0.06),
+    new THREE.MeshStandardMaterial({ color: 0x110a22, metalness: 0.4, roughness: 0.6 })
+  );
+  back.position.set(0, baseH + 1.0, D / 2 - 0.03);
+  g.add(back);
+
+  // 4 条轨道背景 + 边线
+  for (let i = 0; i < 4; i++) {
+    const x = (i - 1.5) * 0.44;
+
+    const lane = new THREE.Mesh(
+      new THREE.BoxGeometry(0.34, 1.9, 0.02),
+      new THREE.MeshBasicMaterial({ color: 0x1a0f33 })
+    );
+    lane.position.set(x, baseH + 1.0, -0.28);
+    g.add(lane);
+
+    const edge = new THREE.Mesh(
+      new THREE.BoxGeometry(0.015, 1.9, 0.03),
+      new THREE.MeshBasicMaterial({ color: rhythm.laneColors[i] })
+    );
+    edge.position.set(x - 0.17, baseH + 1.0, -0.285);
+    g.add(edge);
+  }
+
+  // 判定线
+  rhythm.judgeLineMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(W - 0.16, 0.05, 0.04),
+    new THREE.MeshBasicMaterial({ color: 0xffffff })
+  );
+  rhythm.judgeLineMesh.position.set(0, rhythm.judgeY, -0.30);
+  g.add(rhythm.judgeLineMesh);
+
+  // 招牌
+  const titleTex = makeNeonSign('RHYTHM BEAT', '#aa44ff');
+  const title = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.42), titleTex);
+  title.position.set(0, baseH + 2.22, -0.33);
+  title.rotation.y = Math.PI;
+  g.add(title);
+
+  // 开始按钮（贴在底座正面，朝房间中央）
+  const startBtn = createFacingButton('START', '#22aa66', 0.52, 0.22);
+  startBtn.position.set(0, 0.45, -D / 2 - 0.02);
+  startBtn.userData.action = 'rhythm-start';
+  g.add(startBtn);
+  interactiveObjects.push(startBtn);
+
+  scene.add(g);
+}
+
+function spawnRhythmBlock() {
+  const lane = Math.floor(Math.random() * 4);
+  const color = rhythm.laneColors[lane];
+  const block = new THREE.Mesh(
+    new THREE.BoxGeometry(0.3, 0.14, 0.10),
+    new THREE.MeshStandardMaterial({
+      color: color, emissive: color, emissiveIntensity: 0.6, metalness: 0.4, roughness: 0.3
+    })
+  );
+  block.position.set((lane - 1.5) * 0.44, rhythm.topY, -0.30);
+  block.userData = { isRhythmBlock: true, lane: lane, hit: false };
+  rhythm.group.add(block);
+  rhythm.blocks.push(block);
+  interactiveObjects.push(block);
+}
+
+function removeRhythmBlock(block) {
+  rhythm.group.remove(block);
+  block.geometry.dispose();
+  block.material.dispose();
+  let i = interactiveObjects.indexOf(block);
+  if (i >= 0) interactiveObjects.splice(i, 1);
+  i = rhythm.blocks.indexOf(block);
+  if (i >= 0) rhythm.blocks.splice(i, 1);
+}
+
+function updateRhythmGame(delta) {
+  if (!rhythm.group) return;
+
+  // 未开始挑战时，判定线只保持低亮度呼吸
+  if (!rhythm.active) {
+    if (rhythm.judgeLineMesh) {
+      const t0 = performance.now() * 0.0025;
+      rhythm.judgeLineMesh.material.color.setHSL(0.75, 0.6, 0.35 + Math.sin(t0) * 0.1);
+    }
+    return;
+  }
+
+  // 单局倒计时
+  rhythm.timeLeft -= delta;
+  updateRhythmTimer();
+  if (rhythm.timeLeft <= 0) {
+    endRhythmRound();
+    return;
+  }
+
+  // 按连击数逐步加快生成
+  rhythm.spawnTimer += delta;
+  const interval = Math.max(0.55, 1.1 - rhythm.combo * 0.008);
+  if (rhythm.spawnTimer > interval && rhythm.blocks.length < 10) {
+    rhythm.spawnTimer = 0;
+    spawnRhythmBlock();
+  }
+
+  // 判定线呼吸发光
+  if (rhythm.judgeLineMesh) {
+    const tt = performance.now() * 0.0025;
+    rhythm.judgeLineMesh.material.color.setHSL(0.75, 1, 0.55 + Math.sin(tt) * 0.25);
+  }
+
+  for (let i = rhythm.blocks.length - 1; i >= 0; i--) {
+    const b = rhythm.blocks[i];
+
+    // 已击中的方块上浮缩小消失
+    if (b.userData.hit) {
+      b.position.y += delta * 2.0;
+      b.scale.multiplyScalar(Math.max(0.01, 1 - delta * 5));
+      if (b.scale.x < 0.08) removeRhythmBlock(b);
+      continue;
+    }
+
+    b.position.y -= rhythm.speed * delta;
+
+    // 越过判定区仍未击中 → Miss
+    if (b.position.y < rhythm.judgeY - 0.36) {
+      registerRhythmJudge('miss');
+      removeRhythmBlock(b);
+    }
+  }
+}
+
+function hitRhythmBlock(block) {
+  if (block.userData.hit) return;
+  const d = Math.abs(block.position.y - rhythm.judgeY);
+  let grade;
+  if (d <= 0.10) grade = 'perfect';
+  else if (d <= 0.22) grade = 'great';
+  else if (d <= 0.36) grade = 'good';
+  else return;   // 尚未进入判定区，不响应
+
+  block.userData.hit = true;
+  registerRhythmJudge(grade);
+}
+
+function registerRhythmJudge(grade) {
+  if (grade === 'miss') {
+    rhythm.combo = 0;
+    rhythm.stats.miss++;
+    playSound(160, 0.18, 'sawtooth', 0.08);
+    return;
+  }
+
+  rhythm.combo++;
+  if (rhythm.combo > rhythm.maxCombo) rhythm.maxCombo = rhythm.combo;
+  rhythm.stats[grade]++;
+
+  const base = grade === 'perfect' ? 30 : grade === 'great' ? 20 : 10;
+  const bonus = Math.min(rhythm.combo * 2, 40);
+  rhythm.roundScore += base + bonus;
+  score += base + bonus;
+  scoreByGame.rhythm += base + bonus;
+  updateScore();
+
+  playSound(grade === 'perfect' ? 1320 : grade === 'great' ? 1046 : 880, 0.08, 'sine', 0.12);
+  showRhythmFeedback(grade);
+}
+
+function showRhythmFeedback(grade) {
+  const el = document.getElementById('rhythm-feedback');
+  if (!el) return;
+  const txt = { perfect: 'PERFECT', great: 'GREAT', good: 'GOOD' }[grade];
+  const color = { perfect: '#ffd700', great: '#44ff88', good: '#44aaff' }[grade];
+  const fullTxt = txt + (rhythm.combo > 1 ? '   x' + rhythm.combo : '');
+  // 头显内没有 DOM 反馈，同步显示 3D 提示
+  if (renderer.xr.isPresenting) showVRHint(fullTxt);
+  el.textContent = fullTxt;
+  el.style.color = color;
+  el.style.opacity = '1';
+  el.style.transform = 'translate(-50%,-50%) scale(1.18)';
+  clearTimeout(el._timer);
+  el._timer = setTimeout(function () {
+    el.style.opacity = '0';
+    el.style.transform = 'translate(-50%,-50%) scale(1)';
+  }, 450);
+}
+
+// 屏幕中央短提示（复用于模式切换等）
+// 交互按钮的文字反馈表
+const ACTION_HINTS = {
+  'claw-left': '爪子向左移动',
+  'claw-right': '爪子向右移动',
+  'claw-forward': '爪子向前移动',
+  'claw-back': '爪子向后移动',
+  'claw-grab': '启动抓取',
+  'spawn-dart': '生成一支飞镖',
+  'enter-vr': '正在进入 VR…',
+  'exit': '正在退出 VR…',
+  'toggle-lights': '切换灯光',
+  'toggle-sound': '切换音效',
+  'reset-score': '重置总得分',
+  'doodle-start': '画板已开启',
+  'doodle-clear': '画板已清空',
+  'doodle-finish': '已提交画作',
+  'doodle-eraser': '切换橡皮擦',
+  'doodle-select': '进入选色模式',
+  'doodle-confirm': '确认颜色',
+  'rhythm-start': '节奏挑战开始！',
+  'dart-start': '飞镖挑战开始！',
+  'bowling-start': '保龄球挑战开始！'
+};
+
+function hintForAction(action) {
+  if (!action) return;
+  if (ACTION_HINTS[action]) {
+    flashHint(ACTION_HINTS[action]);
+    return;
+  }
+  if (action.startsWith('doodle-color-')) {
+    flashHint('选择颜色 ' + action.replace('doodle-color-', '#'));
+  }
+}
+
+function flashHint(text, color) {
+  if (renderer.xr.isPresenting) showVRHint(text);
+
+  const el = document.getElementById('rhythm-feedback');
+  if (!el) return;
+  el.textContent = text;
+  el.style.color = color || '#44aaff';
+  el.style.opacity = '1';
+  el.style.transform = 'translate(-50%,-50%) scale(1)';
+  clearTimeout(el._timer);
+  el._timer = setTimeout(function () {
+    el.style.opacity = '0';
+  }, 900);
+}
+
+// ===================== VR 文字提示（3D，沉浸模式可见）=====================
+const vrHint = { mesh: null, canvas: null, ctx: null, texture: null, timer: 0 };
+const _q1 = new THREE.Quaternion();
+
+function buildVRHintPanel() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  const texture = new THREE.CanvasTexture(canvas);
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.95, 0.2375),
+    new THREE.MeshBasicMaterial({
+      map: texture, transparent: true, depthTest: false, side: THREE.DoubleSide
+    })
+  );
+  mesh.visible = false;
+  mesh.renderOrder = 997;
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+
+  vrHint.canvas = canvas;
+  vrHint.ctx = ctx;
+  vrHint.texture = texture;
+  vrHint.mesh = mesh;
+}
+
+function showVRHint(text) {
+  if (!vrHint.mesh) return;
+  const ctx = vrHint.ctx, W = 512, H = 128;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(10,10,30,0.88)';
+  ctx.fillRect(4, 4, W - 8, H - 8);
+  ctx.strokeStyle = '#44aaff';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(4, 4, W - 8, H - 8);
+  ctx.fillStyle = '#ffffff';
+  // 按文字宽度自适应字号，避免长提示在头显里被裁切
+  let fs = 30;
+  ctx.font = 'bold ' + fs + 'px "Microsoft YaHei",sans-serif';
+  while (ctx.measureText(text).width > W - 40 && fs > 14) {
+    fs -= 2;
+    ctx.font = 'bold ' + fs + 'px "Microsoft YaHei",sans-serif';
+  }
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, W / 2, H / 2 + 2);
+  vrHint.texture.needsUpdate = true;
+  vrHint.mesh.visible = true;
+  vrHint.timer = 1.6;
+}
+
+function updateVRHint(delta) {
+  if (!vrHint.mesh || !vrHint.mesh.visible) return;
+  vrHint.timer -= delta;
+  if (vrHint.timer <= 0) {
+    vrHint.mesh.visible = false;
+    return;
+  }
+
+  camera.getWorldPosition(_v1);
+  camera.getWorldQuaternion(_q1);
+  _v2.set(0, 0, -1).applyQuaternion(_q1);
+  _v2.y = 0;
+  if (_v2.lengthSq() < 0.001) _v2.set(0, 0, -1);
+  _v2.normalize();
+
+  vrHint.mesh.position.copy(_v1).addScaledVector(_v2, 1.15);
+  vrHint.mesh.position.y = _v1.y - 0.34;
+  vrHint.mesh.lookAt(_v1.x, vrHint.mesh.position.y, _v1.z);
+}
+
+const RHYTHM_ROUND_TIME = 30;
+
+// ===================== 通用 30 秒挑战（射击 / 打地鼠 / 抓娃娃）=====================
+const ROUND_TIME = 30;
+
+const rounds = {
+  shooting: { active: false, timeLeft: 0, attempts: 0, success: 0, fail: 0, score: 0, label: '射击挑战' },
+  mole:     { active: false, timeLeft: 0, attempts: 0, success: 0, fail: 0, score: 0, label: '打地鼠挑战' },
+  claw:     { active: false, timeLeft: 0, attempts: 0, success: 0, fail: 0, score: 0, label: '抓娃娃挑战' },
+  dart:     { active: false, timeLeft: 0, attempts: 0, success: 0, fail: 0, score: 0, label: '飞镖挑战' },
+  bowling:  { active: false, timeLeft: 0, attempts: 0, success: 0, fail: 0, score: 0, label: '保龄球挑战' },
+};
+
+let lastRoundTimerText = '';
+
+function startRound(key) {
+  const r = rounds[key];
+  if (!r) return;
+
+  hideVRResult();
+
+  // 同一时间只允许一个计时挑战
+  Object.keys(rounds).forEach(k => { rounds[k].active = false; });
+
+  r.active = true;
+  r.timeLeft = ROUND_TIME;
+  r.attempts = 0;
+  r.success = 0;
+  r.fail = 0;
+  r.score = 0;
+
+  // 重置对应游戏的场上状态
+  if (key === 'mole') {
+    moleGame.moles.forEach(m => {
+      m.userData.state = 'hidden';
+      m.userData.hit = false;
+      m.userData.timer = Math.random() * 1.2;
+      m.position.y = 0.795;
+    });
+  }
+  if (key === 'shooting') {
+    gallery.targets.forEach(t => {
+      t.userData.state = 'down';
+      t.userData.timer = Math.random() * 1.2;
+    });
+  }
+  if (key === 'bowling') {
+    resetBowlingPins();
+  }
+
+  lastRoundTimerText = '';
+  updateRoundTimer();
+  flashHint(r.label + ' 开始！', '#ffcc44');
+  playSound(880, 0.1, 'sine', 0.12);
+  playSound(1174, 0.12, 'sine', 0.1);
+}
+
+function updateRounds(delta) {
+  let anyActive = false;
+  Object.keys(rounds).forEach(key => {
+    const r = rounds[key];
+    if (!r.active) return;
+    anyActive = true;
+    r.timeLeft -= delta;
+    if (r.timeLeft <= 0) {
+      r.timeLeft = 0;
+      r.active = false;
+      r.fail = Math.max(0, r.attempts - r.success);
+      showRoundResult(r);
+      playSound(660, 0.18, 'sine', 0.12);
+    }
+  });
+  if (anyActive) updateRoundTimer();
+}
+
+function updateRoundTimer() {
+  const el = document.getElementById('round-timer');
+  if (!el) return;
+  const activeKey = Object.keys(rounds).find(k => rounds[k].active);
+  if (!activeKey) {
+    el.style.display = 'none';
+    return;
+  }
+  const r = rounds[activeKey];
+  el.style.display = 'block';
+  const text = r.label + '  ' + Math.max(0, Math.ceil(r.timeLeft)) + 's';
+  if (text !== lastRoundTimerText) {
+    el.textContent = text;
+    lastRoundTimerText = text;
+  }
+}
+
+// ===================== VR 结算面板（3D，沉浸模式下 DOM 不可见）=====================
+const vrResult = {
+  mesh: null,
+  canvas: null,
+  ctx: null,
+  texture: null,
+  timer: 0,
+  visible: false,
+};
+
+function buildVRResultPanel() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 640;
+  canvas.height = 400;
+  const ctx = canvas.getContext('2d');
+
+  const texture = new THREE.CanvasTexture(canvas);
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.4, 0.875),
+    new THREE.MeshBasicMaterial({
+      map: texture, transparent: true, depthTest: false, side: THREE.DoubleSide
+    })
+  );
+  mesh.visible = false;
+  mesh.renderOrder = 999;
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+
+  vrResult.canvas = canvas;
+  vrResult.ctx = ctx;
+  vrResult.texture = texture;
+  vrResult.mesh = mesh;
+}
+
+function drawVRResultPanel(r) {
+  const ctx = vrResult.ctx;
+  if (!ctx) return;
+  const W = 640, H = 400;
+
+  ctx.clearRect(0, 0, W, H);
+
+  // 卡片背景与描边
+  ctx.fillStyle = 'rgba(14, 8, 34, 0.95)';
+  ctx.fillRect(10, 10, W - 20, H - 20);
+  ctx.strokeStyle = '#aa44ff';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(10, 10, W - 20, H - 20);
+
+  ctx.textAlign = 'center';
+
+  ctx.fillStyle = '#b78cff';
+  ctx.font = 'bold 34px sans-serif';
+  ctx.fillText(r.label + ' 结束', W / 2, 72);
+
+  if (r.grade) {
+    ctx.fillStyle = r.gradeColor || '#ffd700';
+    ctx.font = 'bold 28px sans-serif';
+    ctx.fillText('评级 ' + r.grade + '　　最大连击 x' + (r.combo || 0), W / 2, 116);
+  }
+
+  ctx.fillStyle = '#ffd700';
+  ctx.font = 'bold 72px sans-serif';
+  ctx.fillText(r.scoreText || (r.score + ' 分'), W / 2, 190);
+
+  const lines = r.lines || [
+    '总次数 ' + r.attempts,
+    '成功 ' + r.success + '　　失败 ' + r.fail
+  ];
+  ctx.fillStyle = '#dfe7ff';
+  ctx.font = '28px sans-serif';
+  ctx.fillText(lines[0] || '', W / 2, 248);
+  ctx.fillText(lines[1] || '', W / 2, 294);
+
+  ctx.fillStyle = '#8899bb';
+  ctx.font = '22px sans-serif';
+  ctx.fillText('10 秒后自动关闭', W / 2, 354);
+
+  vrResult.texture.needsUpdate = true;
+}
+
+function showVRResult(r) {
+  if (!vrResult.mesh) return;
+  drawVRResultPanel(r);
+  vrResult.mesh.visible = true;
+  vrResult.visible = true;
+  vrResult.timer = 10;
+  updateVRResultPanel(0);
+}
+
+function hideVRResult() {
+  if (!vrResult.mesh) return;
+  vrResult.mesh.visible = false;
+  vrResult.visible = false;
+}
+
+function updateVRResultPanel(delta) {
+  if (!vrResult.visible) return;
+
+  vrResult.timer -= delta;
+  if (vrResult.timer <= 0) {
+    hideVRResult();
+    return;
+  }
+
+  // 固定在玩家视线正前方 1.5 米，始终面向玩家
+  const camPos = new THREE.Vector3();
+  camera.getWorldPosition(camPos);
+  const camQuat = new THREE.Quaternion();
+  camera.getWorldQuaternion(camQuat);
+  const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camQuat);
+  dir.y = 0;
+  if (dir.lengthSq() < 0.001) dir.set(0, 0, -1);
+  dir.normalize();
+
+  vrResult.mesh.position.copy(camPos).addScaledVector(dir, 1.5);
+  vrResult.mesh.lookAt(camPos);
+}
+
+// ===================== VR 倒计时面板（3D）=====================
+const vrTimer = { mesh: null, canvas: null, ctx: null, texture: null, lastText: '' };
+
+function buildVRTimerPanel() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+
+  const texture = new THREE.CanvasTexture(canvas);
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.9, 0.225),
+    new THREE.MeshBasicMaterial({
+      map: texture, transparent: true, depthTest: false, side: THREE.DoubleSide
+    })
+  );
+  mesh.visible = false;
+  mesh.renderOrder = 998;
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+
+  vrTimer.canvas = canvas;
+  vrTimer.ctx = ctx;
+  vrTimer.texture = texture;
+  vrTimer.mesh = mesh;
+}
+
+function drawVRTimer(text) {
+  const ctx = vrTimer.ctx;
+  if (!ctx) return;
+  const W = 512, H = 128;
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(14,8,34,0.9)';
+  ctx.fillRect(6, 6, W - 12, H - 12);
+  ctx.strokeStyle = '#ffcf66';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(6, 6, W - 12, H - 12);
+
+  ctx.fillStyle = '#ffcf66';
+  ctx.font = 'bold 52px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, W / 2, H / 2 + 2);
+
+  vrTimer.texture.needsUpdate = true;
+}
+
+function updateVRTimerPanel() {
+  if (!vrTimer.mesh) return;
+
+  if (!renderer.xr.isPresenting) {
+    vrTimer.mesh.visible = false;
+    return;
+  }
+
+  let text = '';
+  const activeKey = Object.keys(rounds).find(k => rounds[k].active);
+  if (activeKey) {
+    const r = rounds[activeKey];
+    text = r.label + '  ' + Math.max(0, Math.ceil(r.timeLeft)) + 's';
+  } else if (rhythm.active) {
+    text = '节奏挑战  ' + Math.max(0, Math.ceil(rhythm.timeLeft)) + 's';
+  }
+
+  if (!text) {
+    vrTimer.mesh.visible = false;
+    return;
+  }
+
+  if (text !== vrTimer.lastText) {
+    drawVRTimer(text);
+    vrTimer.lastText = text;
+  }
+  vrTimer.mesh.visible = true;
+
+  // 悬在视线前下方，像 HUD
+  const camPos = new THREE.Vector3();
+  camera.getWorldPosition(camPos);
+  const camQuat = new THREE.Quaternion();
+  camera.getWorldQuaternion(camQuat);
+  const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camQuat);
+  dir.y = 0;
+  if (dir.lengthSq() < 0.001) dir.set(0, 0, -1);
+  dir.normalize();
+
+  vrTimer.mesh.position.copy(camPos).addScaledVector(dir, 1.35);
+  vrTimer.mesh.position.y = camPos.y - 0.45;
+  vrTimer.mesh.lookAt(camPos.x, vrTimer.mesh.position.y, camPos.z);
+}
+
+function showRoundResult(r) {
+  const box = document.getElementById('round-result');
+  if (box) {
+    document.getElementById('round-title').textContent = r.label + ' 结束';
+    document.getElementById('round-score').textContent = r.score + ' 分';
+    document.getElementById('round-l1').textContent = '总次数　' + r.attempts;
+    document.getElementById('round-l2').textContent = '成功　　' + r.success;
+    document.getElementById('round-l3').textContent = '失败　　' + r.fail;
+    document.getElementById('round-l4').textContent = '本项得分　' + r.score;
+    box.classList.add('show');
+  }
+  if (renderer.xr.isPresenting) showVRResult(r);
+}
+
+function roundAttempt(key) {
+  const r = rounds[key];
+  if (r && r.active) r.attempts++;
+}
+
+function roundSuccess(key, pts) {
+  const r = rounds[key];
+  if (r && r.active) { r.success++; r.score += pts; }
+}
+
+// 在机器正面生成一个贴面 START 按钮
+function addRoundStartButton(parent, label, action, color, w, h, x, y, z, rotY) {
+  const btn = createFacingButton(label, color, w, h);
+  btn.userData.action = action;
+  btn.position.set(x, y, z);
+  if (rotY) btn.rotation.y = rotY;
+  parent.add(btn);
+  interactiveObjects.push(btn);
+  return btn;
+}
+
+function startRhythmRound() {
+  hideVRResult();
+
+  // 清空上一局残留方块
+  rhythm.blocks.slice().forEach(removeRhythmBlock);
+
+  rhythm.active = true;
+  rhythm.timeLeft = RHYTHM_ROUND_TIME;
+  rhythm.spawnTimer = 0;
+  rhythm.combo = 0;
+  rhythm.maxCombo = 0;
+  rhythm.roundScore = 0;
+  rhythm.stats = { perfect: 0, great: 0, good: 0, miss: 0 };
+
+  const timer = document.getElementById('rhythm-timer');
+  if (timer) { timer.style.display = 'block'; updateRhythmTimer(); }
+  const result = document.getElementById('rhythm-result');
+  if (result) result.classList.remove('show');
+
+  playSound(880, 0.1, 'sine', 0.12);
+  playSound(1174, 0.12, 'sine', 0.1);
+}
+
+function endRhythmRound() {
+  rhythm.active = false;
+  rhythm.timeLeft = 0;
+  rhythm.blocks.slice().forEach(removeRhythmBlock);
+
+  const s = rhythm.stats;
+  const total = s.perfect + s.great + s.good + s.miss;
+  const acc = total > 0
+    ? (s.perfect * 1 + s.great * 0.7 + s.good * 0.4) / total
+    : 0;
+
+  let grade = 'C';
+  if (acc >= 0.9) grade = 'S';
+  else if (acc >= 0.75) grade = 'A';
+  else if (acc >= 0.55) grade = 'B';
+
+  const timer = document.getElementById('rhythm-timer');
+  if (timer) timer.style.display = 'none';
+
+  showRhythmResult(grade, acc, total);
+  playSound(660, 0.18, 'sine', 0.12);
+  playSound(990, 0.28, 'sine', 0.1);
+}
+
+function updateRhythmTimer() {
+  const timer = document.getElementById('rhythm-timer');
+  if (!timer) return;
+  timer.textContent = '节奏挑战  ' + Math.max(0, Math.ceil(rhythm.timeLeft)) + 's';
+}
+
+function showRhythmResult(grade, acc, total) {
+  const box = document.getElementById('rhythm-result');
+  if (!box) return;
+
+  const gradeEl = document.getElementById('rr-grade');
+  const line1 = document.getElementById('rr-line1');
+  const line2 = document.getElementById('rr-line2');
+  const line3 = document.getElementById('rr-line3');
+
+  const colors = { S: '#ffd700', A: '#44ff88', B: '#44aaff', C: '#ff8888' };
+  gradeEl.textContent = total > 0 ? grade : '--';
+  gradeEl.style.color = colors[grade] || '#fff';
+
+  const s = rhythm.stats;
+  line1.textContent = 'PERFECT ' + s.perfect + '   GREAT ' + s.great;
+  line2.textContent = 'GOOD ' + s.good + '   MISS ' + s.miss;
+  line3.textContent = '最大连击 x' + rhythm.maxCombo +
+    (total > 0 ? '   准确率 ' + Math.round(acc * 100) + '%' : '');
+
+  box.classList.add('show');
+
+  // VR 沉浸模式下同步显示 3D 结算面板
+  if (renderer.xr.isPresenting) {
+    showVRResult({
+      label: '节奏挑战',
+      score: rhythm.roundScore,
+      grade: total > 0 ? grade : '--',
+      gradeColor: colors[grade] || '#ffd700',
+      combo: rhythm.maxCombo,
+      lines: [
+        'PERFECT ' + s.perfect + '　GREAT ' + s.great,
+        'GOOD ' + s.good + '　MISS ' + s.miss
+      ]
+    });
+  }
+}
+
+// ===================== 灯光/音乐面板 =====================
+function buildLightMusicPanel() {
+  const g = new THREE.Group();
+  g.position.set(10, 0, -3.5);
+
+  // 支架
+  const pole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.02, 0.02, 1.2, 8),
+    new THREE.MeshStandardMaterial({ color: 0x444444, metalness: 0.8 })
+  );
+  pole.position.y = 0.6;
+  g.add(pole);
+
+  // 面板
+  const panel = new THREE.Mesh(
+    new THREE.BoxGeometry(0.6, 0.8, 0.04),
+    new THREE.MeshStandardMaterial({ color: 0x222244, metalness: 0.4, roughness: 0.5 })
+  );
+  panel.position.y = 1.3;
+  panel.userData.isLightPanel = true;
+  g.add(panel);
+
+  // 灯光开关
+  const lightBtn = create3DButton('LIGHTS', '#ffaa00', 0.22, 0.02);
+  lightBtn.position.set(0, 1.45, 0.04);
+  lightBtn.userData.action = 'toggle-lights';
+  g.add(lightBtn);
+  interactiveObjects.push(lightBtn);
+
+  // 音效开关
+  const soundBtn = create3DButton('SOUND', '#44aaff', 0.22, 0.02);
+  soundBtn.position.set(0, 1.25, 0.04);
+  soundBtn.userData.action = 'toggle-sound';
+  g.add(soundBtn);
+  interactiveObjects.push(soundBtn);
+
+  // 霓虹标识
+  const signTex = makeNeonSign('CONTROL', '#ffff00');
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.2), signTex);
+  sign.position.set(0, 1.7, 0.025);
+  g.add(sign);
+
+  scene.add(g);
+}
+
+// ===================== 装饰 =====================
+function buildDecorations() {
+  // 更多街机柜
+  const cabPositions = [
+    [-10.5, 0, -9], [10.5, 0, -9],
+    [-2.5, 0, -3], [2.5, 0, 1.5],
+    [10.8, 0, 6.5], [-11, 0, 8],
+  ];
+  const cabColors = [0x4400aa, 0x0044aa, 0xaa4400, 0x00aa44, 0xaa0066, 0x006666];
+
+  cabPositions.forEach((pos, i) => {
+    const cab = new THREE.Group();
+    const color = cabColors[i % cabColors.length];
+
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(0.6, 1.8, 0.6),
+      new THREE.MeshStandardMaterial({ color: color, metalness: 0.4, roughness: 0.5, emissive: color, emissiveIntensity: 0.1 })
+    );
+    body.position.y = 0.9;
+    cab.add(body);
+
+    const screenColors = [0x00ff00, 0x00ffff, 0xff00ff, 0xff8800, 0xffff00, 0x00aaff];
+    const screen = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.45, 0.35),
+      new THREE.MeshBasicMaterial({ color: screenColors[i % screenColors.length] })
+    );
+    screen.position.set(0, 1.4, 0.31);
+    cab.add(screen);
+
+    const panel = new THREE.Mesh(
+      new THREE.BoxGeometry(0.5, 0.05, 0.25),
+      new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.8 })
+    );
+    panel.position.set(0, 1.1, 0.2);
+    cab.add(panel);
+
+    const stick = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.015, 0.015, 0.1, 8),
+      new THREE.MeshStandardMaterial({ color: 0xff0000, metalness: 0.6 })
+    );
+    stick.position.set(-0.1, 1.15, 0.2);
+    cab.add(stick);
+
+    const ball = new THREE.Mesh(
+      new THREE.SphereGeometry(0.03, 12, 8),
+      new THREE.MeshStandardMaterial({ color: 0xff0000, metalness: 0.8 })
+    );
+    ball.position.set(-0.1, 1.22, 0.2);
+    cab.add(ball);
+
+    // 更多按钮装饰
+    for (let j = 0; j < 4; j++) {
+      const btn = new THREE.Mesh(
+        new THREE.SphereGeometry(0.02, 10, 8),
+        new THREE.MeshStandardMaterial({ color: [0xff0000,0x00ff00,0x0000ff,0xffff00][j], emissive: [0xff0000,0x00ff00,0x0000ff,0xffff00][j], emissiveIntensity: 0.3 })
+      );
+      btn.position.set(0.05 + j * 0.05, 1.15, 0.22);
+      cab.add(btn);
+    }
+
+    cab.position.set(...pos);
+    scene.add(cab);
+  });
+
+  // 霓虹灯招牌
+  const sign1 = makeNeonSign('ARCADE', '#ff00aa');
+  const sign1Mesh = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.55), sign1);
+  sign1Mesh.position.set(-5, 2.9, -11.88);
+  scene.add(sign1Mesh);
+
+  const sign2 = makeNeonSign('VR ZONE', '#00aaff');
+  const sign2Mesh = new THREE.Mesh(new THREE.PlaneGeometry(3, 0.75), sign2);
+  sign2Mesh.position.set(0, 3.8, 11.9);
+  sign2Mesh.rotation.y = Math.PI;
+  scene.add(sign2Mesh);
+
+  // 更多霓虹小招牌
+  const sign3 = makeNeonSign('GAME ON', '#ffaa00');
+  const sign3Mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.4), sign3);
+  sign3Mesh.position.set(-11.88, 2.9, -6);
+  sign3Mesh.rotation.y = Math.PI / 2;
+  scene.add(sign3Mesh);
+
+  const sign4 = makeNeonSign('INSERT COIN', '#44ff88');
+  const sign4Mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.4), sign4);
+  sign4Mesh.position.set(11.88, 2.9, -6);
+  sign4Mesh.rotation.y = -Math.PI / 2;
+  scene.add(sign4Mesh);
+
+  // 中央霓虹环形装饰
+  const ringTop = new THREE.Mesh(
+    new THREE.TorusGeometry(1.5, 0.03, 8, 64),
+    new THREE.MeshBasicMaterial({ color: 0x00ffff })
+  );
+  ringTop.rotation.x = Math.PI / 2;
+  ringTop.position.set(0, 3.9, 0);
+  scene.add(ringTop);
+
+  const ringBot = new THREE.Mesh(
+    new THREE.TorusGeometry(DART_ZONE.r, 0.03, 8, 64),
+    new THREE.MeshBasicMaterial({ color: 0xff44aa })
+  );
+  ringBot.rotation.x = Math.PI / 2;
+  ringBot.position.set(DART_ZONE.x, 0.05, DART_ZONE.z);
+  scene.add(ringBot);
+}
+
+// ===================== 固定模型资产（Duck / Fox）=====================
+function buildFixedAssets() {
+  const loader = new GLTFLoader();
+  const assets = [
+    { url: './models/Duck.glb', x: -0.6, rotY: Math.PI, light: 0xffddaa },
+    { url: './models/Fox.glb', x: 0.6, rotY: 0, light: 0xffaa66 },
+  ];
+
+  assets.forEach(spec => {
+    // 展品独立打光：不加入 allLights，不受场景灯光开关影响
+    const spot = new THREE.SpotLight(spec.light, 6, 7, Math.PI / 7, 0.5, 1.4);
+    spot.position.set(spec.x, 3.3, 1.0);
+    spot.target.position.set(spec.x, 0.4, 0);
+    scene.add(spot);
+    scene.add(spot.target);
+
+    const fill = new THREE.PointLight(spec.light, 0.5, 2.4);
+    fill.position.set(spec.x, 0.5, 0.7);
+    scene.add(fill);
+
+    loader.load(spec.url, gltf => {
+      const model = gltf.scene;
+
+      // 按各自朝向面向玩家出生点（+Z 方向）
+      model.rotation.y = spec.rotY;
+      const box = new THREE.Box3().setFromObject(model);
+      const size = box.getSize(new THREE.Vector3());
+      const scale = 0.9 / Math.max(size.x, size.y, size.z);
+      model.scale.setScalar(scale);
+
+      // 重新计算包围盒，让模型底部贴地、并排在蓝色光圈正下方
+      box.setFromObject(model);
+      const center = box.getCenter(new THREE.Vector3());
+      model.position.set(spec.x - center.x, -box.min.y, -center.z);
+
+      model.traverse(o => {
+        if (o.isMesh) {
+          o.castShadow = true;
+          o.frustumCulled = false;
+        }
+      });
+
+      scene.add(model);
+    }, undefined, err => {
+      console.warn('固定模型加载失败：' + spec.url, err);
+    });
+  });
+}
+
+// ===================== 信息面板 =====================
+function makeDetailSign(lines, w, h, bg, border, titleColor, bodyColor, res = 1536) {
+  const c = document.createElement('canvas');
+  c.width = res; c.height = Math.floor(res * h / w);
+  const ctx = c.getContext('2d');
+  const W = c.width, H = c.height;
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = border; ctx.lineWidth = 6; ctx.strokeRect(10, 10, W - 20, H - 20);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  const lineH = H / Math.max(lines.length + 1, 1);
+  const padX = 32;
+  const maxTextW = W - padX * 2;
+
+  // 自动缩小字号，保证每一行文字都完整显示
+  let fontSize = Math.floor(lineH * 0.62);
+  const measure = (text, fs, bold) => {
+    ctx.font = (bold ? 'bold ' : '') + fs + 'px "Microsoft YaHei",sans-serif';
+    return ctx.measureText(text).width;
+  };
+  for (; fontSize > 10; fontSize--) {
+    const titleFs = Math.floor(fontSize * 1.05);
+    let fits = true;
+    for (let i = 0; i < lines.length; i++) {
+      const fs = i === 0 ? titleFs : fontSize;
+      if (measure(lines[i], fs, i === 0) > maxTextW) { fits = false; break; }
+    }
+    if (fits) break;
+  }
+  for (let i = 0; i < lines.length; i++) {
+    const y = padX * 0.5 + lineH * 0.5 + i * lineH;
+    if (i === 0) {
+      ctx.font = 'bold ' + Math.floor(fontSize * 1.05) + 'px "Microsoft YaHei",sans-serif';
+      ctx.shadowColor = titleColor; ctx.shadowBlur = 18;
+      ctx.fillStyle = titleColor;
+      ctx.fillText(lines[i], padX, y);
+    } else {
+      ctx.font = fontSize + 'px "Microsoft YaHei",sans-serif';
+      ctx.shadowColor = bodyColor; ctx.shadowBlur = 12;
+      ctx.fillStyle = bodyColor;
+      ctx.fillText(lines[i], padX, y);
+    }
+  }
+  ctx.shadowBlur = 0;
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+}
+
+function makeNameBanner(text, sub, color) {
+  const c = document.createElement('canvas');
+  c.width = 2048; c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#0a0015'; ctx.fillRect(0, 0, 2048, 512);
+  ctx.strokeStyle = color; ctx.lineWidth = 6;
+  ctx.strokeRect(12, 12, 2024, 488);
+  ctx.shadowColor = color; ctx.shadowBlur = 30;
+  ctx.fillStyle = color;
+  ctx.font = 'bold 110px "Microsoft YaHei",sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, 1024, 220);
+  ctx.shadowBlur = 10;
+  ctx.fillStyle = '#ccc';
+  ctx.font = 'bold 44px "Microsoft YaHei",sans-serif';
+  ctx.fillText(sub, 1024, 380);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshBasicMaterial({ map: tex, transparent: true });
+}
+
+function buildInfoPanels() {
+  const bannerMat = makeNameBanner('武思夷 230812018', 'VR 街机厅 · WebXR 期末大作业', '#ffd700');
+  const banner = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.85), bannerMat);
+  banner.position.set(0, 3.2, -11.85);
+  scene.add(banner);
+
+  const vrSign = makeDetailSign([
+    'VR 操作说明',
+    '扳机键：射击 / 按钮 / 绘画',
+    '握把键：抓取 / 投掷 / 挥击',
+    '左手摇杆：前后左右移动',
+    '右手摇杆：左右旋转视角',
+    '长按右摇杆：进入传送模式',
+    'A / X：确认传送',
+    'B：开始 / 结束挑战',
+    'Menu：退出确认',
+    '场景按钮：灯光 / 音效 / 重置',
+    '6 个游戏均为 30 秒挑战',
+    '每满 100 分弹恭喜面板',
+  ], 1.8, 1.2, '#0a0a2e', '#0d6fc8', '#8fd0ff', '#c8d6e5');
+  vrSign.position.set(-11.88, 1.6, -3);
+  vrSign.rotation.y = Math.PI / 2;
+  scene.add(vrSign);
+
+  const pcSign = makeDetailSign([
+    '桌面操作说明',
+    '鼠标拖拽：环顾四周',
+    'W/A/S/D：移动 · Q/E：旋转',
+    '左键单击：射击 / 按钮 / 抓取',
+    '再次单击：投掷手中物体',
+    'T：传送 / 平滑移动切换',
+    'B：生成飞镖 · G：节奏挑战',
+    '1 / 2 / 3：射击 / 地鼠 / 抓娃娃',
+    '左下角：爪娃娃机方向键',
+    '右下角：30s / 重置 / 灯光 / 音效',
+    '6 个游戏均为 30 秒挑战',
+    '时间到弹结算 · 每 100 分恭喜',
+  ], 1.8, 1.2, '#0a0a2e', '#0d6fc8', '#8fd0ff', '#c8d6e5');
+  pcSign.position.set(11.88, 1.6, -3);
+  pcSign.rotation.y = -Math.PI / 2;
+  scene.add(pcSign);
+
+  const gameSign = makeDetailSign([
+    '游戏项目一览',
+    '①射击：靶值 5 / 10 / 15 分',
+    '②爪娃娃机：抓到 +20 分',
+    '③打地鼠：敲中 +15 分',
+    '④飞镖：粉圈内投，1~10 分',
+    '⑤画板：先按 START 再作画',
+    '⑥节奏：P30 / G20 / 好10 +连击',
+    '⑦保龄球：黄圈内投，每瓶 +10',
+    '⑧灯光 / 音效：场景开关',
+    '30 秒挑战 · 每满 100 分恭喜',
+  ], 2.0, 1.6, '#0a0a2e', '#ff44aa', '#ff88cc', '#dddddd');
+  gameSign.position.set(4.5, 1.8, 11.85);
+  gameSign.rotation.y = Math.PI;
+  scene.add(gameSign);
+}
+
+// ===================== 各小游戏玩法说明牌 =====================
+// 每块牌包含【桌面】与【VR】两套操作说明、流程与计分规则
+function buildGameGuides() {
+  const guides = [
+    {
+      title: '射击 · 玩法', color: 0x00ccff, x: 6.95, z: -4.2, rotY: 0,
+      lines: [
+        '【桌面】左键对准准星射击靶子',
+        '【桌面】机上 START 或右下角开 30 秒',
+        '【VR】扳机键射线射击',
+        '【VR】B 键开始 / 结束 30 秒挑战',
+        '【流程】靶子随机升降，尽量多命中',
+        '【分数】靶值 5 / 10 / 15 分',
+        '【结算】显示命中 / 失败 / 总分',
+      ],
+    },
+    {
+      title: '抓娃娃机 · 玩法', color: 0xff4488, x: -7.1, z: -2.5, rotY: 0,
+      lines: [
+        '【桌面】左下角方向键移动爪子',
+        '【桌面】GRAB 下爪，奖品从出口滚出',
+        '【VR】扳机点击机上方向键 / GRAB',
+        '【VR】B 键开始 / 结束 30 秒挑战',
+        '【流程】对准奖品→下爪→收爪→取奖',
+        '【分数】每抓中 1 个 +20 分',
+        '【结算】抓到数量 × 20 分',
+      ],
+    },
+    {
+      title: '打地鼠 · 玩法', color: 0x44ff88, x: 9.75, z: 3.6, rotY: 0,
+      lines: [
+        '【桌面】左键敲击冒出的地鼠',
+        '【桌面】机上 START 开 30 秒挑战',
+        '【VR】扳机射线或握把挥击命中',
+        '【VR】B 键开始 / 结束挑战',
+        '【流程】地鼠随机冒出，越快越好',
+        '【分数】每敲中 1 只 +15 分',
+        '【结算】显示敲中次数 / 失败 / 得分',
+      ],
+    },
+    {
+      title: '飞镖 · 玩法', color: 0xff8844, x: 2.2, z: -7, rotY: 0,
+      lines: [
+        '【桌面】B 键或 +DART 生成飞镖',
+        '【桌面】左键拾取，再点投出',
+        '【桌面】站在粉色光圈内投才计分',
+        '【VR】握把拾取，挥臂投掷',
+        '【VR】扳机点 +DART / START',
+        '【流程】离靶 1.2~6.5 米，30 秒挑战',
+        '【分数】靶环 1~10 分，圈外不计分',
+        '【提示】落地飞镖 10 秒后消失',
+      ],
+    },
+    {
+      title: '节奏方块 · 玩法', color: 0xaa44ff, x: 2.4, z: 7.5, rotY: Math.PI,
+      lines: [
+        '【桌面】G 键或机上 START 开 30 秒',
+        '【桌面】方块落到判定线时左键点击',
+        '【VR】扳机点击落下的方块',
+        '【VR】B 键开始 / 结束挑战',
+        '【流程】漏掉方块会中断连击',
+        '【分数】Perfect 30 / Great 20 / Good 10',
+        '【加分】连击额外加分，最高 +40',
+        '【结算】显示判定统计 / 总分',
+      ],
+    },
+    {
+      title: '保龄球 · 玩法', color: 0xffdd44, x: -6.9, z: 2.9, rotY: 0,
+      lines: [
+        '【桌面】左键抓球，再点投出',
+        '【桌面】站在黄色光圈内投才计分',
+        '【桌面】圈外投掷会提示且不计分',
+        '【VR】握把抓球，挥臂投出',
+        '【VR】B 键开始 / 结束 30 秒挑战',
+        '【流程】球落地后沿球道滚向 10 瓶',
+        '【分数】每撞倒 1 瓶 +10 分',
+        '【复位】3 秒后球瓶复位，小球飞回队尾',
+      ],
+    },
+    {
+      title: '涂鸦画板 · 玩法', color: 0xaa44ff, x: -4.9, z: 6.5, rotY: 0,
+      lines: [
+        '【桌面】先按 START 解锁画板',
+        '【桌面】左键按住拖动即可连续作画',
+        '【桌面】左侧选色→SELECT→CONFIRM',
+        '【桌面】ERASE 擦除，CLEAR 清空',
+        '【桌面】FINISH 结束并查看作品',
+        '【VR】扳机射线在画板上绘画',
+        '【VR】扳机点选颜色与功能按钮',
+        '【结算】显示画作与使用的颜色，不计分',
+      ],
+    },
+  ];
+
+  guides.forEach(spec => {
+    const g = new THREE.Group();
+    g.position.set(spec.x, 0, spec.z);
+    g.rotation.y = spec.rotY;
+    scene.add(g);
+
+    // 发光边框（MeshBasic 不受灯光影响，始终高亮）
+    const frame = new THREE.Mesh(
+      new THREE.BoxGeometry(1.42, 1.02, 0.04),
+      new THREE.MeshBasicMaterial({ color: spec.color })
+    );
+    frame.position.set(0, 1.72, 0);
+    g.add(frame);
+
+    const board = makeDetailSign(
+      [spec.title, ...spec.lines],
+      1.35, 0.95,
+      '#08081c', '#ffffff',
+      '#' + spec.color.toString(16).padStart(6, '0'), '#e6f0ff',
+      1024
+    );
+    board.position.set(0, 1.72, 0.025);
+    g.add(board);
+
+    // 支架与底座，避免说明牌悬空
+    const pole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.035, 0.035, 1.24, 10),
+      new THREE.MeshStandardMaterial({ color: 0x223344, metalness: 0.7, roughness: 0.3 })
+    );
+    pole.position.set(0, 0.62, -0.04);
+    g.add(pole);
+    const base = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.22, 0.24, 0.05, 16),
+      new THREE.MeshStandardMaterial({ color: 0x222233, metalness: 0.6, roughness: 0.4 })
+    );
+    base.position.set(0, 0.025, -0.04);
+    g.add(base);
+  });
+}
+
+// ===================== 退出按钮 =====================
+let exitButtonMesh = null;
+
+function buildExitButton() {
+  // EXIT 与进入 VR 按钮：立在飞镖靶盘左侧
+  const poleH = 1.9;
+  const pole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.02, 0.02, poleH, 8),
+    new THREE.MeshStandardMaterial({ color: 0x444444, metalness: 0.8, roughness: 0.2 })
+  );
+  pole.position.set(-1.35, poleH / 2, -7);
+  scene.add(pole);
+
+  const exitTex = makeTextTexture('EXIT', '#00aa44', '#ffffff', 256, 128);
+  exitButtonMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(0.5, 0.25, 0.05),
+    new THREE.MeshStandardMaterial({
+      map: exitTex, emissive: 0x004422, emissiveIntensity: 0.5,
+      roughness: 0.4, metalness: 0.3
+    })
+  );
+  exitButtonMesh.position.set(-1.35, 1.15, -7);
+  exitButtonMesh.userData.action = 'exit';
+  exitButtonMesh.userData.isButton = true;
+  interactiveObjects.push(exitButtonMesh);
+  scene.add(exitButtonMesh);
+
+  // 进入 VR 按钮（位于 EXIT 正上方）
+  const vrTex = makeTextTexture('ENTER', '#00aaff', '#ffffff', 256, 128);
+  const vrBtn = new THREE.Mesh(
+    new THREE.BoxGeometry(0.6, 0.28, 0.05),
+    new THREE.MeshStandardMaterial({
+      map: vrTex, emissive: 0x003366, emissiveIntensity: 0.6,
+      roughness: 0.4, metalness: 0.3
+    })
+  );
+  vrBtn.position.set(-1.35, 1.62, -7);
+  vrBtn.userData.action = 'enter-vr';
+  vrBtn.userData.isButton = true;
+  interactiveObjects.push(vrBtn);
+  scene.add(vrBtn);
+
+  // 再生飞镖按钮（放在飞镖区桌面上）
+  const dartBtn = create3DButton('+DART', '#ff6644', 0.34, 0.03);
+  dartBtn.position.set(0, 0.7, -6.95);
+  dartBtn.userData.action = 'spawn-dart';
+  scene.add(dartBtn);
+  interactiveObjects.push(dartBtn);
+}
+
+function exitVR() {
+  const session = renderer.xr.getSession();
+  if (session) {
+    session.end();
+  } else {
+    flashHint('当前不在 VR 会话中');
+  }
+}
+
+// ===================== VR 总得分牌 =====================
+const vrScore = { mesh: null, canvas: null, ctx: null, texture: null, last: -1 };
+
+function buildVRScoreBoard() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  const texture = new THREE.CanvasTexture(canvas);
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.9, 0.45),
+    new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.DoubleSide })
+  );
+  mesh.position.set(-2.6, 1.7, -6.98);
+  scene.add(mesh);
+
+  vrScore.canvas = canvas;
+  vrScore.ctx = ctx;
+  vrScore.texture = texture;
+  vrScore.mesh = mesh;
+  updateVRScoreBoard(true);
+}
+
+function updateVRScoreBoard(force) {
+  if (!vrScore.ctx) return;
+  if (!force && score === vrScore.last) return;
+  vrScore.last = score;
+
+  const ctx = vrScore.ctx, W = 512, H = 256;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(12,10,30,0.92)';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#ffd700';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(4, 4, W - 8, H - 8);
+
+  ctx.fillStyle = '#ffd700';
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 32px sans-serif';
+  ctx.fillText('总分', W / 2, 62);
+  ctx.font = 'bold 100px sans-serif';
+  ctx.fillText(String(score), W / 2, 170);
+
+  vrScore.texture.needsUpdate = true;
+}
+
+function buildVRResetButton() {
+  const btn = create3DButton('RESET', '#cc3333', 0.26, 0.03);
+  btn.position.set(-2.6, 1.15, -6.98);
+  btn.userData.action = 'reset-score';
+  scene.add(btn);
+  interactiveObjects.push(btn);
+}
+
+function resetTotalScore() {
+  score = 0;
+  resetScoreTally();
+  updateScore();
+  rhythm.combo = 0;
+  rhythm.maxCombo = 0;
+  rhythm.stats = { perfect: 0, great: 0, good: 0, miss: 0 };
+  playSound(520, 0.1, 'sine', 0.1);
+  flashHint('总得分已重置');
+}
+
+// ===================== 保龄球 =====================
+const bowling = { pins: [], pendingPins: 0, pendingTimer: 0 };
+
+// 保龄球球道横向位置（整体左移，远离中央游戏区）
+const BOWL_LANE_X = -9.0;
+// 黄色投球光圈（在球道后方，不与球道重合）
+const BOWL_ZONE = { x: BOWL_LANE_X, z: 3.2, r: 1.0 };
+
+function buildBowling() {
+  const laneX = BOWL_LANE_X;
+  const g = new THREE.Group();
+
+  // 球道
+  const lane = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.5, 6),
+    new THREE.MeshStandardMaterial({ color: 0x2a2440, roughness: 0.55, metalness: 0.25 })
+  );
+  lane.rotation.x = -Math.PI / 2;
+  lane.position.set(laneX, 0.04, -1.0);
+  g.add(lane);
+
+  // 两侧霓虹边线
+  [-0.78, 0.78].forEach(off => {
+    const line = new THREE.Mesh(
+      new THREE.BoxGeometry(0.06, 0.05, 6),
+      new THREE.MeshBasicMaterial({ color: 0x44aaff })
+    );
+    line.position.set(laneX + off, 0.06, -1.0);
+    g.add(line);
+  });
+
+  // 10 个球瓶（4-3-2-1 三角排列）
+  const layout = [
+    [-0.39, 0], [-0.13, 0], [0.13, 0], [0.39, 0],
+    [-0.26, 1], [0, 1], [0.26, 1],
+    [-0.13, 2], [0.13, 2],
+    [0, 3]
+  ];
+  layout.forEach(([ox, row]) => {
+    const pin = new THREE.Group();
+    const body = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.035, 0.055, 0.24, 12),
+      new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.4, metalness: 0.1 })
+    );
+    body.position.y = 0.12;
+    pin.add(body);
+
+    const neck = new THREE.Mesh(
+      new THREE.SphereGeometry(0.04, 10, 8),
+      new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.4 })
+    );
+    neck.position.y = 0.26;
+    pin.add(neck);
+
+    const stripe = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.042, 0.045, 0.03, 12),
+      new THREE.MeshStandardMaterial({ color: 0xff3355, emissive: 0x661122, emissiveIntensity: 0.4 })
+    );
+    stripe.position.y = 0.19;
+    pin.add(stripe);
+
+    pin.position.set(laneX + ox, 0, -4.0 + row * 0.32);
+    pin.userData = { standing: true, fallT: 0, homePos: pin.position.clone() };
+    g.add(pin);
+    bowling.pins.push(pin);
+  });
+
+  // 球架（左侧一竖列球）
+  const rack = new THREE.Mesh(
+    new THREE.BoxGeometry(0.36, 0.06, 3.0),
+    new THREE.MeshStandardMaterial({ color: 0x2a2440, roughness: 0.6, metalness: 0.3 })
+  );
+  rack.position.set(BALL_X, 0.03, 0.35);
+  g.add(rack);
+
+  // 投球区：黄色大光圈（球道后方，与球道不重合）
+  const throwZone = new THREE.Mesh(
+    new THREE.RingGeometry(BOWL_ZONE.r - 0.18, BOWL_ZONE.r, 48),
+    new THREE.MeshBasicMaterial({ color: 0xffdd44, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+  );
+  throwZone.rotation.x = -Math.PI / 2;
+  throwZone.position.set(BOWL_ZONE.x, 0.05, BOWL_ZONE.z);
+  g.add(throwZone);
+
+  // START 立柱与按钮
+  const pole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.02, 0.02, 1.2, 8),
+    new THREE.MeshStandardMaterial({ color: 0x444444, metalness: 0.8 })
+  );
+  pole.position.set(laneX + 0.95, 0.6, 1.2);
+  g.add(pole);
+
+  const btn = create3DButton('START', '#44ff88', 0.3, 0.03);
+  btn.position.set(laneX + 0.95, 1.28, 1.2);
+  btn.userData.action = 'bowling-start';
+  g.add(btn);
+  interactiveObjects.push(btn);
+
+  scene.add(g);
+}
+
+function resetBowlingPins() {
+  bowling.pins.forEach(p => {
+    p.userData.standing = true;
+    p.userData.fallT = 0;
+    p.rotation.set(0, 0, 0);
+    p.position.copy(p.userData.homePos);
+  });
+}
+
+function knockPin(pin) {
+  if (!pin.userData.standing) return;
+  pin.userData.standing = false;
+  pin.userData.fallT = 0;
+
+  score += 10;
+  scoreByGame.bowling += 10;
+  updateScore();
+  if (rounds.bowling.active) {
+    roundAttempt('bowling');
+    roundSuccess('bowling', 10);
+  }
+  playSound(520, 0.08, 'triangle', 0.1);
+
+  // 同一次投球可能连续撞倒多个瓶子，先累计再统一提示数量与得分
+  bowling.pendingPins += 1;
+  bowling.pendingTimer = 0.35;
+}
+
+function updateBowling(delta) {
+  // 汇总撞倒的瓶子：数量与得分一次性正确显示
+  if (bowling.pendingPins > 0) {
+    bowling.pendingTimer -= delta;
+    if (bowling.pendingTimer <= 0) {
+      const n = bowling.pendingPins;
+      bowling.pendingPins = 0;
+      flashHint('撞倒 ' + n + ' 个球瓶  +' + (n * 10) + ' 分', '#66ff88');
+    }
+  }
+
+  // 倒瓶动画
+  bowling.pins.forEach(pin => {
+    if (pin.userData.standing) return;
+    if (pin.userData.fallT < 1) {
+      pin.userData.fallT = Math.min(1, pin.userData.fallT + delta * 4);
+      pin.rotation.x = -Math.PI / 2 * pin.userData.fallT;
+      pin.position.y = -0.03 * pin.userData.fallT;
+    }
+  });
+
+  grabbableObjects.forEach(ball => {
+    if (ball.userData.grabbed) return;
+    if (ball.userData.inQueue) return;
+    if (ball.position.x > BOWL_LANE_X + 0.9 || ball.position.x < BOWL_LANE_X - 1.0) return;
+    if (ball.position.y > 0.35) return;
+
+    // 撞瓶判定
+    bowling.pins.forEach(pin => {
+      if (!pin.userData.standing) return;
+      const dx = ball.position.x - pin.position.x;
+      const dz = ball.position.z - pin.position.z;
+      if (dx * dx + dz * dz < 0.03 && ball.userData.validThrow !== false) knockPin(pin);
+    });
+  });
+}
+
+// ===================== 球队列 =====================
+const ballQueue = [];
+const BALL_X = BOWL_LANE_X - 1.05;
+const BALL_Z0 = 1.7;
+const BALL_GAP = 0.3;
+
+function ballSlot(index) {
+  return new THREE.Vector3(BALL_X, 0.14, BALL_Z0 - index * BALL_GAP);
+}
+
+function updateBallQueue(delta) {
+  grabbableObjects.forEach(ball => {
+    const ud = ball.userData;
+    if (ud.isDart) return; // 飞镖不参与球队列
+
+    // 从手中释放 → 视为投出，离开队列
+    if (ud.wasGrabbed && !ud.grabbed) {
+      // 必须在黄色光圈内投球才计分
+      camera.getWorldPosition(_v1);
+      const inZone = Math.hypot(_v1.x - BOWL_ZONE.x, _v1.z - BOWL_ZONE.z) < BOWL_ZONE.r;
+      ud.validThrow = inZone;
+      if (!inZone) flashHint('请在黄色光圈内投球才计分', '#ffaa44');
+
+      ud.inQueue = false;
+      ud.idle = 0;
+      const i = ballQueue.indexOf(ball);
+      if (i >= 0) ballQueue.splice(i, 1);
+      ballQueue.forEach((b, idx) => { b.userData.slot = idx; });
+    }
+    ud.wasGrabbed = ud.grabbed;
+
+    if (ud.grabbed) return;
+
+    // 队列中的球：抬升后从上方飞回槽位，不穿过球瓶与球道
+    if (ud.inQueue) {
+      const target = ballSlot(ud.slot);
+      if (ud.returnT === undefined || ud.returnT >= 1) {
+        ball.position.copy(target);
+      } else {
+        ud.returnT = Math.min(1, ud.returnT + delta * 1.1);
+        const t = ud.returnT;
+        // 水平方向平滑插值，竖直方向叠加弧线，从球瓶和球道上方绕过
+        const eased = t * t * (3 - 2 * t);
+        ball.position.lerpVectors(ud.returnStart, target, eased);
+        ball.position.y += Math.sin(Math.PI * Math.pow(t, 0.6)) * 0.95;
+      }
+      ud.velocity.set(0, 0, 0);
+      return;
+    }
+
+    // 场上静止的球：3 秒后回到队尾，并重置球瓶
+    if (ud.velocity.lengthSq() < 0.15) {
+      ud.idle = (ud.idle || 0) + delta;
+      if (ud.idle > 3) {
+        ud.inQueue = true;
+        ud.slot = ballQueue.length;
+        ballQueue.push(ball);
+        ud.idle = 0;
+        ud.returnStart = ball.position.clone();
+        ud.returnT = 0;
+        resetBowlingPins();
+        playSound(660, 0.08, 'sine', 0.1);
+      }
+    } else {
+      ud.idle = 0;
+    }
+  });
+}
+
+// 飞镖落地后原地停留，10 秒自动消失
+function updateDartCleanup(delta) {
+  for (let i = dartGame.darts.length - 1; i >= 0; i--) {
+    const dart = dartGame.darts[i];
+    if (dart.userData.grabbed || dart.userData.stuck) {
+      dart.userData.life = 0;
+      continue;
+    }
+    const landed = dart.position.y <= 0.09 && dart.userData.velocity.lengthSq() < 0.05;
+    if (!landed) {
+      dart.userData.life = 0;
+      continue;
+    }
+
+    dart.userData.life = (dart.userData.life || 0) + delta;
+    if (dart.userData.life < 10) continue;
+
+    scene.remove(dart);
+    dart.traverse(o => {
+      if (o.isMesh) {
+        if (o.geometry) o.geometry.dispose();
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach(m => { if (m && m.dispose) m.dispose(); });
+      }
+    });
+
+    const di = dartGame.darts.indexOf(dart);
+    if (di >= 0) dartGame.darts.splice(di, 1);
+    const gi = grabbableObjects.indexOf(dart);
+    if (gi >= 0) grabbableObjects.splice(gi, 1);
+    const ii = interactiveObjects.indexOf(dart);
+    if (ii >= 0) interactiveObjects.splice(ii, 1);
+    if (desktopGrabbed === dart) desktopGrabbed = null;
+    if (vrGrabbed === dart) vrGrabbed = null;
+  }
+}
+
+// ===================== 可抓取球体 =====================
+function buildGrabbableBalls() {
+  const colors = [0x00ff88, 0xff8800, 0x8800ff, 0x00ddff, 0xffff00, 0xff4488, 0x44ffcc];
+  for (let i = 0; i < 10; i++) {
+    const c = colors[Math.floor(Math.random() * colors.length)];
+    const ball = new THREE.Mesh(
+      new THREE.SphereGeometry(0.08, 16, 12),
+      new THREE.MeshStandardMaterial({
+        color: c,
+        emissive: c,
+        emissiveIntensity: 0.35,
+        metalness: 0.3, roughness: 0.4
+      })
+    );
+    ball.position.copy(ballSlot(i));
+    ball.userData = {
+      grabbable: true, grabbed: false, velocity: new THREE.Vector3(),
+      radius: 0.08, prevPos: new THREE.Vector3(),
+      inQueue: true, slot: i, idle: 0, wasGrabbed: false, onGround: false
+    };
+    scene.add(ball);
+    grabbableObjects.push(ball);
+    interactiveObjects.push(ball);
+    ballQueue.push(ball);
+  }
+}
+
+function updateGrabbableBalls(delta) {
+  if (delta <= 0) return;
+
+  grabbableObjects.forEach(ball => {
+    const ud = ball.userData;
+    if (ud.grabbed) {
+      ud.onGround = false;
+      if (vrGrabbed === ball && vrGrabController) {
+        vrGrabController.getWorldPosition(_v1);
+        _v2.copy(_v1).sub(ud.prevPos).divideScalar(Math.max(delta, 0.001));
+        ud.velocity.copy(_v2);
+        ud.prevPos.copy(_v1);
+        vrGrabController.getWorldDirection(_v2);
+        ball.position.copy(_v1).addScaledVector(_v2, 0.32);
+      } else if (desktopGrabbed === ball) {
+        _v1.set(0, 0, -1).applyEuler(camera.rotation);
+        ball.position.copy(camera.position).addScaledVector(_v1, 1.2);
+        ud.prevPos.copy(ball.position);
+      }
+      return;
+    }
+
+    if (ud.inQueue) return; // 队列中的球由 updateBallQueue 摆放，不受球道滚动约束
+
+    ud.velocity.y -= 9.8 * delta;
+    ball.position.addScaledVector(ud.velocity, delta);
+
+    // 球道范围：以球道中心线为基准
+    const dxLane = ball.position.x - BOWL_LANE_X;
+    const inLaneX = Math.abs(dxLane) < 1.0;
+    // 只有两条蓝色发光条之间（球道本体）才限制左右滚动范围
+    const laneArea = inLaneX &&
+                     ball.position.z > -4.4 && ball.position.z < 2.05;
+    // 落在球道或黄色光圈内都算有效落点，落下后向前滚动
+    const dropArea = inLaneX &&
+                     ball.position.z > -4.4 && ball.position.z < BOWL_ZONE.z + 1.2;
+
+    if (ball.position.y < ud.radius) {
+      ball.position.y = ud.radius;
+      ud.velocity.y = 0; // 落地不再反弹，像保龄球一样贴地滚动
+
+      if (!ud.onGround) {
+        ud.onGround = true;
+        if (dropArea) {
+          // 球体较轻：落地后保持向前滚动，方向带少量随机偏移
+          const speed = THREE.MathUtils.clamp(
+            Math.hypot(ud.velocity.x, ud.velocity.z), 3.2, 6.5
+          );
+          const angle = (Math.random() - 0.5) * 0.44;
+          ud.velocity.x = Math.sin(angle) * speed;
+          ud.velocity.z = -Math.cos(angle) * speed;
+        } else {
+          ud.velocity.x *= 0.94;
+          ud.velocity.z *= 0.94;
+        }
+      }
+    }
+    // 地面滚动摩擦：球道内摩擦更小，低角度抛出的球也能滚到球道尽头
+    if (ball.position.y <= ud.radius + 0.01) {
+      const f = Math.pow(dropArea ? 0.9 : 0.55, delta);
+      ud.velocity.x *= f;
+      ud.velocity.z *= f;
+
+      // 球道左右边界约束：不允许滚出两条蓝色发光条范围
+      if (laneArea && Math.abs(dxLane) > 0.66) {
+        if (dxLane > 0) {
+          ball.position.x = BOWL_LANE_X + 0.66;
+          ud.velocity.x = -Math.abs(ud.velocity.x) * 0.4;
+        } else {
+          ball.position.x = BOWL_LANE_X - 0.66;
+          ud.velocity.x = Math.abs(ud.velocity.x) * 0.4;
+        }
+      }
+    }
+    const lim = 11.8;
+    if (ball.position.x > lim) { ball.position.x = lim; ud.velocity.x = -Math.abs(ud.velocity.x) * 0.5; }
+    if (ball.position.x < -lim) { ball.position.x = -lim; ud.velocity.x = Math.abs(ud.velocity.x) * 0.5; }
+    if (ball.position.z > lim) { ball.position.z = lim; ud.velocity.z = -Math.abs(ud.velocity.z) * 0.5; }
+    if (ball.position.z < -lim) { ball.position.z = -lim; ud.velocity.z = Math.abs(ud.velocity.z) * 0.5; }
+  });
+}
+
+// ===================== 传送指示 =====================
+function buildTeleportIndicator() {
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.15, 0.25, 32),
+    new THREE.MeshBasicMaterial({ color: 0x00ffff, transparent: true, opacity: 0.8, side: THREE.DoubleSide })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.visible = false;
+  scene.add(ring);
+  teleportIndicator = ring;
+}
+
+function updateTeleport(fromObj, dir) {
+  // 射线打地板（以世界坐标为准）
+  const origin = new THREE.Vector3();
+  fromObj.getWorldPosition(origin);
+  raycaster.set(origin, dir);
+  raycaster.far = 10;
+
+  const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const hitPt = new THREE.Vector3();
+  const hit = raycaster.ray.intersectPlane(floorPlane, hitPt);
+
+  // 视线接近水平时射线与地面几乎平行，交点会跑到极远处，必须做距离校验
+  const inRange = !!(hit && hitPt.distanceTo(origin) <= 10);
+
+  if (inRange) {
+    teleportIndicator.visible = true;
+    teleportIndicator.position.copy(hitPt);
+    teleportValid = true;
+  } else {
+    teleportIndicator.visible = false;
+    teleportValid = false;
+  }
+}
+
+function doTeleport() {
+  if (!teleportValid || !teleportIndicator.visible) return;
+  const target = teleportIndicator.position.clone();
+  const x = THREE.MathUtils.clamp(target.x, -11.8, 11.8);
+  const z = THREE.MathUtils.clamp(target.z, -11.8, 11.8);
+  if (renderer.xr.isPresenting) {
+    rig.position.set(x, 0, z);
+  } else {
+    // 桌面模式下相机是 rig 的子对象，直接移动相机
+    camera.position.set(x, 1.6, z);
+  }
+  playSound(300, 0.1, 'sine', 0.1);
+  playSound(600, 0.15, 'sine', 0.1);
+}
+
+// ===================== VR 控制器 =====================
+function setupVRControllers() {
+  controllerR = renderer.xr.getController(0);
+  controllerL = renderer.xr.getController(1);
+
+  rayLineR = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,0,-1)]),
+    new THREE.LineBasicMaterial({ color: 0xff4400, transparent: true, opacity: 0.8 })
+  );
+  rayLineR.scale.z = 5;
+  controllerR.add(rayLineR);
+
+  rayLineL = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,0,-1)]),
+    new THREE.LineBasicMaterial({ color: 0x00aaff, transparent: true, opacity: 0.8 })
+  );
+  rayLineL.scale.z = 5;
+  controllerL.add(rayLineL);
+
+  // 控制器模型
+  const ctrlMat = new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.7, roughness: 0.3 });
+  const ctrlGeo = new THREE.BoxGeometry(0.04, 0.04, 0.12);
+  const handleR = new THREE.Mesh(ctrlGeo, ctrlMat); handleR.position.z = -0.03; controllerR.add(handleR);
+  const handleL = new THREE.Mesh(ctrlGeo.clone(), ctrlMat.clone()); handleL.position.z = -0.03; controllerL.add(handleL);
+
+  // 右手枪模型
+  const gun = createGunModel();
+  controllerR.add(gun);
+  gallery.gunFlashR = gun.userData.flash;
+
+  // 左手模型
+  controllerL.add(new THREE.Mesh(ctrlGeo.clone(), new THREE.MeshStandardMaterial({ color: 0x112233, metalness: 0.6 })));
+
+  rig.add(controllerR);
+  rig.add(controllerL);
+
+  // 事件
+  controllerR.addEventListener('selectstart', e => onSelectStart(e, controllerR));
+  controllerR.addEventListener('selectend', e => onSelectEnd(e, controllerR));
+  controllerR.addEventListener('squeezestart', e => onSqueezeStart(e, controllerR));
+  controllerR.addEventListener('squeezeend', e => onSqueezeEnd(e, controllerR));
+
+  controllerL.addEventListener('selectstart', e => onSelectStart(e, controllerL));
+  controllerL.addEventListener('selectend', e => onSelectEnd(e, controllerL));
+  controllerL.addEventListener('squeezestart', e => onSqueezeStart(e, controllerL));
+  controllerL.addEventListener('squeezeend', e => onSqueezeEnd(e, controllerL));
+
+  // 传送确认
+  controllerR.addEventListener('connected', e => {
+    if (e.data && e.data.gamepad) {
+      gamepadsR = e.data.gamepad;
+    }
+  });
+  controllerL.addEventListener('connected', e => {
+    if (e.data && e.data.gamepad) {
+      gamepadsL = e.data.gamepad;
+    }
+  });
+}
+
+let gamepadsR = null, gamepadsL = null;
+
+function createGunModel() {
+  const gun = new THREE.Group();
+  const metalMat = new THREE.MeshStandardMaterial({ color: 0x333333, metalness: 0.8, roughness: 0.3 });
+  const gripMat = new THREE.MeshStandardMaterial({ color: 0x553311, metalness: 0.3, roughness: 0.7 });
+
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.18, 12), metalMat);
+  barrel.rotation.x = Math.PI / 2;
+  barrel.position.set(0, 0, -0.13);
+  gun.add(barrel);
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.07, 0.1), metalMat);
+  body.position.set(0, 0, -0.04);
+  gun.add(body);
+
+  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.09, 0.05), gripMat);
+  grip.position.set(0, -0.07, 0.01);
+  grip.rotation.x = -0.2;
+  gun.add(grip);
+
+  const sight = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.02, 6), metalMat);
+  sight.position.set(0, 0.04, -0.1);
+  gun.add(sight);
+
+  const flash = new THREE.Mesh(
+    new THREE.SphereGeometry(0.06, 8, 6),
+    new THREE.MeshBasicMaterial({ color: 0xffff00, transparent: true, opacity: 0 })
+  );
+  flash.position.set(0, 0, -0.23);
+  flash.visible = false;
+  gun.add(flash);
+
+  gun.userData.flash = flash;
+  return gun;
+}
+
+function getControllerRayHit(controller) {
+  _m1.identity().extractRotation(controller.matrixWorld);
+  raycaster.ray.origin.setFromMatrixPosition(controller.matrixWorld);
+  raycaster.ray.direction.set(0, 0, -1).applyMatrix4(_m1);
+  raycaster.far = 10;
+  const hits = raycaster.intersectObjects(interactiveObjects, true);
+  return hits.length > 0 ? hits[0] : null;
+}
+
+function findInteractiveParent(obj) {
+  let cur = obj;
+  while (cur) {
+    const ud = cur.userData;
+    if (ud.action || ud.isTarget || ud.grabbable || ud.isPrize || ud.isMole || ud.isDartTarget || ud.isDoodleBoard || ud.isColorBtn || ud.isRhythmBlock) {
+      return cur;
+    }
+    cur = cur.parent;
+  }
+  return null;
+}
+
+function onSelectStart(event, controller) {
+  const hit = getControllerRayHit(controller);
+
+  if (hit) {
+    const parent = findInteractiveParent(hit.object);
+    if (parent) {
+      // 退出
+      if (parent.userData.action === 'enter-vr') {
+        if (!navigator.xr) {
+          flashHint('当前浏览器不支持 WebXR，请用 PICO 头显浏览器打开');
+          return;
+        }
+        const domBtn = document.querySelector('#vr-container button');
+        if (domBtn) {
+          if (domBtn.disabled || /NOT SUPPORTED/i.test(domBtn.textContent)) {
+            flashHint('未检测到 VR 设备，请连接头显后重试');
+            return;
+          }
+          domBtn.click();
+        }
+        return;
+      }
+      if (parent.userData.action === 'exit') { exitVR(); return; }
+
+      // 爪娃娃机按钮
+      hintForAction(parent.userData.action);
+
+      if (parent.userData.action && parent.userData.action.startsWith('claw-')) {
+        claw.controllingCtrl = controller;
+        handleClawAction(parent.userData.action, true);
+        return;
+      }
+
+      // 灯光开关
+      if (parent.userData.action === 'toggle-lights') { toggleLights(); return; }
+
+      // 音效开关
+      if (parent.userData.action === 'toggle-sound') { toggleSoundMute(); return; }
+
+      // 重置总得分
+      if (parent.userData.action === 'reset-score') { resetTotalScore(); return; }
+
+      // 生成飞镖
+      if (parent.userData.action === 'spawn-dart') { spawnDart(); return; }
+
+      // 开始节奏挑战
+      if (parent.userData.action === 'dart-start') { startRound('dart'); return; }
+      if (parent.userData.action === 'bowling-start') { startRound('bowling'); return; }
+
+      if (parent.userData.action === 'rhythm-start') { startRhythmRound(); return; }
+
+      // 30 秒挑战开始
+      if (parent.userData.action === 'round-shooting') { startRound('shooting'); return; }
+      if (parent.userData.action === 'round-mole') { startRound('mole'); return; }
+      if (parent.userData.action === 'round-claw') { startRound('claw'); return; }
+
+      // 涂鸦颜色（需先按 SELECT，再按 CONFIRM 才生效）
+      if (parent.userData.action && parent.userData.action.startsWith('doodle-color-')) {
+        if (doodle.pickMode) {
+          doodle.pendingColor = parent.userData.color;
+          playSound(600, 0.08, 'sine', 0.1);
+          flashHint('已选 ' + parent.userData.color + '，按 CONFIRM 确认');
+        } else {
+          flashHint('请先按 SELECT 进入选色模式');
+        }
+        return;
+      }
+      if (parent.userData.action === 'doodle-select') {
+        doodle.pickMode = true;
+        playSound(700, 0.1, 'square', 0.1);
+        flashHint('选色模式：请点击一种颜色');
+        return;
+      }
+      if (parent.userData.action === 'doodle-confirm') {
+        if (doodle.pendingColor) {
+          doodle.brushColor = doodle.pendingColor;
+          doodle.pickMode = false;
+          doodle.pendingColor = null;
+          doodle.eraser = false;
+          playSound(880, 0.12, 'sine', 0.1);
+          flashHint('画笔颜色已切换');
+        } else {
+          flashHint('还没有选择颜色');
+        }
+        return;
+      }
+      if (parent.userData.action === 'doodle-eraser') {
+        doodle.eraser = !doodle.eraser;
+        playSound(doodle.eraser ? 350 : 650, 0.1, 'square', 0.1);
+        flashHint(doodle.eraser ? '橡皮擦模式：可擦除笔迹' : '画笔模式');
+        return;
+      }
+      if (parent.userData.action === 'doodle-finish') {
+        finishDoodle();
+        return;
+      }
+      if (parent.userData.action === 'doodle-start') {
+        doodle.active = true;
+        doodle.lastX = null;
+        doodle.lastY = null;
+        playSound(880, 0.12, 'sine', 0.1);
+        flashHint('画板已开启，开始画画吧');
+        return;
+      }
+      if (parent.userData.action === 'doodle-clear') {
+        doodle.usedColors.clear();
+        doodle.lastX = null;
+        doodle.lastY = null;
+        doodle.ctx.fillStyle = '#ffffff';
+        doodle.ctx.fillRect(0, 0, 1024, 1024);
+        doodle.ctx.strokeStyle = '#000';
+        doodle.ctx.lineWidth = 1;
+        doodle.ctx.strokeRect(2, 2, 1020, 1020);
+        doodle.texture.needsUpdate = true;
+        playSound(300, 0.2, 'sawtooth', 0.1);
+        return;
+      }
+
+      // 靶子
+      if (parent.userData.isTarget) {
+        roundAttempt('shooting');
+        hitTarget(parent);
+        triggerGunFlash();
+        playSound(150, 0.08, 'sawtooth', 0.1);
+        return;
+      }
+
+      // 地鼠
+      if (parent.userData.isMole) {
+        if (hitMole(parent)) {
+          triggerGunFlash();
+        }
+        return;
+      }
+
+      // 节奏方块
+      if (parent.userData.isRhythmBlock) {
+        hitRhythmBlock(parent);
+        return;
+      }
+
+      // 涂鸦板绘画
+      if (parent.userData.isDoodleBoard) {
+        doodle.vrDrawing = true;
+        return;
+      }
+    }
+  }
+
+  // 未命中交互物体时：传送模式下确认传送
+  if (moveMode === 'teleport' && teleportValid && controller === controllerR) {
+    doTeleport();
+    return;
+  }
+
+  // 没命中 → 射击
+  triggerGunFlash();
+  playSound(150, 0.08, 'sawtooth', 0.1);
+}
+
+function onSelectEnd(event, controller) {
+  if (claw.controllingCtrl === controller) {
+    claw.moveDir.x = 0;
+    claw.moveDir.z = 0;
+    claw.controllingCtrl = null;
+  }
+  if (controller === controllerR) {
+    doodle.vrDrawing = false;
+    doodle.lastX = null;
+    doodle.lastY = null;
+  }
+}
+
+function onSqueezeStart(event, controller) {
+  const hit = getControllerRayHit(controller);
+  if (hit) {
+    const parent = findInteractiveParent(hit.object);
+    if (parent && parent.userData.grabbable && !parent.userData.grabbed && !parent.userData.stuck && !parent.userData.used) {
+      vrGrabbed = parent;
+      vrGrabController = controller;
+      parent.userData.grabbed = true;
+      controller.getWorldPosition(_v1);
+      parent.userData.prevPos.copy(_v1);
+      playSound(400, 0.1, 'sine', 0.1);
+      return;
+    }
+  }
+  // 挥击地鼠（没有命中物体但握把按下）
+  const hit2 = getControllerRayHit(controller);
+  if (hit2) {
+    const parent = findInteractiveParent(hit2.object);
+    if (parent && parent.userData.isMole) {
+      hitMole(parent);
+    }
+  }
+}
+
+function onSqueezeEnd(event, controller) {
+  if (vrGrabController === controller && vrGrabbed) {
+    if (vrGrabbed.userData.isDart && !dartThrowAllowed()) {
+      vrGrabbed.userData.grabbed = false;
+      vrGrabbed = null;
+      vrGrabController = null;
+      return;
+    }
+    vrGrabbed.userData.grabbed = false;
+    if (vrGrabbed.userData.isDart) {
+      vrGrabbed.userData.used = true;
+      vrGrabbed.userData.noScore = !inDartZone();
+      if (vrGrabbed.userData.noScore) flashHint('请站在粉色光圈内投镖才计分', '#ffaa44');
+      roundAttempt('dart');
+    }
+    vrGrabbed.userData.velocity.copy(vrGrabbed.userData.velocity);
+    playSound(300, 0.1, 'sine', 0.08);
+    vrGrabbed = null;
+    vrGrabController = null;
+  }
+}
+
+function triggerGunFlash() {
+  if (gallery.gunFlashR) {
+    gallery.gunFlashR.visible = true;
+    gallery.gunFlashR.material.opacity = 1;
+    gallery.gunFlashTimer = 0.12;
+  }
+}
+
+// ===================== 桌面控制 =====================
+function setupDesktopControls() {
+  const canvas = renderer.domElement;
+
+  // 指针按下 → 记录起点；移动 → 旋转视角；短按释放 → 视为点击交互
+  let pointerDown = false, dragDist = 0;
+
+  canvas.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || renderer.xr.isPresenting) return;
+
+    // 鼠标落在涂鸦画板上 → 进入连续绘制模式
+    const bh = getBoardHitFromScreen(e.clientX, e.clientY);
+    if (bh && doodle.active) {
+      desktopDrawing = true;
+      drawOnBoard(bh.point);
+      e.preventDefault();
+      return;
+    }
+
+    pointerDown = true;
+    isDragging = false;
+    dragDist = 0;
+    prevX = e.clientX;
+    prevY = e.clientY;
+    e.preventDefault();
+  });
+
+  window.addEventListener('pointermove', e => {
+    // 涂鸦连续绘制：按鼠标在屏幕上的位置投射到画板
+    if (desktopDrawing) {
+      const bh = getBoardHitFromScreen(e.clientX, e.clientY);
+      if (bh) drawOnBoard(bh.point);
+      return;
+    }
+
+    if (!pointerDown) return;
+    const dx = e.clientX - prevX;
+    const dy = e.clientY - prevY;
+    prevX = e.clientX;
+    prevY = e.clientY;
+
+    dragDist += Math.abs(dx) + Math.abs(dy);
+    if (dragDist > 4) isDragging = true;
+
+    yaw -= dx * 0.003;
+    pitch -= dy * 0.003;
+    pitch = THREE.MathUtils.clamp(pitch, -Math.PI/2 + 0.1, Math.PI/2 - 0.1);
+  });
+
+  function endPointer() {
+    if (desktopDrawing) {
+      desktopDrawing = false;
+      doodle.lastX = null;
+      doodle.lastY = null;
+      return;
+    }
+    if (!pointerDown) return;
+    pointerDown = false;
+    const wasDrag = dragDist > 6;
+    isDragging = false;
+    if (!wasDrag) handleDesktopPress();
+  }
+  window.addEventListener('pointerup', endPointer);
+  window.addEventListener('pointercancel', endPointer);
+
+  // 单击：优先交互物体，未命中才射击/传送
+  function handleDesktopPress() {
+    const hitObj = getDesktopRayHit();
+    if (hitObj) {
+      handleDesktopClick(hitObj);
+      return;
+    }
+    if (moveMode === 'teleport') {
+      updateTeleport(camera, new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation));
+      doTeleport();
+      return;
+    }
+    desktopShoot();
+  }
+
+  window.addEventListener('keydown', e => {
+    keys[e.key.toLowerCase()] = true;
+    if (e.key.toLowerCase() === 't') {
+      moveMode = moveMode === 'smooth' ? 'teleport' : 'smooth';
+      updateModeTag();
+      flashHint(
+        moveMode === 'teleport' ? '传送模式：点地面移动 · 点物体交互' : '平滑移动：WASD 行走',
+        moveMode === 'teleport' ? '#ffaa44' : '#44aaff'
+      );
+      playSound(moveMode === 'teleport' ? 500 : 700, 0.1, 'sine', 0.1);
+    }
+    // 桌面飞镖
+    if (e.key.toLowerCase() === 'b' && !e.repeat) spawnDart();
+    // 桌面开始节奏挑战
+    if (e.key.toLowerCase() === 'g' && !e.repeat) startRhythmRound();
+    // 数字键开启 30 秒挑战
+    if (e.key === '1' && !e.repeat) startRound('shooting');
+    if (e.key === '2' && !e.repeat) startRound('mole');
+    if (e.key === '3' && !e.repeat) startRound('claw');
+  });
+  window.addEventListener('keyup', e => {
+    keys[e.key.toLowerCase()] = false;
+  });
+
+  document.querySelectorAll('#claw-controls button').forEach(btn => {
+    const action = btn.dataset.action;
+    let isDown = false;
+    const onDown = () => { isDown = true; handleClawAction(action, true); playSound(200, 0.05, 'square', 0.05); };
+    const onUp = () => { if (isDown) { isDown = false; handleClawAction(action, false); } };
+    btn.addEventListener('mousedown', onDown);
+    btn.addEventListener('mouseup', onUp);
+    btn.addEventListener('mouseleave', onUp);
+    btn.addEventListener('touchstart', e => { e.preventDefault(); onDown(); });
+    btn.addEventListener('touchend', e => { e.preventDefault(); onUp(); });
+  });
+}
+
+function updateModeTag() {
+  const tag = document.getElementById('move-mode-tag');
+  if (tag) tag.textContent = moveMode === 'smooth' ? '[平滑移动]' : '[传送模式]';
+}
+
+function getBoardHitFromScreen(clientX, clientY) {
+  if (!doodle.board) return null;
+  const nx = (clientX / innerWidth) * 2 - 1;
+  const ny = -(clientY / innerHeight) * 2 + 1;
+  raycaster.setFromCamera({ x: nx, y: ny }, camera);
+  raycaster.far = 12;
+  const hits = raycaster.intersectObject(doodle.board, false);
+  return hits.length > 0 ? hits[0] : null;
+}
+
+function getDesktopRayHit() {
+  raycaster.setFromCamera({ x: 0, y: 0 }, camera);
+  raycaster.far = 10;
+  const hits = raycaster.intersectObjects(interactiveObjects, true);
+  if (hits.length === 0) return null;
+  return findInteractiveParent(hits[0].object);
+}
+
+function handleDesktopClick(obj) {
+  if (!obj) return;
+
+  hintForAction(obj.userData.action);
+
+  if (obj.userData.action === 'enter-vr') {
+    if (!navigator.xr) {
+      flashHint('当前浏览器不支持 WebXR，请用 PICO 头显浏览器打开');
+      return;
+    }
+    const domBtn = document.querySelector('#vr-container button');
+    if (domBtn) {
+      if (domBtn.disabled || /NOT SUPPORTED/i.test(domBtn.textContent)) {
+        flashHint('未检测到 VR 设备，请连接头显后重试');
+        return;
+      }
+      domBtn.click();
+    }
+    return;
+  }
+  if (obj.userData.action === 'exit') { exitVR(); return; }
+
+  if (obj.userData.action && obj.userData.action.startsWith('claw-')) {
+    handleClawAction(obj.userData.action, true);
+    setTimeout(() => handleClawAction(obj.userData.action, false), 200);
+    return;
+  }
+
+  if (obj.userData.action === 'toggle-lights') { toggleLights(); return; }
+  if (obj.userData.action === 'toggle-sound') { toggleSoundMute(); return; }
+  if (obj.userData.action === 'reset-score') { resetTotalScore(); return; }
+  if (obj.userData.action === 'spawn-dart') { spawnDart(); return; }
+
+  if (obj.userData.action === 'dart-start') { startRound('dart'); return; }
+  if (obj.userData.action === 'bowling-start') { startRound('bowling'); return; }
+
+  if (obj.userData.action === 'rhythm-start') { startRhythmRound(); return; }
+
+  if (obj.userData.action === 'round-shooting') { startRound('shooting'); return; }
+  if (obj.userData.action === 'round-mole') { startRound('mole'); return; }
+  if (obj.userData.action === 'round-claw') { startRound('claw'); return; }
+
+  if (obj.userData.action && obj.userData.action.startsWith('doodle-color-')) {
+    if (doodle.pickMode) {
+      doodle.pendingColor = obj.userData.color;
+      playSound(600, 0.08, 'sine', 0.1);
+      flashHint('已选 ' + obj.userData.color + '，按 CONFIRM 确认');
+    } else {
+      flashHint('请先按 SELECT 进入选色模式');
+    }
+    return;
+  }
+  if (obj.userData.action === 'doodle-select') {
+    doodle.pickMode = true;
+    playSound(700, 0.1, 'square', 0.1);
+    flashHint('选色模式：请点击一种颜色');
+    return;
+  }
+  if (obj.userData.action === 'doodle-confirm') {
+    if (doodle.pendingColor) {
+      doodle.brushColor = doodle.pendingColor;
+      doodle.pickMode = false;
+      doodle.pendingColor = null;
+      doodle.eraser = false;
+      playSound(880, 0.12, 'sine', 0.1);
+      flashHint('画笔颜色已切换');
+    } else {
+      flashHint('还没有选择颜色');
+    }
+    return;
+  }
+  if (obj.userData.action === 'doodle-eraser') {
+    doodle.eraser = !doodle.eraser;
+    playSound(doodle.eraser ? 350 : 650, 0.1, 'square', 0.1);
+    flashHint(doodle.eraser ? '橡皮擦模式：可擦除笔迹' : '画笔模式');
+    return;
+  }
+  if (obj.userData.action === 'doodle-finish') {
+    finishDoodle();
+    return;
+  }
+  if (obj.userData.action === 'doodle-start') {
+    doodle.active = true;
+    doodle.lastX = null;
+    doodle.lastY = null;
+    playSound(880, 0.12, 'sine', 0.1);
+    flashHint('画板已开启，开始画画吧');
+    return;
+  }
+  if (obj.userData.action === 'doodle-clear') {
+    doodle.usedColors.clear();
+    doodle.lastX = null;
+    doodle.lastY = null;
+    doodle.ctx.fillStyle = '#ffffff';
+    doodle.ctx.fillRect(0, 0, 1024, 1024);
+    doodle.ctx.strokeStyle = '#000';
+    doodle.ctx.lineWidth = 1;
+    doodle.ctx.strokeRect(2, 2, 1020, 1020);
+    doodle.texture.needsUpdate = true;
+    playSound(300, 0.2, 'sawtooth', 0.1);
+    return;
+  }
+
+  if (obj.userData.isTarget) {
+    roundAttempt('shooting');
+    hitTarget(obj);
+    triggerGunFlash();
+    playSound(150, 0.08, 'sawtooth', 0.1);
+    return;
+  }
+
+  if (obj.userData.isMole) {
+    hitMole(obj);
+    return;
+  }
+
+  if (obj.userData.isRhythmBlock) {
+    hitRhythmBlock(obj);
+    return;
+  }
+
+  if (obj.userData.isDoodleBoard) {
+    // 桌面绘画模式：按住左键在画板上拖动（在mousedown里处理）
+    // 这里作为单次点击也画一笔
+    const hit = getDesktopRayHit();
+    if (hit) {
+      const raycaster2 = raycaster.clone();
+      raycaster2.setFromCamera({ x: 0, y: 0 }, camera);
+      const boardHit = raycaster2.intersectObject(doodle.board, false);
+      if (boardHit.length > 0) {
+        drawOnBoard(boardHit[0].point);
+      }
+    }
+    return;
+  }
+
+  if (obj.userData.grabbable) {
+    if (obj.userData.stuck || obj.userData.used) return;
+    if (desktopGrabbed === obj) {
+      if (obj.userData.isDart && !dartThrowAllowed()) return;
+      obj.userData.grabbed = false;
+      if (obj.userData.isDart) {
+        obj.userData.used = true;
+        obj.userData.noScore = !inDartZone();
+        if (obj.userData.noScore) flashHint('请站在粉色光圈内投镖才计分', '#ffaa44');
+        roundAttempt('dart');
+      }
+      _v1.set(0, 0, -1).applyEuler(camera.rotation);
+      obj.userData.velocity.copy(_v1).multiplyScalar(9);
+      desktopGrabbed = null;
+      playSound(300, 0.1, 'sine', 0.08);
+    } else {
+      desktopGrabbed = obj;
+      obj.userData.grabbed = true;
+      playSound(400, 0.1, 'sine', 0.1);
+    }
+    return;
+  }
+
+  // 命中的对象没有单击动作（如飞镖靶盘、面板外壳）→ 当作射击
+  desktopShoot();
+}
+
+function desktopShoot() {
+  roundAttempt('shooting');
+  flashHint('射击！');
+  triggerGunFlash();
+  playSound(150, 0.08, 'sawtooth', 0.1);
+
+  raycaster.setFromCamera({ x: 0, y: 0 }, camera);
+  raycaster.far = 10;
+  const hits = raycaster.intersectObjects(interactiveObjects, true);
+  for (const hit of hits) {
+    const parent = findInteractiveParent(hit.object);
+    if (parent && parent.userData.isTarget) {
+      hitTarget(parent);
+      return;
+    }
+    if (parent && parent.userData.isMole) {
+      hitMole(parent);
+      return;
+    }
+  }
+}
+
+function updateDesktopCamera(delta) {
+  camera.rotation.y = yaw;
+  camera.rotation.x = pitch;
+
+  const speed = moveMode === 'smooth' ? 3 : 2;
+  _v1.set(0, 0, -1).applyEuler(new THREE.Euler(0, yaw, 0));
+  _v2.set(1, 0, 0).applyEuler(new THREE.Euler(0, yaw, 0));
+
+  if (keys['w']) camera.position.addScaledVector(_v1, speed * delta);
+  if (keys['s']) camera.position.addScaledVector(_v1, -speed * delta);
+  if (keys['a']) camera.position.addScaledVector(_v2, -speed * delta);
+  if (keys['d']) camera.position.addScaledVector(_v2, speed * delta);
+
+  // Q/E 旋转
+  if (keys['q']) yaw += 1.5 * delta;
+  if (keys['e']) yaw -= 1.5 * delta;
+
+  camera.position.x = THREE.MathUtils.clamp(camera.position.x, -11.8, 11.8);
+  camera.position.z = THREE.MathUtils.clamp(camera.position.z, -11.8, 11.8);
+  camera.position.y = 1.6;
+
+  // 传送模式下显示指示
+  if (moveMode === 'teleport') {
+    updateTeleport(camera, new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation));
+  } else {
+    teleportIndicator.visible = false;
+  }
+}
+
+function updateVRMovement(delta) {
+  if (!renderer.xr.isPresenting) return;
+
+  let moveX = 0, moveZ = 0;
+  let rotX = 0;
+  let teleportRequested = false;
+
+  try {
+    const session = renderer.xr.getSession();
+    if (session && session.inputSources) {
+      for (const source of session.inputSources) {
+        if (source.gamepad) {
+          // 左手柄: 移动
+          if (source.handedness === 'left') {
+            moveX = source.gamepad.axes[2] || source.gamepad.axes[0] || 0;
+            moveZ = -(source.gamepad.axes[3] || source.gamepad.axes[1] || 0);
+            if (Math.abs(moveX) < 0.15) moveX = 0;
+            if (Math.abs(moveZ) < 0.15) moveZ = 0;
+          }
+          // 右手柄: 视角旋转 + 传送触发
+          if (source.handedness === 'right') {
+            const rx = source.gamepad.axes[2] || source.gamepad.axes[0] || 0;
+            if (Math.abs(rx) > 0.3) rotX = rx * 1.2;
+            const ry = source.gamepad.axes[3] || source.gamepad.axes[1] || 0;
+            if (Math.abs(ry) > 0.8 && moveMode !== 'teleport') {
+              moveMode = 'teleport';
+              updateModeTag();
+            }
+            // 手柄A/X按钮：传送确认
+            if (source.gamepad.buttons[4] && source.gamepad.buttons[4].pressed) {
+              teleportRequested = true;
+            }
+
+            // 手柄 B 键：开始 / 结束挑战
+            const bNow = !!(source.gamepad.buttons[5] && source.gamepad.buttons[5].pressed);
+            if (bNow && !prevBBtn) toggleChallengeKey();
+            prevBBtn = bNow;
+          }
+        }
+      }
+    }
+  } catch(e) {}
+
+  // 旋转视角（右手柄摇杆左右）
+  camera.rotation.y += rotX * delta;
+  camera.rotation.y = THREE.MathUtils.clamp(camera.rotation.y, -Math.PI, Math.PI);
+
+  if (moveMode === 'teleport') {
+    // 传送模式：左手摇杆选择方向/距离
+    updateTeleport(controllerL, new THREE.Vector3(0, 0, -1).applyQuaternion(controllerL.quaternion));
+    if (teleportRequested) {
+      doTeleport();
+      moveMode = 'smooth';
+      updateModeTag();
+    }
+    return;
+  }
+
+  // 平滑移动
+  if (moveX !== 0 || moveZ !== 0) {
+    const speed = 2.8;
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+    forward.y = 0; forward.normalize();
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+    right.y = 0; right.normalize();
+
+    rig.position.addScaledVector(forward, -moveZ * speed * delta);
+    rig.position.addScaledVector(right, moveX * speed * delta);
+
+    rig.position.x = THREE.MathUtils.clamp(rig.position.x, -11.8, 11.8);
+    rig.position.z = THREE.MathUtils.clamp(rig.position.z, -11.8, 11.8);
+  }
+
+  // 传送模式指示器清理
+  if (moveMode !== 'teleport') teleportIndicator.visible = false;
+}
+
+// ===================== 手柄 B / Y 快捷键 =====================
+let prevBBtn = false;
+let challengeIdx = -1;
+const challengeOrder = ['shooting', 'mole', 'claw', 'dart', 'bowling'];
+
+function toggleChallengeKey() {
+  // 有进行中的计时挑战：立即结束并结算
+  for (const k of Object.keys(rounds)) {
+    if (rounds[k].active) {
+      const r = rounds[k];
+      r.active = false;
+      r.fail = Math.max(0, r.attempts - r.success);
+      showRoundResult(r);
+      return;
+    }
+  }
+
+  // 节奏挑战进行中：结束并结算
+  if (rhythm.active) {
+    endRhythmRound();
+    return;
+  }
+
+  // 没有进行中的挑战：按 射击 → 打地鼠 → 抓娃娃 循环开始
+  challengeIdx = (challengeIdx + 1) % challengeOrder.length;
+  const key = challengeOrder[challengeIdx];
+  startRound(key);
+  flashHint(rounds[key].label + ' 开始（再按 B 结束）');
+}
+
+function toggleSoundMute() {
+  soundMuted = !soundMuted;
+  const btn = document.getElementById('btn-mute');
+  if (btn) btn.textContent = '音效：' + (soundMuted ? '关' : '开');
+  flashHint(soundMuted ? '音效已关闭' : '音效已开启');
+  if (!soundMuted) playSound(600, 0.08, 'sine', 0.1);
+}
+
+// ===================== 高亮 =====================
+function updateHighlights() {
+  let hitMesh = null;
+
+  if (renderer.xr.isPresenting) {
+    const hitR = getControllerRayHit(controllerR);
+    const hitL = getControllerRayHit(controllerL);
+    if (hitR) hitMesh = hitR.object;
+    else if (hitL) hitMesh = hitL.object;
+  } else {
+    raycaster.setFromCamera({ x: 0, y: 0 }, camera);
+    raycaster.far = 10;
+    const hits = raycaster.intersectObjects(interactiveObjects, true);
+    if (hits.length > 0) hitMesh = hits[0].object;
+  }
+
+  if (hitMesh && !findInteractiveParent(hitMesh)) hitMesh = null;
+
+  if (highlightObj !== hitMesh) {
+    if (highlightObj && highlightObj.material && highlightObj.userData._origEI !== undefined) {
+      highlightObj.material.emissiveIntensity = highlightObj.userData._origEI;
+    }
+    highlightObj = hitMesh;
+    if (highlightObj && highlightObj.material) {
+      if (highlightObj.userData._origEI === undefined) {
+        highlightObj.userData._origEI = highlightObj.material.emissiveIntensity ?? 1;
+      }
+      highlightObj.material.emissiveIntensity = 2.0;
+    }
+  }
+} 
+
+// ===================== VR按钮 =====================
+function setupVRButton() {
+  const btn = VRButton.createButton(renderer);
+  const container = document.getElementById('vr-container');
+  container.appendChild(btn);
+}
+
+// 右下角功能按钮：重置得分
+function setupHudButtons() {
+  const resetBtn = document.getElementById('btn-reset');
+  const muteBtn = document.getElementById('btn-mute');
+  const closeBtn = document.getElementById('rr-close');
+
+  if (resetBtn) {
+    resetBtn.addEventListener('click', () => resetTotalScore());
+  }
+
+  const celebrateClose = document.getElementById('celebrate-close');
+  if (celebrateClose) {
+    celebrateClose.addEventListener('click', () => {
+      const el = document.getElementById('score-celebration');
+      if (el) el.classList.remove('show');
+    });
+  }
+
+  if (muteBtn) {
+    muteBtn.addEventListener('click', () => toggleSoundMute());
+  }
+
+  const lightsBtn = document.getElementById('btn-lights');
+  if (lightsBtn) {
+    lightsBtn.addEventListener('click', () => toggleLights());
+  }
+
+  const dartRoundBtn = document.getElementById('btn-round-dart');
+  if (dartRoundBtn) {
+    dartRoundBtn.addEventListener('click', () => startRound('dart'));
+  }
+
+  const rhythmRoundBtn = document.getElementById('btn-round-rhythm');
+  if (rhythmRoundBtn) {
+    rhythmRoundBtn.addEventListener('click', () => startRhythmRound());
+  }
+
+  const bowlingRoundBtn = document.getElementById('btn-round-bowling');
+  if (bowlingRoundBtn) {
+    bowlingRoundBtn.addEventListener('click', () => startRound('bowling'));
+  }
+
+  if (closeBtn) {
+    closeBtn.addEventListener('click', () => {
+      const box = document.getElementById('rhythm-result');
+      if (box) box.classList.remove('show');
+    });
+  }
+
+  const bindRound = (btnId, key) => {
+    const b = document.getElementById(btnId);
+    if (b) b.addEventListener('click', () => startRound(key));
+  };
+  bindRound('btn-round-shooting', 'shooting');
+  bindRound('btn-round-mole', 'mole');
+  bindRound('btn-round-claw', 'claw');
+
+  const closeRound = document.getElementById('rr-close2');
+  if (closeRound) {
+    closeRound.addEventListener('click', () => {
+      const box = document.getElementById('round-result');
+      if (box) box.classList.remove('show');
+    });
+  }
+
+  const closeDoodle = document.getElementById('dr-close');
+  if (closeDoodle) {
+    closeDoodle.addEventListener('click', () => {
+      const box = document.getElementById('doodle-result');
+      if (box) box.classList.remove('show');
+    });
+  }
+}
+
+function showDesktopUI() {
+  document.getElementById('crosshair').style.display = 'block';
+  document.getElementById('claw-controls').style.display = 'flex';
+}
+
+function updateScore() {
+  scoreDisplay.textContent = '得分: ' + score;
+  updateVRScoreBoard();
+  if (score >= nextScoreMilestone) {
+    nextScoreMilestone = Math.floor(score / 100) * 100 + 100;
+    showScoreCelebration();
+  }
+}
+
+function resetScoreTally() {
+  for (const k in scoreByGame) scoreByGame[k] = 0;
+  nextScoreMilestone = 100;
+}
+
+function showScoreCelebration() {
+  const names = [
+    ['shooting', '射击'], ['mole', '打地鼠'], ['claw', '抓娃娃'],
+    ['dart', '飞镖'], ['rhythm', '节奏'], ['bowling', '保龄球']
+  ];
+  const lines = names.map(n => n[1] + '  ' + scoreByGame[n[0]] + ' 分');
+
+  const el = document.getElementById('score-celebration');
+  if (el) {
+    const sc = document.getElementById('celebrate-score');
+    if (sc) sc.textContent = score + ' 分';
+    for (let i = 0; i < lines.length; i++) {
+      const row = document.getElementById('celebrate-l' + (i + 1));
+      if (row) row.textContent = lines[i];
+    }
+    el.classList.add('show');
+  }
+
+  if (renderer.xr.isPresenting) {
+    showVRResult({ label: '恭喜！总分 ' + score, score: score, lines: lines });
+  }
+
+  playSound(880, 0.1, 'sine', 0.12);
+  setTimeout(() => playSound(1100, 0.15, 'sine', 0.12), 120);
+  flashHint('总分 ' + score + ' 分，达成里程碑！', '#ffd700');
+}
+
+function onResize() {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+}
+
+// ===================== 动画循环 =====================
+let lastSpawnTime = 0;
+
+function animate() {
+  const delta = Math.min(clock.getDelta(), 0.1);
+
+  if (renderer.xr.isPresenting) {
+    updateVRMovement(delta);
+  } else {
+    updateDesktopCamera(delta);
+  }
+
+  // 桌面模式绘画：检查画板 + 左键按住
+  if (!renderer.xr.isPresenting && !isDragging) {
+    // 桌面绘画通过mousedown单点触发（已有），这里只更新画板纹理
+  }
+
+  updateClawMachine(delta);
+  updateShootingGallery(delta);
+  updateMoleGame(delta);
+  updateDarts(delta);
+  updateDoodle();
+  updateRhythmGame(delta);
+  updateRounds(delta);
+  updateVRResultPanel(delta);
+  updateVRHint(delta);
+  updateVRTimerPanel();
+  updateGrabbableBalls(delta);
+  updateBowling(delta);
+  updateBallQueue(delta);
+  updateDartCleanup(delta);
+  updateHighlights();
+  updateLightPulse(delta);
+
+  // 动画帧
+  const t = performance.now() * 0.001;
+  if (teleportIndicator) {
+    teleportIndicator.scale.setScalar(1 + Math.sin(t * 6) * 0.1);
+  }
+
+  renderer.render(scene, camera);
+}
+
+init();
+</script>
+
+<script>
+  // 场景启动看门狗：若 8 秒后仍在加载，提示真实原因
+  setTimeout(function () {
+    var el = document.getElementById('loading');
+    if (el && el.style.display !== 'none') {
+      el.innerHTML =
+        '场景加载失败' +
+        '<div style="font-size:13px;color:#f88;line-height:1.9;margin-top:10px;font-weight:normal;">' +
+        '• 请通过本地服务器访问（如 VS Code 的 Live Server）<br>' +
+        '• 不要直接双击打开 HTML 文件<br>' +
+        '• 确认 index.html 同级目录下存在 vendor 文件夹<br>' +
+        '• 若已用服务器，按 F12 查看 Console 报错' +
+        '</div>';
+    }
+  }, 8000);
+</script>
+</body>
+</html>

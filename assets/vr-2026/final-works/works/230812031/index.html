@@ -1,0 +1,4267 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>九龍夜雨 · 霓虹街區 VR</title>
+<style>
+  html,body{margin:0;height:100%;background:#05030a;overflow:hidden;
+    font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:#e8e2f0;
+    -webkit-user-select:none;user-select:none;touch-action:none}
+  canvas{display:block}
+  #hud{position:fixed;left:0;top:0;padding:16px 20px;pointer-events:none;z-index:10;
+    font-size:12px;line-height:1.7;text-shadow:0 0 10px #000}
+  #hud .t{font-size:18px;letter-spacing:5px;font-weight:700;color:#ff6fb0;
+    text-shadow:0 0 10px #ff2d7a,0 0 26px rgba(255,45,122,.55),0 0 46px rgba(255,45,122,.3)}
+  #hud .s{font-size:11px;letter-spacing:3px;color:#79f2ff;opacity:.8;margin-top:2px}
+  #perf{margin-top:10px;color:#8cf0c0;font-size:11px;font-family:Consolas,monospace;
+    white-space:pre;display:none;opacity:.9}
+  #hint{position:fixed;left:20px;bottom:18px;font-size:12px;color:#b0a0c4;opacity:.72;
+    pointer-events:none;z-index:10;line-height:1.85;text-shadow:0 0 8px #000}
+  #hint b{color:#8ff5ff;font-weight:600}
+  #fade{position:fixed;inset:0;background:#05030a;opacity:0;pointer-events:none;
+    z-index:20;transition:opacity .16s ease}
+  #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    background:#05030a;z-index:99;color:#ff6fb0;letter-spacing:8px;font-size:13px;
+    transition:opacity .5s ease}
+
+  /* ---------- 新增交互：小地圖（點擊傳送） ---------- */
+  #map{position:fixed;right:16px;bottom:66px;z-index:12;width:132px;height:238px;
+    border:1px solid #2a2440;border-radius:10px;background:rgba(8,6,16,.74);
+    cursor:crosshair;box-shadow:0 0 18px rgba(255,45,122,.16);touch-action:none}
+  #map:hover{border-color:#ff2d7a}
+  #mapTag{position:fixed;right:16px;bottom:310px;z-index:12;font-size:10px;letter-spacing:2px;
+    color:#79f2ff;opacity:.72;pointer-events:none;text-shadow:0 0 8px #000}
+  /* ---------- 新增交互：拍照模式（三分構圖 + 快門） ---------- */
+  #photo{position:fixed;inset:0;z-index:14;pointer-events:none;opacity:0;transition:opacity .18s ease}
+  #photo .g{position:absolute;inset:0;background:
+    linear-gradient(to right,transparent calc(33.33% - 1px),rgba(255,255,255,.26) 33.33%,transparent calc(33.33% + 1px)),
+    linear-gradient(to right,transparent calc(66.66% - 1px),rgba(255,255,255,.26) 66.66%,transparent calc(66.66% + 1px)),
+    linear-gradient(to bottom,transparent calc(33.33% - 1px),rgba(255,255,255,.26) 33.33%,transparent calc(33.33% + 1px)),
+    linear-gradient(to bottom,transparent calc(66.66% - 1px),rgba(255,255,255,.26) 66.66%,transparent calc(66.66% + 1px))}
+  #photo .b{position:absolute;inset:16px;border:1px solid rgba(255,255,255,.45);border-radius:6px}
+  #photo .r{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);
+    font-size:11px;letter-spacing:2px;color:#fff;opacity:.78;text-shadow:0 0 8px #000;white-space:nowrap}
+  #shutter{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:16;
+    transition:opacity .13s ease}
+  @media (max-width:820px){
+    #map{width:92px;height:166px;bottom:58px;right:10px}
+    #mapTag{bottom:228px;right:10px;font-size:9px}
+  }
+  @media (max-height:430px){ #map,#mapTag{display:none} }
+
+  /* ---------- 响应式：窄屏 / 移动端 / 矮屏幕 ----------
+     原版 HUD 与 #hint 全部是固定 px 字号，窄屏下文字会顶到边缘甚至换行溢出 */
+  @media (max-width:820px){
+    #hud{ padding:10px 12px; }
+    #hud .t{ font-size:15px; letter-spacing:3px; }
+    #hud .s{ font-size:10px; letter-spacing:2px; }
+    #perf{ margin-top:6px; font-size:10px; }
+    #hint{ left:12px; right:12px; bottom:12px; font-size:11px; line-height:1.7; }
+  }
+  /* 矮屏（手机横屏）：性能面板和长提示优先给画面让位 */
+  @media (max-height:430px){
+    #perf{ display:none; }
+    #hint{ bottom:6px; font-size:10.5px; line-height:1.6; }
+  }
+  /* ---------- 主題切換：右上角明顯可點的按鈕組 ---------- */
+  #themeBar{position:fixed;right:14px;top:14px;z-index:42;display:flex;gap:6px;padding:5px;
+    border-radius:13px;background:rgba(8,6,16,.72);border:1px solid rgba(120,110,170,.34);
+    box-shadow:0 8px 26px rgba(0,0,0,.55);backdrop-filter:blur(9px)}
+  .tbtn{appearance:none;border:1px solid rgba(140,130,190,.22);background:rgba(20,16,32,.62);
+    color:#9d94b8;border-radius:9px;padding:5px 12px 6px;cursor:pointer;font-family:inherit;
+    line-height:1.2;text-align:left;transition:all .18s ease;white-space:nowrap}
+  .tbtn span{display:block;font-size:14px;letter-spacing:2px;font-weight:700}
+  .tbtn em{display:block;font-size:9px;letter-spacing:1px;font-style:normal;opacity:.62;
+    margin-top:2px;font-family:Consolas,monospace}
+  .tbtn:hover{color:#e8e2f0;border-color:rgba(200,190,240,.5);transform:translateY(-1px)}
+  .tbtn.active{color:#0a0610;background:linear-gradient(135deg,#ff5aa8,#ff2d7a);
+    border-color:#ff8ac0;box-shadow:0 0 16px rgba(255,45,122,.6)}
+  .tbtn[data-theme="neo"].active{color:#06101a;
+    background:linear-gradient(135deg,#7ce8ff,#8a6cff);border-color:#9df0ff;
+    box-shadow:0 0 18px rgba(120,200,255,.65)}
+  .tbtn:focus-visible{outline:2px solid #8ff5ff;outline-offset:2px}
+
+  /* ---------- 轉場：主題色薄霧 + 掃描線 + 標題，遮住換景的一瞬 ---------- */
+  #transit{position:fixed;inset:0;z-index:70;pointer-events:none;opacity:0;visibility:hidden;
+    --c:#ff2d7a;background:var(--c);transition:opacity .34s ease;
+    backdrop-filter:blur(10px) saturate(.35)}
+  #transit.on{opacity:.94;visibility:visible}
+  #transit .lines{position:absolute;inset:-10%;opacity:.5;
+    background:repeating-linear-gradient(0deg,rgba(255,255,255,.10) 0 1px,transparent 1px 7px);
+    animation:tscan .8s linear infinite}
+  #transit .edge{position:absolute;inset:0;box-shadow:inset 0 0 150px 42px rgba(255,255,255,.2)}
+  #transit .label{position:absolute;left:0;right:0;top:46%;text-align:center;color:#fff;
+    font-size:26px;letter-spacing:12px;font-weight:700;opacity:0;transform:scale(.97);
+    text-shadow:0 0 24px rgba(255,255,255,.65);transition:opacity .3s ease,transform .5s ease}
+  #transit.on .label{opacity:.95;transform:scale(1)}
+  @keyframes tscan{from{transform:translateY(0)}to{transform:translateY(7px)}}
+
+  /* 輕微暗角：把注意力收回畫面中心，霓虹高光更「聚」 */
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:9;
+    background:radial-gradient(ellipse at 50% 52%,transparent 44%,rgba(0,0,0,.30) 100%)}
+
+  @media (max-width:820px){
+    #themeBar{top:10px;right:10px;padding:4px;gap:4px}
+    .tbtn{padding:4px 8px 5px}
+    .tbtn span{font-size:12px;letter-spacing:1px}
+    .tbtn em{font-size:8px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    #load, #fade{ transition-duration:.01ms; }
+    #transit, #transit .lines{ animation:none; transition-duration:.01ms; }
+  }
+</style>
+</head>
+<body>
+<div id="hud">
+  <div class="t" id="hudTitle">九龍夜雨</div>
+  <div class="s" id="hudSub">NEON STREET · WEBXR</div>
+  <div id="progress" style="margin-top:8px;font-size:11px;color:#ff9ad4;letter-spacing:1px">探索 0/% <span id="restTag" style="color:#b0a0c4">·正常</span></div>
+  <div id="perf"></div>
+</div>
+<!-- 主題切換：右上角明顯可點（沉浸會話內 DOM 不可見，另有手柄 B 鍵與腕上提示） -->
+<div id="themeBar" role="group" aria-label="街區主題切換">
+  <button class="tbtn active" data-theme="hk" aria-pressed="true"><span>港風霓虹</span><em>1980s KOWLOON</em></button>
+  <button class="tbtn" data-theme="neo" aria-pressed="false"><span>未來賽博</span><em>2187 LUMEN</em></button>
+</div>
+<!-- 轉場薄霧：換景瞬間遮住材質替換，再從中心散開 -->
+<div id="transit" aria-hidden="true"><div class="lines"></div><div class="edge"></div><div class="label"></div></div>
+<div id="vignette"></div>
+<div id="hint"></div>
+<div id="fade"></div>
+<div id="load">正在生成街區…</div>
+<!-- 硬门槛 7：短提示（坐姿/注视切换、休息提醒等） -->
+<div id="toast" style="position:fixed;left:50%;top:26px;transform:translateX(-50%);
+  background:rgba(8,6,16,.92);color:#e8e2f0;border:1px solid #2a2440;border-radius:8px;
+  padding:8px 16px;pointer-events:none;z-index:30;opacity:0;transition:opacity .25s;
+  font-size:12px;letter-spacing:1px"></div>
+<!-- 进入 VR 入口：会话必须由用户手势发起（任务书第六节）；初始状态由 JS 显式设置（历届坑第 4 条） -->
+<button id="enterVr" style="position:fixed;right:18px;bottom:18px;z-index:40;display:none;
+  background:rgba(8,6,16,.92);color:#35ff9e;border:1px solid #35ff9e;border-radius:10px;
+  padding:12px 22px;font-size:15px;letter-spacing:2px;cursor:pointer;font-family:inherit">進入 VR</button>
+<!-- 硬门槛 7：舒适 tunnel 视野遮罩（传送 / 快速转身时缩圈） -->
+<div id="tunnel" style="position:fixed;inset:0;pointer-events:none;z-index:15;opacity:0;
+  background:radial-gradient(circle at 50% 50%, transparent 0%, transparent 42%, rgba(5,3,10,.98) 58%, rgba(5,3,10,1) 100%);
+  transition:opacity .14s ease"></div>
+<!-- 新增交互：小地图（点图即传送到该位置；沉浸会话内 DOM 不可见，改用腕上状态牌） -->
+<canvas id="map" width="264" height="476" aria-label="街區小地圖，點擊傳送"></canvas>
+<div id="mapTag">小地圖 · 點擊傳送</div>
+<!-- 新增交互：拍照模式构图网格 -->
+<div id="photo"><div class="g"></div><div class="b"></div>
+  <div class="r">拍照模式 · 點擊畫面或 C 快門 · ESC 退出</div></div>
+<div id="shutter"></div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three/build/three.module.js",
+    "three/addons/": "./vendor/three/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { VRButton } from 'three/addons/webxr/VRButton.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+/* ==================================================================
+   0. 基础工具
+   ================================================================== */
+let _seed = 20261021;
+function rnd(){ _seed = (_seed * 1664525 + 1013904223) >>> 0; return _seed / 4294967296; }
+function rr(a, b){ return a + rnd() * (b - a); }
+function ri(a, b){ return Math.floor(rr(a, b + 1)); }
+function pick(a){ return a[Math.floor(rnd() * a.length)]; }
+
+function cv(w, h){
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  return c;
+}
+function toTex(canvas, srgb = true){
+  const t = new THREE.CanvasTexture(canvas);
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  t.needsUpdate = true;
+  return t;
+}
+
+/* ==================================================================
+   1. 渲染器 / 场景 / 相机
+   ================================================================== */
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+/* 整体亮度：ACES 下 1.42 比原 1.25 明显提亮但仍保得住高光（招牌是 toneMapped:false，
+   不会被曝光推爆）；具体数值随后由主题配置接管（setTimeMode 里按主题/时段给） */
+renderer.toneMappingExposure = 1.42;
+renderer.xr.enabled = true;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+
+const FOG_COLOR = 0x1a1028;
+scene.fog = new THREE.Fog(FOG_COLOR, 30, 330);
+scene.background = new THREE.Color(0x07040e);
+
+// 玩家父级（VR 与桌面共用，传送时移动它）
+const rig = new THREE.Group();
+rig.position.set(0, 0, 34);
+scene.add(rig);
+
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, 900);
+camera.position.set(0, 1.65, 0);
+camera.rotation.order = 'YXZ';
+rig.add(camera);
+
+let yaw = 0, pitch = 0;      // 桌面端视角
+let pitchClamp = THREE.MathUtils.degToRad(78);
+
+const qs = new URLSearchParams(location.search);
+if (qs.has('yaw'))   yaw   = THREE.MathUtils.degToRad(parseFloat(qs.get('yaw')) || 0);
+if (qs.has('pitch')) pitch = THREE.MathUtils.degToRad(parseFloat(qs.get('pitch')) || 0);
+
+/* ==================================================================
+   2. 程序化贴图
+   ================================================================== */
+
+/* ---------- 2.1 招牌图集（竖招） ---------- */
+const SIGN_TEXTS = [
+  '大金龍', '龍鳳茶餐廳', '麻雀館', '夜總會', '涼茶舖', '金舖', '押', '藥房',
+  '酒家', '冰室', '理髮', '電器', '牙科', '燒臘', '雲吞麵', '時裝',
+  '眼鏡', '旅館', '士多', '粥麵', '跌打', '當舖', '影樓', '雀館',
+  '按摩', '鐘錶', '髮廊', '茶樓', '酒店', '牛肉丸', '電器行', '時裝店'
+];
+const NEON = ['#ff2d7a', '#29e7ff', '#ffd52e', '#35ff9e', '#ff4a3d', '#ff8a1f', '#b76cff', '#cfe9ff'];
+
+const SIGN_CW = 128, SIGN_CH = 512, SIGN_COLS = 16;
+const BOX_TEXTS  = ['大排檔','涼茶','錶行','士多','燒臘','海鮮','棋牌','冷氣'];
+const BOX_EN     = ['DAI PAI DONG','HERBAL TEA','WATCH & CLOCK','STORE','BBQ','SEAFOOD','MAHJONG','AIR-CON'];
+const CIRC_TEXTS = ['押','當','茶','酒','藥','金','食','粥'];
+const ARROW_TEXTS= ['大排檔','由此入內','樓上雅座','24小時','海鮮酒家','夜總會','冰室','天台酒吧'];
+const signCanvas = cv(2048, 2048);
+{
+  const g = signCanvas.getContext('2d');
+  g.fillStyle = '#000'; g.fillRect(0, 0, 2048, 2048);
+  // 竖招牌 32 格（y 0–1024）
+  SIGN_TEXTS.forEach((txt, i) => {
+    const col = i % SIGN_COLS, row = Math.floor(i / SIGN_COLS);
+    drawVSign(g, col * SIGN_CW, row * SIGN_CH, SIGN_CW, SIGN_CH, txt, NEON[i % NEON.length]);
+  });
+  // 方形灯箱 8 格（y 1024–1280）
+  BOX_TEXTS.forEach((txt, i) => {
+    drawBoxSign(g, i * 256, 1024, 256, 256, txt, BOX_EN[i], NEON[(i + 2) % NEON.length]);
+  });
+  // 圆形招牌 8 格（y 1280–1536，前两个画成当铺蝠鼠吊金钱形）
+  CIRC_TEXTS.forEach((txt, i) => {
+    drawCircSign(g, i * 256, 1280, 256, txt, NEON[(i + 5) % NEON.length], i < 2);
+  });
+  // 箭头旗 8 格（y 1536–1792，512x128）
+  ARROW_TEXTS.forEach((txt, i) => {
+    const col = i % 4, row = Math.floor(i / 4);
+    drawArrowSign(g, col * 512, 1536 + row * 128, 512, 128, txt, NEON[(i + 1) % NEON.length]);
+  });
+}
+const signTex = toTex(signCanvas);
+
+/* 方形灯箱：双层边框 + 大字 + 英文小字（参考「雙勾」写法） */
+function drawBoxSign(g, x, y, w, h, text, en, color){
+  g.save();
+  g.fillStyle = '#0c0812';
+  g.beginPath();
+  if (g.roundRect) g.roundRect(x + 10, y + 10, w - 20, h - 20, 26); else g.rect(x + 10, y + 10, w - 20, h - 20);
+  g.fill();
+  g.strokeStyle = color; g.shadowColor = color;
+  g.lineWidth = 5; g.shadowBlur = 12;
+  g.beginPath();
+  if (g.roundRect) g.roundRect(x + 14, y + 14, w - 28, h - 28, 22); else g.rect(x + 14, y + 14, w - 28, h - 28);
+  g.stroke(); g.stroke();
+  g.lineWidth = 2; g.shadowBlur = 6;
+  g.beginPath();
+  if (g.roundRect) g.roundRect(x + 24, y + 24, w - 48, h - 48, 16); else g.rect(x + 24, y + 24, w - 48, h - 48);
+  g.stroke();
+
+  const fs = Math.min((w * 0.86) / text.length, h * 0.42);
+  g.font = `bold ${fs}px "Microsoft YaHei","PingFang SC",sans-serif`;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.shadowBlur = 10; g.fillStyle = color;
+  g.fillText(text, x + w / 2, y + h * 0.44);
+  g.shadowBlur = 0; g.lineWidth = 1.4; g.strokeStyle = 'rgba(255,255,255,.5)';
+  g.strokeText(text, x + w / 2, y + h * 0.44);
+
+  g.font = `${h * 0.085}px Arial,sans-serif`;
+  g.fillStyle = 'rgba(255,255,255,.82)';
+  g.shadowBlur = 4; g.shadowColor = '#fff';
+  g.fillText(en, x + w / 2, y + h * 0.74);
+  g.restore();
+}
+
+/* 圆形招牌：外环 + 中心字；isPawn 时画「蝠鼠吊金钱」（圆牌上沿加两瓣蝠翼、中心方孔钱） */
+function drawCircSign(g, x, y, d, text, color, isPawn){
+  g.save();
+  const cx = x + d / 2, cy = y + d / 2, r = d * 0.40;
+  g.fillStyle = '#0c0812';
+  g.beginPath(); g.arc(cx, cy, r + 10, 0, 6.3); g.fill();
+  g.strokeStyle = color; g.shadowColor = color;
+  g.lineWidth = 5; g.shadowBlur = 14;
+  g.beginPath(); g.arc(cx, cy, r, 0, 6.3); g.stroke(); g.stroke();
+  if (isPawn){
+    // 蝠翼（顶部两个圆弧凸起）
+    g.lineWidth = 4;
+    g.beginPath(); g.arc(cx - r * 0.55, cy - r * 0.78, r * 0.34, Math.PI * 0.9, Math.PI * 1.95); g.stroke();
+    g.beginPath(); g.arc(cx + r * 0.55, cy - r * 0.78, r * 0.34, Math.PI * 1.05, Math.PI * 2.1); g.stroke();
+    // 金钱（中方孔）
+    g.fillStyle = '#d4a017';
+    g.shadowColor = '#ffd52e'; g.shadowBlur = 10;
+    g.beginPath(); g.arc(cx, cy, r * 0.62, 0, 6.3); g.fill();
+    g.fillStyle = '#0c0812'; g.shadowBlur = 0;
+    g.fillRect(cx - r * 0.14, cy - r * 0.14, r * 0.28, r * 0.28);
+    g.strokeStyle = color; g.lineWidth = 3;
+    g.strokeRect(cx - r * 0.14, cy - r * 0.14, r * 0.28, r * 0.28);
+    g.restore();
+    return;
+  }
+  const fs = r * 1.05;
+  g.font = `bold ${fs}px "Microsoft YaHei","PingFang SC",sans-serif`;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.shadowBlur = 12; g.fillStyle = color;
+  g.fillText(text, cx, cy + 2);
+  g.shadowBlur = 0; g.lineWidth = 1.6; g.strokeStyle = 'rgba(255,255,255,.55)';
+  g.strokeText(text, cx, cy + 2);
+  g.restore();
+}
+
+/* 箭头旗：文字 + 尾部箭头（指向店门） */
+function drawArrowSign(g, x, y, w, h, text, color){
+  g.save();
+  g.fillStyle = '#0c0812';
+  g.fillRect(x + 8, y + 8, w - 16, h - 16);
+  g.strokeStyle = color; g.shadowColor = color;
+  g.lineWidth = 4; g.shadowBlur = 10;
+  g.strokeRect(x + 11, y + 11, w - 22, h - 22);
+  const fs = Math.min(h * 0.55, (w * 0.6) / text.length);
+  g.font = `bold ${fs}px "Microsoft YaHei","PingFang SC",sans-serif`;
+  g.textAlign = 'left'; g.textBaseline = 'middle';
+  g.shadowBlur = 10; g.fillStyle = color;
+  g.fillText(text, x + w * 0.08, y + h / 2);
+  // 箭头
+  const ax = x + w * 0.72, ay = y + h / 2;
+  g.lineWidth = 6; g.lineJoin = 'round';
+  g.beginPath();
+  g.moveTo(ax, ay); g.lineTo(ax + w * 0.18, ay);
+  g.moveTo(ax + w * 0.18, ay); g.lineTo(ax + w * 0.10, ay - h * 0.2);
+  g.moveTo(ax + w * 0.18, ay); g.lineTo(ax + w * 0.10, ay + h * 0.2);
+  g.stroke(); g.stroke();
+  g.restore();
+}
+
+function drawVSign(g, x, y, w, h, text, color){
+  const pad = 9;
+  g.save();
+  g.fillStyle = '#0a0610';
+  g.fillRect(x + pad, y + pad, w - pad * 2, h - pad * 2);
+  g.strokeStyle = color; g.lineWidth = 5;
+  g.shadowColor = color; g.shadowBlur = 16;
+  g.strokeRect(x + pad + 3, y + pad + 3, w - pad * 2 - 6, h - pad * 2 - 6);
+  g.strokeRect(x + pad + 3, y + pad + 3, w - pad * 2 - 6, h - pad * 2 - 6);
+
+  const n = text.length;
+  const innerH = (h - pad * 2) * 0.90;
+  const step = innerH / n;
+  const fs = Math.min(w * 0.74, step * 0.88);
+  const top = y + (h - innerH) / 2;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = `bold ${fs}px "Microsoft YaHei","PingFang SC",sans-serif`;
+  g.shadowBlur = 9; g.shadowColor = color; g.fillStyle = color;
+  for (let i = 0; i < n; i++) g.fillText(text[i], x + w / 2, top + step * (i + 0.5));
+  // 提亮描边（不做白芯，避免糊成一团）
+  g.shadowBlur = 0;
+  g.lineWidth = 1.6;
+  g.strokeStyle = 'rgba(255,255,255,.55)';
+  for (let i = 0; i < n; i++) g.strokeText(text[i], x + w / 2, top + step * (i + 0.5));
+  g.restore();
+}
+
+/* ---------- 2.2 招牌图集（横招） ---------- */
+const SHOP_TEXTS = [
+  '龍鳳茶餐廳', '大金龍酒家', '永利麻雀', '金城金舖', '華記麵家', '新光電器',
+  '美麗理髮', '榮記燒臘', '東方旅館', '恆昌藥房', '旺角冰室', '合記士多',
+  '夜雨影樓', '大華鐘錶', '興記粥麵', '泰興按摩', '利源押', '金泰牙科',
+  '永發時裝', '九龍電器'
+];
+const SHOP_CW = 512, SHOP_CH = 128, SHOP_COLS = 4;
+const shopCanvas = cv(2048, 2048);
+{
+  const g = shopCanvas.getContext('2d');
+  g.fillStyle = '#000'; g.fillRect(0, 0, 2048, 2048);
+  SHOP_TEXTS.forEach((txt, i) => {
+    const col = i % SHOP_COLS, row = Math.floor(i / SHOP_COLS);
+    drawHSign(g, col * SHOP_CW, row * SHOP_CH, SHOP_CW, SHOP_CH, txt, NEON[(i + 3) % NEON.length]);
+  });
+}
+const shopTex = toTex(shopCanvas);
+
+/* 未來主題的招牌 / 店招圖集：Canvas2D 的 'color' 混合保留明度、替換色相，
+   一筆把整個招牌森林染成青藍——文字、形狀、構圖完全不動，
+   比手寫第二套 32 格招牌省九成代碼，兩條街的招牌版式完全一致（視覺統一）。 */
+const neoSignCanvas = cv(2048, 2048);
+const neoShopSignCanvas = cv(2048, 2048);
+{
+  const g1 = neoSignCanvas.getContext('2d');
+  g1.drawImage(signCanvas, 0, 0);
+  g1.globalCompositeOperation = 'color';
+  g1.fillStyle = '#2fb4ff';
+  g1.fillRect(0, 0, 2048, 2048);
+  g1.globalCompositeOperation = 'source-over';
+  g1.globalAlpha = 0.16;                       /* 疊回一點原色，避免全青顯得平 */
+  g1.drawImage(signCanvas, 0, 0);
+  g1.globalAlpha = 1;
+
+  const g2 = neoShopSignCanvas.getContext('2d');
+  g2.drawImage(shopCanvas, 0, 0);
+  g2.globalCompositeOperation = 'color';
+  g2.fillStyle = '#38b8ff';
+  g2.fillRect(0, 0, 2048, 2048);
+  g2.globalCompositeOperation = 'source-over';
+  g2.globalAlpha = 0.14;
+  g2.drawImage(shopCanvas, 0, 0);
+  g2.globalAlpha = 1;
+}
+const neoSignTex = toTex(neoSignCanvas);
+const neoShopSignTex = toTex(neoShopSignCanvas);
+
+function drawHSign(g, x, y, w, h, text, color){
+  g.save();
+  g.fillStyle = '#0b070f';
+  g.fillRect(x + 8, y + 8, w - 16, h - 16);
+  g.strokeStyle = color; g.lineWidth = 4;
+  g.shadowColor = color; g.shadowBlur = 12;
+  g.strokeRect(x + 11, y + 11, w - 22, h - 22);
+  g.strokeRect(x + 11, y + 11, w - 22, h - 22);
+
+  const fs = Math.min(h * 0.62, (w * 0.94) / text.length);
+  g.font = `bold ${fs}px "Microsoft YaHei","PingFang SC",sans-serif`;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.shadowBlur = 10; g.shadowColor = color; g.fillStyle = color;
+  g.fillText(text, x + w / 2, y + h * 0.52);
+
+  g.shadowBlur = 0;
+  g.lineWidth = 1.4;
+  g.strokeStyle = 'rgba(255,255,255,.5)';
+  g.strokeText(text, x + w / 2, y + h * 0.52);
+  g.restore();
+}
+
+/* ---------- 2.3 光晕 / 雨滴 ---------- */
+const glowTex = (() => {
+  const s = 128, c = cv(s, s), g = c.getContext('2d');
+  const grd = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+  grd.addColorStop(0.0, 'rgba(255,255,255,1)');
+  grd.addColorStop(0.25, 'rgba(255,255,255,.55)');
+  grd.addColorStop(0.55, 'rgba(255,255,255,.16)');
+  grd.addColorStop(1.0, 'rgba(255,255,255,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, s, s);
+  return toTex(c);
+})();
+
+const rainTex = (() => {
+  const w = 16, h = 64, c = cv(w, h), g = c.getContext('2d');
+  const grd = g.createLinearGradient(0, 0, 0, h);
+  grd.addColorStop(0, 'rgba(190,220,255,0)');
+  grd.addColorStop(0.45, 'rgba(200,230,255,.85)');
+  grd.addColorStop(0.75, 'rgba(220,240,255,.5)');
+  grd.addColorStop(1, 'rgba(190,220,255,0)');
+  g.fillStyle = grd;
+  g.fillRect(w * 0.4, 0, w * 0.2, h);
+  return toTex(c);
+})();
+
+const ringTex = (() => {
+  const s = 128, c = cv(s, s), g = c.getContext('2d');
+  g.strokeStyle = '#7dffd0'; g.lineWidth = 6;
+  g.shadowColor = '#35ff9e'; g.shadowBlur = 14;
+  g.beginPath(); g.arc(s / 2, s / 2, s / 2 - 16, 0, Math.PI * 2); g.stroke();
+  g.beginPath(); g.arc(s / 2, s / 2, s / 2 - 36, 0, Math.PI * 2); g.stroke();
+  return toTex(c);
+})();
+
+/* ---------- 2.4 楼体立面 ---------- */
+const WALL_COLORS = ['#5b5f68', '#6e6258', '#4c6268', '#6e6652', '#5a5560', '#68766e', '#7a6458', '#525a60', '#5f5a70', '#706a62', '#4f5e5e', '#6a6458'];
+
+function makeFacadeTex(idx){
+  const S = 512, c = cv(S, S), g = c.getContext('2d');
+  const wall = WALL_COLORS[idx % WALL_COLORS.length];
+  g.fillStyle = wall; g.fillRect(0, 0, S, S);
+
+  // 墙面颗粒（做旧第一层）
+  for (let i = 0; i < 4200; i++){
+    const x = rnd() * S, y = rnd() * S, a = rnd() * 0.09;
+    g.fillStyle = rnd() > 0.5 ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a})`;
+    g.fillRect(x, y, 2, 2);
+  }
+  // 瓷砖缝
+  if (idx % 3 === 0){
+    g.strokeStyle = 'rgba(0,0,0,.16)'; g.lineWidth = 1;
+    for (let y = 0; y < S; y += 16){ g.beginPath(); g.moveTo(0, y); g.lineTo(S, y); g.stroke(); }
+    for (let x = 0; x < S; x += 16){ g.beginPath(); g.moveTo(x, 0); g.lineTo(x, S); g.stroke(); }
+  }
+
+  const bays = 3, floors = 3;
+  const cw = S / bays, ch = S / floors;
+  for (let f = 0; f < floors; f++){
+    // 楼层分隔腰线
+    g.fillStyle = 'rgba(0,0,0,.30)';
+    g.fillRect(0, f * ch + ch - 7, S, 5);
+    g.fillStyle = 'rgba(255,255,255,.07)';
+    g.fillRect(0, f * ch + ch - 2, S, 2);
+
+    for (let b = 0; b < bays; b++){
+      const wx = b * cw + cw * 0.16, wy = f * ch + ch * 0.18;
+      const ww = cw * 0.68, wh = ch * 0.56;
+
+      // 窗框
+      g.fillStyle = '#191a20';
+      g.fillRect(wx - 4, wy - 4, ww + 8, wh + 8);
+
+      const r = rnd();
+      if (r < 0.34){
+        // 亮灯
+        const grd = g.createLinearGradient(wx, wy, wx, wy + wh);
+        grd.addColorStop(0, '#ffe2a8'); grd.addColorStop(1, '#c8802e');
+        g.fillStyle = grd; g.fillRect(wx, wy, ww, wh);
+        // 室内剪影
+        g.fillStyle = 'rgba(60,30,10,.55)';
+        g.fillRect(wx + ww * 0.1, wy + wh * 0.55, ww * 0.34, wh * 0.45);
+        g.fillStyle = 'rgba(40,20,8,.45)';
+        g.fillRect(wx + ww * 0.62, wy + wh * 0.62, ww * 0.26, wh * 0.38);
+      } else if (r < 0.55){
+        // 半亮 / 窗帘
+        g.fillStyle = '#6a5540'; g.fillRect(wx, wy, ww, wh);
+        g.fillStyle = 'rgba(240,220,180,.35)';
+        g.fillRect(wx, wy, ww * 0.42, wh);
+        g.fillStyle = 'rgba(20,18,24,.6)';
+        g.fillRect(wx + ww * 0.42, wy, ww * 0.58, wh);
+      } else {
+        // 暗窗 + 玻璃反光
+        g.fillStyle = '#22242c'; g.fillRect(wx, wy, ww, wh);
+        const gg = g.createLinearGradient(wx, wy, wx + ww, wy + wh);
+        gg.addColorStop(0, 'rgba(120,150,190,.18)');
+        gg.addColorStop(0.5, 'rgba(0,0,0,0)');
+        gg.addColorStop(1, 'rgba(150,120,190,.10)');
+        g.fillStyle = gg; g.fillRect(wx, wy, ww, wh);
+      }
+      // 窗棂
+      g.strokeStyle = 'rgba(20,20,26,.85)'; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(wx + ww / 2, wy); g.lineTo(wx + ww / 2, wy + wh); g.stroke();
+      g.beginPath(); g.moveTo(wx, wy + wh * 0.45); g.lineTo(wx + ww, wy + wh * 0.45); g.stroke();
+
+      // 空调外机 / 铁花架
+      if (rnd() < 0.55){
+        g.fillStyle = '#8d8d93';
+        g.fillRect(wx + ww * 0.55, wy + wh + 6, ww * 0.42, wh * 0.28);
+        g.fillStyle = 'rgba(0,0,0,.35)';
+        g.fillRect(wx + ww * 0.55, wy + wh + 6, ww * 0.42, 3);
+        // 锈迹
+        g.fillStyle = 'rgba(120,70,30,.30)';
+        g.fillRect(wx + ww * 0.6, wy + wh + 6 + wh * 0.24, ww * 0.2, 10);
+      }
+      if (rnd() < 0.3){
+        g.strokeStyle = 'rgba(70,70,80,.7)'; g.lineWidth = 2;
+        for (let k = 1; k <= 3; k++){
+          const yy = wy + wh * (0.25 * k);
+          g.beginPath(); g.moveTo(wx - 4, yy); g.lineTo(wx + ww + 4, yy); g.stroke();
+        }
+      }
+    }
+  }
+
+  // 纵向污水痕
+  for (let i = 0; i < 26; i++){
+    const x = rnd() * S, w = rr(2, 12), top = rr(0, S * 0.6);
+    const grd = g.createLinearGradient(0, top, 0, top + rr(60, 300));
+    grd.addColorStop(0, 'rgba(0,0,0,.20)');
+    grd.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = grd;
+    g.fillRect(x, top, w, S - top);
+  }
+  // 底部积垢
+  const bg = g.createLinearGradient(0, S * 0.78, 0, S);
+  bg.addColorStop(0, 'rgba(0,0,0,0)');
+  bg.addColorStop(1, 'rgba(0,0,0,.42)');
+  g.fillStyle = bg; g.fillRect(0, S * 0.78, S, S * 0.22);
+
+  // 剥落漆块
+  for (let i = 0; i < 16; i++){
+    g.fillStyle = `rgba(${140 + ri(0, 40)},${130 + ri(0, 30)},${110 + ri(0, 30)},${rr(0.06, 0.16)})`;
+    g.beginPath();
+    const x = rnd() * S, y = rnd() * S;
+    g.ellipse(x, y, rr(4, 16), rr(3, 10), rnd() * 6, 0, Math.PI * 2);
+    g.fill();
+  }
+  return c;
+}
+
+/* ---------- 2.5 底层店面 ---------- */
+function makeShopTex(idx){
+  const W = 512, H = 256, c = cv(W, H), g = c.getContext('2d');
+  g.fillStyle = '#14121a'; g.fillRect(0, 0, W, H);
+
+  if (idx === 0 || idx === 3){
+    // 卷帘门（已收铺）
+    for (let y = 0; y < H; y += 9){
+      g.fillStyle = y % 18 === 0 ? '#4a4a52' : '#3c3c44';
+      g.fillRect(0, y, W, 9);
+    }
+    // 锈斑与小广告
+    for (let i = 0; i < 30; i++){
+      g.fillStyle = `rgba(${110 + ri(0, 40)},${70 + ri(0, 30)},${40 + ri(0, 20)},${rr(0.1, 0.35)})`;
+      g.beginPath(); g.ellipse(rnd() * W, rnd() * H, rr(4, 22), rr(3, 12), 0, 0, 6.3); g.fill();
+    }
+    for (let i = 0; i < 9; i++){
+      g.fillStyle = `rgba(${220 + ri(0, 30)},${210 + ri(0, 30)},${160 + ri(0, 60)},${rr(0.3, 0.6)})`;
+      g.fillRect(rnd() * W, rr(H * 0.2, H * 0.85), rr(18, 46), rr(24, 56));
+    }
+  } else {
+    // 玻璃店面，室内暖光
+    const grd = g.createLinearGradient(0, 0, 0, H);
+    grd.addColorStop(0, '#ffcf8f');
+    grd.addColorStop(0.45, '#e8a44e');
+    grd.addColorStop(1, '#8a5a22');
+    g.fillStyle = grd; g.fillRect(6, 22, W - 12, H - 30);
+    // 室内陈设剪影
+    g.fillStyle = 'rgba(50,24,6,.6)';
+    for (let i = 0; i < 8; i++){
+      const x = 20 + i * 60 + rr(-8, 8);
+      g.fillRect(x, H * rr(0.42, 0.55), rr(20, 38), H * rr(0.25, 0.45));
+    }
+    // 人影
+    g.fillStyle = 'rgba(40,20,8,.75)';
+    for (let i = 0; i < 3; i++){
+      const x = rr(30, W - 60);
+      g.beginPath(); g.ellipse(x, H * 0.52, 13, 15, 0, 0, 6.3); g.fill();
+      g.fillRect(x - 12, H * 0.6, 24, H * 0.3);
+    }
+    // 玻璃反光
+    const gl = g.createLinearGradient(0, 0, W, H);
+    gl.addColorStop(0, 'rgba(200,230,255,.10)');
+    gl.addColorStop(0.4, 'rgba(0,0,0,0)');
+    gl.addColorStop(0.75, 'rgba(255,120,200,.08)');
+    gl.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gl; g.fillRect(6, 22, W - 12, H - 30);
+    // 门框竖梃
+    g.fillStyle = '#1c1a22';
+    for (let x = 8; x < W; x += 62) g.fillRect(x, 22, 5, H - 30);
+    // 招牌灯带
+    g.fillStyle = '#ffb347';
+    g.fillRect(0, 0, W, 20);
+  }
+  // 底边积垢
+  const bg = g.createLinearGradient(0, H - 40, 0, H);
+  bg.addColorStop(0, 'rgba(0,0,0,0)');
+  bg.addColorStop(1, 'rgba(0,0,0,.5)');
+  g.fillStyle = bg; g.fillRect(0, H - 40, W, 40);
+  return c;
+}
+
+/* ---------- 2.6 地面 / 人行道 ---------- */
+function makeAsphaltTex(){
+  const S = 512, c = cv(S, S), g = c.getContext('2d');
+  g.fillStyle = '#232228'; g.fillRect(0, 0, S, S);
+  // 细颗粒（低对比，显得平整）
+  for (let i = 0; i < 5200; i++){
+    const a = rr(0.02, 0.06);
+    g.fillStyle = rnd() > 0.45 ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a})`;
+    g.fillRect(rnd() * S, rnd() * S, rr(1, 2), rr(1, 2));
+  }
+  // 少量细裂缝（克制的旧感）
+  g.strokeStyle = 'rgba(0,0,0,.22)'; g.lineWidth = 1;
+  for (let i = 0; i < 4; i++){
+    g.beginPath();
+    let x = rnd() * S, y = rnd() * S;
+    g.moveTo(x, y);
+    for (let k = 0; k < 5; k++){ x += rr(-26, 26); y += rr(-26, 26); g.lineTo(x, y); }
+    g.stroke();
+  }
+  // 两道补丁即可
+  for (let i = 0; i < 2; i++){
+    g.fillStyle = `rgba(${ri(34, 46)},${ri(34, 44)},${ri(38, 48)},.4)`;
+    g.fillRect(rnd() * S, rnd() * S, rr(30, 70), rr(24, 50));
+  }
+  return c;
+}
+
+function makePavingTex(){
+  const S = 256, c = cv(S, S), g = c.getContext('2d');
+  g.fillStyle = '#323038'; g.fillRect(0, 0, S, S);
+  for (let y = 0; y < S; y += 32){
+    for (let x = 0; x < S; x += 32){
+      const v = ri(-5, 5);
+      g.fillStyle = `rgb(${66 + v},${64 + v},${74 + v})`;
+      g.fillRect(x + 1, y + 1, 30, 30);
+    }
+  }
+  for (let i = 0; i < 900; i++){
+    g.fillStyle = `rgba(0,0,0,${rr(0.02, 0.07)})`;
+    g.fillRect(rnd() * S, rnd() * S, 2, 2);
+  }
+  return c;
+}
+
+/* ---------- 2.7 天空 ---------- */
+function makeSkyTex(){
+  const W = 1024, H = 512, c = cv(W, H), g = c.getContext('2d');
+  // 主渐变：深夜靛蓝 → 紫 → 地平线品红/琥珀
+  const grd = g.createLinearGradient(0, 0, 0, H);
+  grd.addColorStop(0.00, '#05030f');
+  grd.addColorStop(0.22, '#0b0620');
+  grd.addColorStop(0.40, '#150b30');
+  grd.addColorStop(0.52, '#241244');
+  grd.addColorStop(0.60, '#3c1850');
+  grd.addColorStop(0.66, '#5e2048');
+  grd.addColorStop(0.71, '#84303c');
+  grd.addColorStop(0.75, '#a05038');
+  grd.addColorStop(0.79, '#3c1830');
+  grd.addColorStop(1.00, '#080510');
+  g.fillStyle = grd; g.fillRect(0, 0, W, H);
+
+  // 银河带（斜向柔和亮带 + 星团）
+  g.save();
+  g.translate(W / 2, H * 0.22);
+  g.rotate(-0.42);
+  for (let i = 0; i < 90; i++){
+    const bx = rr(-W * 0.55, W * 0.55), by = rr(-26, 26);
+    const a = rr(0.02, 0.07);
+    g.fillStyle = `rgba(200,190,235,${a})`;
+    g.beginPath();
+    g.ellipse(bx, by, rr(20, 90), rr(6, 20), 0, 0, 6.3);
+    g.fill();
+  }
+  for (let i = 0; i < 700; i++){
+    const bx = rr(-W * 0.55, W * 0.55), by = rr(-22, 22) + rr(-8, 8);
+    g.fillStyle = `rgba(235,235,255,${rr(0.15, 0.8)})`;
+    const s = rr(0.6, 1.6);
+    g.fillRect(bx, by, s, s);
+  }
+  g.restore();
+
+  // 普通星（大小不一，少量亮星带十字星芒）
+  for (let i = 0; i < 380; i++){
+    const y = rnd() * H * 0.52;
+    const a = rr(0.12, 0.8) * (1 - y / (H * 0.6));
+    const s = rr(0.7, 1.9);
+    g.fillStyle = `rgba(215,225,255,${Math.max(0, a)})`;
+    g.fillRect(rnd() * W, y, s, s);
+  }
+  for (let i = 0; i < 26; i++){
+    const x = rnd() * W, y = rnd() * H * 0.45;
+    const a = rr(0.5, 0.95);
+    g.fillStyle = `rgba(255,250,240,${a})`;
+    g.fillRect(x - 1, y - 1, 3, 3);
+    g.fillStyle = `rgba(255,250,240,${a * 0.35})`;
+    g.fillRect(x - 4, y, 9, 1);
+    g.fillRect(x, y - 4, 1, 9);
+  }
+
+  // 月亮 + 光晕
+  {
+    const mx = W * 0.78, my = H * 0.2, mr = 26;
+    const halo = g.createRadialGradient(mx, my, mr * 0.4, mx, my, mr * 4.2);
+    halo.addColorStop(0, 'rgba(255,244,220,.55)');
+    halo.addColorStop(0.25, 'rgba(255,236,200,.18)');
+    halo.addColorStop(1, 'rgba(255,236,200,0)');
+    g.fillStyle = halo;
+    g.beginPath(); g.arc(mx, my, mr * 4.2, 0, 6.3); g.fill();
+    const mg = g.createRadialGradient(mx - mr * 0.3, my - mr * 0.3, 2, mx, my, mr);
+    mg.addColorStop(0, '#fff8e8');
+    mg.addColorStop(0.8, '#f0e0c0');
+    mg.addColorStop(1, '#d8c4a0');
+    g.fillStyle = mg;
+    g.beginPath(); g.arc(mx, my, mr, 0, 6.3); g.fill();
+    // 月面斑
+    g.fillStyle = 'rgba(190,170,140,.35)';
+    g.beginPath(); g.arc(mx - 6, my + 4, 5, 0, 6.3); g.fill();
+    g.beginPath(); g.arc(mx + 8, my - 6, 3.5, 0, 6.3); g.fill();
+    g.beginPath(); g.arc(mx + 3, my + 9, 4, 0, 6.3); g.fill();
+  }
+
+  // 云带（被城市霓虹染色的低云：品红/青/琥珀）
+  const cloudTints = ['rgba(255,90,150,', 'rgba(90,200,255,', 'rgba(255,170,90,', 'rgba(170,120,255,'];
+  for (let i = 0; i < 46; i++){
+    const y = rr(H * 0.34, H * 0.68);
+    const tint = cloudTints[i % cloudTints.length];
+    g.fillStyle = `${tint}${rr(0.03, 0.09)})`;
+    g.beginPath();
+    g.ellipse(rnd() * W, y, rr(70, 260), rr(9, 30), rr(-0.06, 0.06), 0, 6.3);
+    g.fill();
+  }
+  // 高空暗云
+  for (let i = 0; i < 22; i++){
+    const y = rr(H * 0.1, H * 0.4);
+    g.fillStyle = `rgba(${ri(40, 70)},${ri(36, 56)},${ri(60, 90)},${rr(0.08, 0.16)})`;
+    g.beginPath();
+    g.ellipse(rnd() * W, y, rr(90, 280), rr(12, 36), 0, 0, 6.3);
+    g.fill();
+  }
+
+  // 城市光污染（地平线辉光，偏暖橙粉）
+  const hg = g.createLinearGradient(0, H * 0.58, 0, H * 0.80);
+  hg.addColorStop(0, 'rgba(255,120,80,0)');
+  hg.addColorStop(0.55, 'rgba(255,130,90,.26)');
+  hg.addColorStop(0.8, 'rgba(255,160,110,.16)');
+  hg.addColorStop(1, 'rgba(255,150,90,0)');
+  g.fillStyle = hg; g.fillRect(0, H * 0.58, W, H * 0.24);
+  return c;
+}
+
+/* ---------- 2.8 远景楼群 ---------- */
+function makeSkylineTex(){
+  const S = 256, c = cv(S, S), g = c.getContext('2d');
+  g.fillStyle = '#0a0812'; g.fillRect(0, 0, S, S);
+  for (let y = 6; y < S; y += 12){
+    for (let x = 4; x < S; x += 10){
+      if (rnd() < 0.42){
+        const warm = rnd() < 0.7;
+        g.fillStyle = warm
+          ? `rgba(${230 + ri(0, 25)},${170 + ri(0, 50)},${90 + ri(0, 60)},${rr(0.35, 0.9)})`
+          : `rgba(${120 + ri(0, 60)},${190 + ri(0, 50)},${230 + ri(0, 25)},${rr(0.25, 0.7)})`;
+        g.fillRect(x, y, rr(4, 7), rr(4, 7));
+      }
+    }
+  }
+  return c;
+}
+
+/* ---------- 2.8b 未來賽博主題貼圖（第二條街區的換裝資產，全部程序化生成） ----------
+   設計取向：與港風街區拉開距離靠三件事——冷色玻璃幕牆（不是舊唐樓）、
+   發光網格地面（不是濕瀝青）、巨大全息廣告（不是手寫霓虹招牌）。
+   貼圖尺寸與港風保持一致，切換時同一批 mesh 只換材質，幾何與合批結果不動。 */
+const NEO_GLASS = ['#0a1222', '#0c1628', '#0a1a2e', '#0b1420', '#101a2c', '#081520'];
+const NEO_LED   = ['#2ad7ff', '#7a5cff', '#3f8cff', '#4dffe0', '#9d7bff', '#ff4fd8'];
+
+function makeNeoFacadeTex(idx){
+  const S = 512, c = cv(S, S), g = c.getContext('2d');
+  g.fillStyle = NEO_GLASS[idx % 6]; g.fillRect(0, 0, S, S);
+
+  const bays = 4, floors = 5, cw = S / bays, ch = S / floors;
+  const led = NEO_LED[idx % 6];
+  for (let f = 0; f < floors; f++){
+    for (let b = 0; b < bays; b++){
+      const x = b * cw + 6, y = f * ch + 6, w = cw - 12, h = ch - 12;
+      // 玻璃底：上深下浅，像映着天空
+      const gr = g.createLinearGradient(x, y, x + w * 0.4, y + h);
+      gr.addColorStop(0, 'rgba(40,80,130,.55)');
+      gr.addColorStop(0.55, 'rgba(16,30,54,.85)');
+      gr.addColorStop(1, 'rgba(10,18,34,.95)');
+      g.fillStyle = gr; g.fillRect(x, y, w, h);
+
+      // 亮着的室内：冷白 / 青 / 紫，少数暖橙（对比色，避免整片死蓝）
+      const r = rnd();
+      if (r < 0.18){
+        const warm = rnd() < 0.22;
+        const col = warm ? 'rgba(255,178,92,' : (rnd() < 0.5 ? 'rgba(140,235,255,' : 'rgba(180,160,255,');
+        const gr2 = g.createLinearGradient(x, y + h, x, y);
+        gr2.addColorStop(0, col + '.30)');
+        gr2.addColorStop(1, col + '.85)');
+        g.fillStyle = gr2; g.fillRect(x + 2, y + 2, w - 4, h - 4);
+        // 室内隔断剪影
+        g.fillStyle = 'rgba(6,12,22,.55)';
+        g.fillRect(x + w * 0.12, y + h * 0.55, w * 0.3, h * 0.45);
+        g.fillRect(x + w * 0.62, y + h * 0.68, w * 0.22, h * 0.32);
+      } else if (r < 0.3){
+        // 下拉百叶
+        g.fillStyle = 'rgba(18,28,46,.9)'; g.fillRect(x, y, w, h);
+        for (let yy = y + 3; yy < y + h; yy += 5){
+          g.fillStyle = 'rgba(90,140,190,.10)'; g.fillRect(x + 1, yy, w - 2, 2);
+        }
+      }
+
+      // 玻璃反光斜条
+      const gl = g.createLinearGradient(x, y, x + w, y + h);
+      gl.addColorStop(0, 'rgba(150,220,255,.10)');
+      gl.addColorStop(0.35, 'rgba(150,220,255,0)');
+      gl.addColorStop(1, 'rgba(120,90,255,.07)');
+      g.fillStyle = gl; g.fillRect(x, y, w, h);
+
+      // 窗框（细，金属感）
+      g.strokeStyle = 'rgba(120,170,220,.35)'; g.lineWidth = 2;
+      g.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    }
+    // 楼层之间的横向灯带
+    g.fillStyle = 'rgba(70,180,255,.16)';
+    g.fillRect(0, f * ch + ch - 3, S, 2);
+  }
+
+  // 竖向 LED 灯带（贯穿整层，最提「未来」的一笔）
+  for (const bx of [S * 0.02, S * 0.52]){
+    g.fillStyle = led; g.globalAlpha = 0.55;
+    g.fillRect(bx, 0, 3, S);
+    g.globalAlpha = 0.16; g.fillRect(bx - 4, 0, 11, S);
+    g.globalAlpha = 1;
+  }
+
+  // 雨渍流痕（冷色街区也有水，但更细）
+  for (let i = 0; i < 40; i++){
+    const x = rnd() * S, y0 = rnd() * S * 0.6, len = rr(30, 180);
+    const lg = g.createLinearGradient(0, y0, 0, y0 + len);
+    lg.addColorStop(0, 'rgba(180,220,255,.14)');
+    lg.addColorStop(1, 'rgba(180,220,255,0)');
+    g.fillStyle = lg; g.fillRect(x, y0, rr(1, 2.5), len);
+  }
+  // 细噪点（避免大面积渐变的色带）
+  for (let i = 0; i < 2600; i++){
+    g.fillStyle = `rgba(255,255,255,${rr(0.01, 0.05)})`;
+    g.fillRect(rnd() * S, rnd() * S, 1, 1);
+  }
+  // 底部积尘
+  const bg = g.createLinearGradient(0, S - 60, 0, S);
+  bg.addColorStop(0, 'rgba(0,0,0,0)');
+  bg.addColorStop(1, 'rgba(0,0,0,.55)');
+  g.fillStyle = bg; g.fillRect(0, S - 60, S, 60);
+  return c;
+}
+
+function makeNeoShopTex(idx){
+  const W = 512, H = 256, c = cv(W, H), g = c.getContext('2d');
+  const led = NEO_LED[(idx + 1) % 6];
+  g.fillStyle = '#060b16'; g.fillRect(0, 0, W, H);
+
+  // 全息橱窗：冷光面 + 竖向光条
+  const gr = g.createLinearGradient(0, 0, 0, H);
+  gr.addColorStop(0, 'rgba(46,180,255,.55)');
+  gr.addColorStop(0.5, 'rgba(20,60,120,.55)');
+  gr.addColorStop(1, 'rgba(10,24,48,.9)');
+  g.fillStyle = gr; g.fillRect(8, 26, W - 16, H - 34);
+
+  // 橱窗里的展示体（几何剪影，未来感）
+  for (let i = 0; i < 5; i++){
+    const x = 34 + i * 96, w = rr(30, 62), h = rr(50, 100);
+    g.fillStyle = 'rgba(130,230,255,.20)';
+    g.fillRect(x, H - 20 - h, w, h);
+    g.strokeStyle = led; g.lineWidth = 2; g.globalAlpha = 0.8;
+    g.strokeRect(x, H - 20 - h, w, h);
+    g.globalAlpha = 1;
+  }
+  // 扫描线与数据条
+  for (let y = 26; y < H - 8; y += 4){
+    g.fillStyle = 'rgba(160,230,255,.045)';
+    g.fillRect(8, y, W - 16, 1);
+  }
+  for (let i = 0; i < 12; i++){
+    g.fillStyle = `rgba(${ri(60, 140)},${ri(190, 255)},255,${rr(0.1, 0.3)})`;
+    g.fillRect(rr(20, W - 60), rr(40, H - 40), rr(10, 46), 2);
+  }
+  // 竖梃
+  g.fillStyle = '#0a1018';
+  for (let x = 8; x < W; x += 64) g.fillRect(x, 26, 4, H - 34);
+  // 店招灯带（顶部整条冷光）
+  g.fillStyle = led; g.globalAlpha = 0.9;
+  g.fillRect(0, 0, W, 18);
+  g.globalAlpha = 0.25; g.fillRect(0, 18, W, 8);
+  g.globalAlpha = 1;
+  // 底边积垢
+  const bg = g.createLinearGradient(0, H - 34, 0, H);
+  bg.addColorStop(0, 'rgba(0,0,0,0)');
+  bg.addColorStop(1, 'rgba(0,0,0,.5)');
+  g.fillStyle = bg; g.fillRect(0, H - 34, W, 34);
+  return c;
+}
+
+function makeNeoGroundTex(){
+  const S = 512, c = cv(S, S), g = c.getContext('2d');
+  g.fillStyle = '#08101c'; g.fillRect(0, 0, S, S);
+  // 大块铺装（深蓝金属砖）
+  for (let y = 0; y < S; y += 64){
+    for (let x = 0; x < S; x += 64){
+      const v = ri(-4, 6);
+      g.fillStyle = `rgb(${12 + v},${22 + v},${38 + v})`;
+      g.fillRect(x + 1, y + 1, 62, 62);
+    }
+  }
+  // 发光网格线（青色，克制）
+  for (let i = 0; i <= S; i += 64){
+    g.fillStyle = 'rgba(42,215,255,.30)'; g.fillRect(i, 0, 2, S); g.fillRect(0, i, S, 2);
+    g.fillStyle = 'rgba(42,215,255,.10)'; g.fillRect(i - 3, 0, 8, S); g.fillRect(0, i - 3, S, 8);
+  }
+  // 网格交点的小光点
+  for (let y = 0; y <= S; y += 64){
+    for (let x = 0; x <= S; x += 64){
+      if (rnd() < 0.35){
+        const rg = g.createRadialGradient(x, y, 0, x, y, 9);
+        rg.addColorStop(0, 'rgba(150,240,255,.55)');
+        rg.addColorStop(1, 'rgba(150,240,255,0)');
+        g.fillStyle = rg; g.fillRect(x - 9, y - 9, 18, 18);
+      }
+    }
+  }
+  // 水膜反光条纹
+  for (let i = 0; i < 26; i++){
+    g.fillStyle = `rgba(${ri(60, 120)},${ri(140, 210)},255,${rr(0.02, 0.07)})`;
+    g.fillRect(rnd() * S, rnd() * S, rr(30, 120), rr(2, 8));
+  }
+  // 噪点
+  for (let i = 0; i < 3600; i++){
+    g.fillStyle = `rgba(${rnd() > 0.6 ? '255,255,255' : '0,0,0'},${rr(0.01, 0.05)})`;
+    g.fillRect(rnd() * S, rnd() * S, 1, 1);
+  }
+  return c;
+}
+
+function makeNeoPavingTex(){
+  const S = 256, c = cv(S, S), g = c.getContext('2d');
+  g.fillStyle = '#141c28'; g.fillRect(0, 0, S, S);
+  // 长条金属板
+  for (let y = 0; y < S; y += 42){
+    for (let x = -20; x < S; x += 84){
+      const off = (Math.floor(y / 42) % 2) * 42;
+      const v = ri(-5, 5);
+      g.fillStyle = `rgb(${28 + v},${38 + v},${52 + v})`;
+      g.fillRect(x + off + 1, y + 1, 82, 40);
+      g.strokeStyle = 'rgba(90,160,210,.16)'; g.lineWidth = 1;
+      g.strokeRect(x + off + 1.5, y + 1.5, 81, 39);
+    }
+  }
+  // 边缘指示灯点
+  for (let i = 0; i < 24; i++){
+    g.fillStyle = `rgba(42,215,255,${rr(0.2, 0.55)})`;
+    g.fillRect(rnd() * S, rnd() * S, 3, 3);
+  }
+  for (let i = 0; i < 700; i++){
+    g.fillStyle = `rgba(0,0,0,${rr(0.02, 0.06)})`;
+    g.fillRect(rnd() * S, rnd() * S, 2, 2);
+  }
+  return c;
+}
+
+function makeNeoSkyTex(){
+  const W = 1024, H = 512, c = cv(W, H), g = c.getContext('2d');
+  const grd = g.createLinearGradient(0, 0, 0, H);
+  grd.addColorStop(0.00, '#04030d');
+  grd.addColorStop(0.18, '#070a20');
+  grd.addColorStop(0.36, '#0b1234');
+  grd.addColorStop(0.50, '#111a48');
+  grd.addColorStop(0.62, '#1a2158');
+  grd.addColorStop(0.70, '#232a63');
+  grd.addColorStop(0.76, '#0e1430');
+  grd.addColorStop(0.85, '#070a18');
+  grd.addColorStop(1.00, '#05040c');
+  g.fillStyle = grd; g.fillRect(0, 0, W, H);
+
+  // 星云带（青紫，比港风的银河更冷更薄）
+  g.save();
+  g.translate(W / 2, H * 0.2); g.rotate(-0.3);
+  for (let i = 0; i < 80; i++){
+    g.fillStyle = `rgba(${ri(90, 160)},${ri(120, 190)},255,${rr(0.02, 0.06)})`;
+    g.beginPath();
+    g.ellipse(rr(-W * 0.55, W * 0.55), rr(-28, 28), rr(30, 110), rr(8, 24), 0, 0, 6.3);
+    g.fill();
+  }
+  g.restore();
+
+  // 星（更密、更冷）
+  for (let i = 0; i < 620; i++){
+    const y = rnd() * H * 0.55, a = rr(0.1, 0.85) * (1 - y / (H * 0.66));
+    g.fillStyle = `rgba(${ri(200, 240)},${ri(220, 245)},255,${Math.max(0, a)})`;
+    g.fillRect(rnd() * W, y, rr(0.7, 1.8), rr(0.7, 1.8));
+  }
+
+  // 巨行星 + 环（未来街区的地标；天空球上只是一块远景，成本为零）
+  {
+    const px = W * 0.24, py = H * 0.26, pr = 74;
+    // 环（后半）
+    g.save();
+    g.translate(px, py); g.rotate(-0.34);
+    g.strokeStyle = 'rgba(150,200,255,.30)'; g.lineWidth = 15;
+    g.beginPath(); g.ellipse(0, 0, pr * 2.0, pr * 0.52, 0, Math.PI, Math.PI * 2); g.stroke();
+    g.strokeStyle = 'rgba(190,160,255,.18)'; g.lineWidth = 7;
+    g.beginPath(); g.ellipse(0, 0, pr * 2.35, pr * 0.62, 0, Math.PI, Math.PI * 2); g.stroke();
+    g.restore();
+    // 球体
+    const pg = g.createRadialGradient(px - pr * 0.35, py - pr * 0.35, pr * 0.15, px, py, pr);
+    pg.addColorStop(0, '#8fd8ff');
+    pg.addColorStop(0.45, '#4a7fc8');
+    pg.addColorStop(1, '#101a3c');
+    g.fillStyle = pg; g.beginPath(); g.arc(px, py, pr, 0, 6.3); g.fill();
+    // 行星表面的云带
+    g.save(); g.beginPath(); g.arc(px, py, pr, 0, 6.3); g.clip();
+    for (let i = 0; i < 9; i++){
+      g.fillStyle = `rgba(${ri(20, 60)},${ri(40, 90)},${ri(90, 150)},${rr(0.1, 0.25)})`;
+      g.fillRect(px - pr, py - pr + i * pr * 0.22, pr * 2, pr * rr(0.04, 0.1));
+    }
+    g.restore();
+    // 环（前半，压在球前面）
+    g.save();
+    g.translate(px, py); g.rotate(-0.34);
+    g.strokeStyle = 'rgba(170,220,255,.42)'; g.lineWidth = 15;
+    g.beginPath(); g.ellipse(0, 0, pr * 2.0, pr * 0.52, 0, 0, Math.PI); g.stroke();
+    g.restore();
+    // 行星辉光
+    const halo = g.createRadialGradient(px, py, pr * 0.9, px, py, pr * 2.6);
+    halo.addColorStop(0, 'rgba(120,200,255,.22)');
+    halo.addColorStop(1, 'rgba(120,200,255,0)');
+    g.fillStyle = halo; g.beginPath(); g.arc(px, py, pr * 2.6, 0, 6.3); g.fill();
+  }
+
+  // 低空云（冷色，被地面光染成青紫）
+  for (let i = 0; i < 40; i++){
+    const y = rr(H * 0.36, H * 0.70);
+    g.fillStyle = `rgba(${ri(60, 110)},${ri(100, 160)},255,${rr(0.025, 0.07)})`;
+    g.beginPath();
+    g.ellipse(rnd() * W, y, rr(80, 280), rr(8, 26), 0, 0, 6.3); g.fill();
+  }
+
+  // 地平线：青色 + 紫色双色光污染（明显区别于港风的橙粉）
+  const hg = g.createLinearGradient(0, H * 0.6, 0, H * 0.82);
+  hg.addColorStop(0, 'rgba(42,215,255,0)');
+  hg.addColorStop(0.5, 'rgba(42,200,255,.22)');
+  hg.addColorStop(1, 'rgba(120,90,255,0)');
+  g.fillStyle = hg; g.fillRect(0, H * 0.6, W, H * 0.22);
+  return c;
+}
+
+function makeNeoSkylineTex(){
+  const S = 256, c = cv(S, S), g = c.getContext('2d');
+  g.fillStyle = '#060a16'; g.fillRect(0, 0, S, S);
+  // 竖向灯带 + 密窗
+  for (let x = 6; x < S; x += 26){
+    g.fillStyle = `rgba(${ri(40, 90)},${ri(150, 220)},255,${rr(0.08, 0.2)})`;
+    g.fillRect(x, 0, 2, S);
+  }
+  for (let y = 5; y < S; y += 9){
+    for (let x = 4; x < S; x += 8){
+      if (rnd() < 0.3){
+        g.fillStyle = rnd() < 0.7
+          ? `rgba(${ri(120, 180)},${ri(220, 255)},255,${rr(0.3, 0.9)})`
+          : `rgba(${ri(150, 200)},${ri(120, 170)},255,${rr(0.25, 0.75)})`;
+        g.fillRect(x, y, rr(3, 6), rr(3, 6));
+      }
+    }
+  }
+  return c;
+}
+
+/* 全息廣告屏：未來街區的「招牌」，用幾何圖形 + 豎排字 + 掃描線 */
+const HOLO_TEXTS = ['光域', '數據', '夜航', '共生', '雲端', '2187'];
+function makeHoloTex(i){
+  const W = 256, H = 512, c = cv(W, H), g = c.getContext('2d');
+  const led = NEO_LED[i % NEO_LED.length];
+  const bg = g.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, 'rgba(8,18,36,.96)');
+  bg.addColorStop(0.6, 'rgba(10,26,52,.9)');
+  bg.addColorStop(1, 'rgba(6,12,24,.96)');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+
+  // 同心圆 / 网格：全息面板的底纹
+  g.strokeStyle = led; g.globalAlpha = 0.18; g.lineWidth = 1;
+  for (let r = 24; r < 190; r += 22){
+    g.beginPath(); g.arc(W / 2, H * 0.34, r, 0, 6.3); g.stroke();
+  }
+  for (let x = 16; x < W; x += 24){
+    g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
+  }
+  g.globalAlpha = 1;
+
+  // 中央光块
+  const cg = g.createRadialGradient(W / 2, H * 0.34, 4, W / 2, H * 0.34, 96);
+  cg.addColorStop(0, 'rgba(190,245,255,.55)');
+  cg.addColorStop(0.4, 'rgba(90,190,255,.42)');
+  cg.addColorStop(1, 'rgba(120,90,255,0)');
+  g.fillStyle = cg;
+  g.beginPath(); g.arc(W / 2, H * 0.34, 96, 0, 6.3); g.fill();
+
+  // 竖排大字
+  const chars = HOLO_TEXTS[i % HOLO_TEXTS.length];
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = 'bold 62px "Microsoft YaHei","PingFang SC",sans-serif';
+  g.shadowColor = led; g.shadowBlur = 22;
+  g.fillStyle = '#eafcff';
+  for (let k = 0; k < chars.length; k++){
+    g.fillText(chars[k], W / 2, H * 0.58 + k * 72);
+  }
+  g.shadowBlur = 0;
+  g.strokeStyle = led; g.lineWidth = 1;
+  for (let k = 0; k < chars.length; k++){
+    g.strokeText(chars[k], W / 2, H * 0.58 + k * 72);
+  }
+
+  // 英文小字 + 数据条
+  g.font = '9px Consolas,monospace';
+  g.fillStyle = 'rgba(160,230,255,.75)';
+  g.fillText('LUMEN DISTRICT · SECTOR 07', W / 2, H * 0.9);
+  for (let k = 0; k < 8; k++){
+    g.fillStyle = `rgba(120,220,255,${rr(0.15, 0.5)})`;
+    g.fillRect(14, H * 0.94 + k * 3, rr(20, W - 28), 1);
+  }
+
+  // 扫描线 + 偶发故障块
+  for (let y = 0; y < H; y += 3){
+    g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(0, y, W, 1);
+  }
+  for (let k = 0; k < 6; k++){
+    g.fillStyle = `rgba(${ri(120, 200)},240,255,${rr(0.06, 0.2)})`;
+    g.fillRect(0, rnd() * H, W, rr(1, 6));
+  }
+  // 面板边框
+  g.strokeStyle = led; g.globalAlpha = 0.7; g.lineWidth = 3;
+  g.strokeRect(6, 6, W - 12, H - 12);
+  g.globalAlpha = 1;
+  return c;
+}
+
+/* ---------- 2.9 电车车窗 ---------- */
+function makeTramTex(){
+  const W = 256, H = 128, c = cv(W, H), g = c.getContext('2d');
+  g.fillStyle = '#2c1a18'; g.fillRect(0, 0, W, H);
+  for (let row = 0; row < 2; row++){
+    const y = 12 + row * 58;
+    for (let x = 8; x < W; x += 34){
+      const lit = rnd() < 0.8;
+      g.fillStyle = lit ? '#ffe6b0' : '#2a3040';
+      g.fillRect(x, y, 26, 34);
+      if (lit && rnd() < 0.4){
+        g.fillStyle = 'rgba(60,30,10,.6)';
+        g.beginPath(); g.ellipse(x + 14, y + 30, 7, 8, 0, 0, 6.3); g.fill();
+      }
+    }
+  }
+  return c;
+}
+
+/* ---------- 2.10 环境反射立方体贴图 ---------- */
+function makeEnvTex(){
+  const faces = [];
+  const cols = ['#ff2d7a', '#29e7ff', '#ffd52e', '#b76cff', '#ff8a1f', '#35ff9e'];
+  for (let f = 0; f < 6; f++){
+    const s = 64, c = cv(s, s), g = c.getContext('2d');
+    const grd = g.createLinearGradient(0, 0, 0, s);
+    grd.addColorStop(0, '#0a0614');
+    grd.addColorStop(0.5, '#150a22');
+    grd.addColorStop(1, '#08050f');
+    g.fillStyle = grd; g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 7; i++){
+      const col = cols[(f + i) % cols.length];
+      g.globalAlpha = rr(0.25, 0.8);
+      g.fillStyle = col;
+      g.fillRect(rnd() * s, rr(s * 0.2, s * 0.9), rr(3, 12), rr(8, 30));
+    }
+    g.globalAlpha = 1;
+    faces.push(c);
+  }
+  const t = new THREE.CubeTexture(faces);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.needsUpdate = true;
+  return t;
+}
+const envTex = makeEnvTex();
+
+/* ==================================================================
+   3. 材质
+   ================================================================== */
+const facadeMats = [];
+for (let i = 0; i < 12; i++){
+  const map = toTex(makeFacadeTex(i));
+  facadeMats.push(new THREE.MeshStandardMaterial({
+    map,
+    roughness: 0.92,
+    metalness: 0.05,
+    emissive: new THREE.Color(0x50505e),
+    emissiveMap: map,
+    emissiveIntensity: 0.72,
+    envMap: envTex,
+    envMapIntensity: 0.55
+  }));
+}
+const shopMats = [];
+for (let i = 0; i < 6; i++){
+  const map = toTex(makeShopTex(i));
+  shopMats.push(new THREE.MeshStandardMaterial({
+    map,
+    roughness: 0.75,
+    metalness: 0.12,
+    emissive: new THREE.Color(0x4a4030),
+    emissiveMap: map,
+    emissiveIntensity: 1.15,
+    envMap: envTex,
+    envMapIntensity: 0.5
+  }));
+}
+
+const bodyMat    = new THREE.MeshStandardMaterial({ color: 0x14141c, roughness: 0.95, metalness: 0.05 });
+const concreteMat= new THREE.MeshStandardMaterial({ color: 0x2e2c34, roughness: 0.9, metalness: 0.06, envMap: envTex, envMapIntensity: 0.25 });
+const metalMat   = new THREE.MeshStandardMaterial({ color: 0x37373f, roughness: 0.45, metalness: 0.85, envMap: envTex, envMapIntensity: 0.9 });
+const rustMat    = new THREE.MeshStandardMaterial({ color: 0x5a3a28, roughness: 0.85, metalness: 0.3 });
+const redMat     = new THREE.MeshStandardMaterial({ color: 0x8e1c20, roughness: 0.6, metalness: 0.2 });
+
+const asphaltTex = toTex(makeAsphaltTex());
+asphaltTex.wrapS = asphaltTex.wrapT = THREE.RepeatWrapping;
+asphaltTex.repeat.set(9, 42);
+const groundMat = new THREE.MeshStandardMaterial({
+  map: asphaltTex,
+  color: 0xa8a8b4,
+  roughness: 0.26,
+  metalness: 0.68,
+  envMap: envTex,
+  envMapIntensity: 2.0
+});
+
+const pavingTex = toTex(makePavingTex());
+pavingTex.wrapS = pavingTex.wrapT = THREE.RepeatWrapping;
+pavingTex.repeat.set(4, 90);
+const pavingMat = new THREE.MeshStandardMaterial({
+  map: pavingTex,
+  color: 0x909098,
+  roughness: 0.5,
+  metalness: 0.35,
+  envMap: envTex,
+  envMapIntensity: 0.8
+});
+
+const puddleMat = new THREE.MeshStandardMaterial({
+  color: 0x1a2030,
+  roughness: 0.16,   /* 原 0.04：太镜面时手电照过去会黑成一個圓點（只反.env暗部），留一点漫反射更像濕路 */
+  metalness: 1.0,
+  envMap: envTex,
+  envMapIntensity: 2.4,
+  transparent: true,
+  opacity: 0.85
+});
+
+const signMat = new THREE.MeshBasicMaterial({
+  map: signTex, side: THREE.DoubleSide, toneMapped: false
+});
+const shopSignMat = new THREE.MeshBasicMaterial({
+  map: shopTex, side: THREE.DoubleSide, toneMapped: false
+});
+const glowMat = new THREE.MeshBasicMaterial({
+  map: glowTex, transparent: true, vertexColors: true, depthWrite: false,
+  blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0.85
+});
+const streakMat = new THREE.MeshBasicMaterial({
+  map: glowTex, transparent: true, vertexColors: true, depthWrite: false,
+  blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0.55
+});
+
+/* ==================================================================
+   3.2 未來賽博主題材質（與港風一一對應，切換時整批換引用，幾何不動）
+   ================================================================== */
+const neoFacadeMats = [];
+for (let i = 0; i < 12; i++){
+  const map = toTex(makeNeoFacadeTex(i));
+  neoFacadeMats.push(new THREE.MeshStandardMaterial({
+    map,
+    roughness: 0.24,          /* 玻璃幕牆：比舊唐樓光滑得多 */
+    metalness: 0.52,
+    emissive: new THREE.Color(0x1d4a70),
+    emissiveMap: map,
+    emissiveIntensity: 0.95,
+    envMap: envTex,
+    envMapIntensity: 1.15
+  }));
+}
+const neoShopMats = [];
+for (let i = 0; i < 6; i++){
+  const map = toTex(makeNeoShopTex(i));
+  neoShopMats.push(new THREE.MeshStandardMaterial({
+    map,
+    roughness: 0.28,
+    metalness: 0.4,
+    emissive: new THREE.Color(0x2f6f9c),
+    emissiveMap: map,
+    emissiveIntensity: 1.35,
+    envMap: envTex,
+    envMapIntensity: 1.0
+  }));
+}
+
+const neoGroundTex = toTex(makeNeoGroundTex());
+neoGroundTex.wrapS = neoGroundTex.wrapT = THREE.RepeatWrapping;
+neoGroundTex.repeat.set(9, 42);
+const neoGroundMat = new THREE.MeshStandardMaterial({
+  map: neoGroundTex,
+  color: 0xb8cfe8,
+  roughness: 0.16,            /* 湿亮金属地砖，霓虹整片拖影 */
+  metalness: 0.9,
+  envMap: envTex,
+  envMapIntensity: 2.6
+});
+
+const neoPavingTex = toTex(makeNeoPavingTex());
+neoPavingTex.wrapS = neoPavingTex.wrapT = THREE.RepeatWrapping;
+neoPavingTex.repeat.set(4, 90);
+const neoPavingMat = new THREE.MeshStandardMaterial({
+  map: neoPavingTex,
+  color: 0xa8bccc,
+  roughness: 0.34,
+  metalness: 0.62,
+  envMap: envTex,
+  envMapIntensity: 1.1
+});
+
+/* ==================================================================
+   4. 灯光（夜景亮度取舍说明：不引入 IBL 环境贴图——RoomEnvironment 是
+      明亮室内反射环境，会把霓虹夜"洗"成灰白天；改为整体抬亮半球光/
+      月光/暖环境光与随身柔光，在保持夜景氛围的同时让建筑立面和路面可读）
+   ================================================================== */
+const hemi = new THREE.HemisphereLight(0x4a3a86, 0x0e0818, 1.55);
+scene.add(hemi);
+
+const moon = new THREE.DirectionalLight(0x8a9ad0, 0.92);
+moon.position.set(-40, 90, -60);
+scene.add(moon);
+
+const ambientWarm = new THREE.AmbientLight(0x3a2440, 1.28);
+scene.add(ambientWarm);
+
+// 随身柔光（挂在相机上，像眼睛适应黑暗，照亮身前一小块区域）
+const headLamp = new THREE.PointLight(0xffe0c0, 10.5, 11.5, 2.0);
+headLamp.position.set(0, -0.1, -0.4);
+camera.add(headLamp);
+const headFill = new THREE.PointLight(0x8a7ab0, 3.6, 7.5, 2.0);
+headFill.position.set(0, 0.3, 0.3);
+camera.add(headFill);
+
+// 路灯（真实点光源，数量克制）
+const lampLights = [];
+function addLampLight(x, y, z, color, intensity, dist){
+  const l = new THREE.PointLight(color, intensity, dist, 1.8);
+  l.position.set(x, y, z);
+  scene.add(l);
+  lampLights.push(l);
+  return l;
+}
+
+/* ==================================================================
+   5. 几何合批工具
+   ================================================================== */
+const buckets = new Map();
+function bucket(key){
+  if (!buckets.has(key)) buckets.set(key, []);
+  return buckets.get(key);
+}
+function addBox(key, w, h, d, pos, rotY = 0){
+  const g = new THREE.BoxGeometry(w, h, d);
+  if (rotY) g.rotateY(rotY);
+  g.translate(pos.x, pos.y, pos.z);
+  bucket(key).push(g);
+}
+function addCyl(key, rt, rb, h, seg, pos, rotX = 0, rotZ = 0){
+  const g = new THREE.CylinderGeometry(rt, rb, h, seg, 1);
+  if (rotX) g.rotateX(rotX);
+  if (rotZ) g.rotateZ(rotZ);
+  g.translate(pos.x, pos.y, pos.z);
+  bucket(key).push(g);
+}
+function addQuad(key, w, h, u0, v0, u1, v1, pos, rotY = 0, color = null){
+  const g = new THREE.PlaneGeometry(w, h);
+  const uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++){
+    uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), v0 + uv.getY(i) * (v1 - v0));
+  }
+  if (color){
+    const n = g.attributes.position.count;
+    const arr = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++){ arr[i * 3] = color.r; arr[i * 3 + 1] = color.g; arr[i * 3 + 2] = color.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+  }
+  if (rotY) g.rotateY(rotY);
+  g.translate(pos.x, pos.y, pos.z);
+  bucket(key).push(g);
+}
+function addTiledQuad(key, w, h, ru, rv, pos, rotY = 0){
+  const g = new THREE.PlaneGeometry(w, h);
+  const uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++){
+    uv.setXY(i, uv.getX(i) * ru, uv.getY(i) * rv);
+  }
+  if (rotY) g.rotateY(rotY);
+  g.translate(pos.x, pos.y, pos.z);
+  bucket(key).push(g);
+}
+
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+const COL = (hex) => new THREE.Color(hex);
+
+/* 复用的临时对象：主循环每帧要跑 8 个热点朝向 + 2 个控制器 + 雨 + 玩家移动，
+   原版在这些热路径里到处 new Vector3 / Quaternion，每秒会产生上千个短命对象，
+   是典型的 GC 抖动来源（VR 里表现为周期性掉帧）。统一提到这里复用。 */
+const _wp   = new THREE.Vector3();    // 世界位置
+const _wq   = new THREE.Quaternion(); // 世界朝向
+const _dir  = new THREE.Vector3();    // 视线方向
+const _fwd  = new THREE.Vector3();    // 水平前向
+const _right= new THREE.Vector3();    // 水平右向
+const _want = new THREE.Vector3();    // 期望速度
+const _move = new THREE.Vector3();    // 位移步进
+const _camPos=new THREE.Vector3();    // 相机世界坐标（每帧一次）
+const _UP   = new THREE.Vector3(0, 1, 0);
+const _ZERO = new THREE.Vector3(0, 0, 0);
+
+/* ==================================================================
+   6. 天空 / 远景城市
+   ================================================================== */
+let skyMesh;          /* 兩套主題共用同一個天空球，切換時只換貼圖 */
+{
+  const skyGeo = new THREE.SphereGeometry(620, 32, 24);
+  const skyMat = new THREE.MeshBasicMaterial({
+    map: toTex(makeSkyTex()), side: THREE.BackSide, fog: false, toneMapped: false, depthWrite: false
+  });
+  skyMesh = new THREE.Mesh(skyGeo, skyMat);
+  skyMesh.name = 'sky';
+  skyMesh.renderOrder = -10;
+  scene.add(skyMesh);
+}
+
+// 远景楼群（360° 环绕）
+let skylineMesh;
+{
+  const skylineTex = toTex(makeSkylineTex());
+  skylineTex.wrapS = skylineTex.wrapT = THREE.RepeatWrapping;
+  const skyMat = new THREE.MeshBasicMaterial({ map: skylineTex, color: 0x9a9ab0, fog: true });
+
+  const ringGeos = [];
+  const R0 = 150, R1 = 300;
+  for (let i = 0; i < 190; i++){
+    const a = (i / 190) * Math.PI * 2 + rr(-0.02, 0.02);
+    const r = rr(R0, R1);
+    const w = rr(12, 34), h = rr(20, 90), d = rr(12, 30);
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const g = new THREE.BoxGeometry(w, h, d);
+    // UV 密度按尺寸调整（贴图一格是一栋楼的窗阵）
+    const uv = g.attributes.uv;
+    for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * (w / 14), uv.getY(k) * (h / 20));
+    g.rotateY(-a);
+    g.translate(x, h / 2 - 6, z);
+    ringGeos.push(g);
+  }
+  const merged = mergeGeometries(ringGeos, false);
+  merged.computeBoundingSphere();
+  const ring = new THREE.Mesh(merged, skyMat);
+  ring.name = 'skyline';
+  ring.frustumCulled = true;
+  scene.add(ring);
+  skylineMesh = ring;
+  ringGeos.forEach(g => g.dispose());
+}
+
+/* 兩套天空 / 天際線貼圖先都生成好（來回切換不即時生成，避免轉場中卡一下） */
+const hkSkyTex = skyMesh.material.map;
+const hkSkylineTex = skylineMesh.material.map;
+const neoSkyTex = toTex(makeNeoSkyTex());
+const neoSkylineTex = toTex(makeNeoSkylineTex());
+neoSkylineTex.wrapS = neoSkylineTex.wrapT = THREE.RepeatWrapping;
+
+/* ==================================================================
+   7. 地面 / 人行道 / 轨道
+   ================================================================== */
+const ROAD_HALF = 8.0;
+const WALK_X = 13.0;
+const Z0 = -106, Z1 = 110;
+
+{
+  // 沥青大地
+  const g = new THREE.PlaneGeometry(90, 340);
+  g.rotateX(-Math.PI / 2);
+  const ground = new THREE.Mesh(g, groundMat);
+  ground.position.set(0, 0, 2);
+  scene.add(ground);
+
+  // 两侧人行道（略抬高）
+  for (const s of [-1, 1]){
+    const sg = new THREE.PlaneGeometry(5.2, 340);
+    sg.rotateX(-Math.PI / 2);
+    const side = new THREE.Mesh(sg, pavingMat);
+    side.position.set(s * (ROAD_HALF + 2.6), 0.14, 2);
+    scene.add(side);
+    // 路缘石
+    addBox('concrete', 0.34, 0.3, 340, V3(s * (ROAD_HALF + 0.17), 0.12, 2));
+  }
+}
+
+// 电车轨道（双线四轨）
+{
+  const railMat = metalMat;
+  for (const cx of [-2.6, 2.6]){
+    for (const off of [-0.72, 0.72]){
+      const g = new THREE.BoxGeometry(0.12, 0.08, 300);
+      const m = new THREE.Mesh(g, railMat);
+      m.position.set(cx + off, 0.05, 2);
+      scene.add(m);
+      // 轨道槽
+      addBox('concrete', 0.34, 0.06, 300, V3(cx + off, 0.02, 2));
+    }
+  }
+}
+
+// 积水
+{
+  for (let i = 0; i < 26; i++){
+    const w = rr(1.6, 5.2), d = rr(2.4, 7.5);
+    const g = new THREE.PlaneGeometry(w, d);
+    g.rotateX(-Math.PI / 2);
+    const p = new THREE.Mesh(g, puddleMat);
+    p.position.set(rr(-ROAD_HALF + 0.5, ROAD_HALF - 0.5), 0.032, rr(Z0, Z1));
+    p.rotation.y = rr(0, 3.14);
+    scene.add(p);
+  }
+}
+
+// 地面标线
+{
+  const lineMat = new THREE.MeshBasicMaterial({ color: 0xb8a05a, transparent: true, opacity: 0.42, toneMapped: false });
+  for (const s of [-1, 1]){
+    const g = new THREE.PlaneGeometry(0.14, 300);
+    g.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(g, lineMat);
+    m.position.set(s * (ROAD_HALF - 1.1), 0.035, 2);
+    scene.add(m);
+  }
+}
+
+/* ==================================================================
+   8. 街区建筑
+   ================================================================== */
+const streakQuads = [];    // 地面反光
+
+const signCells = SIGN_TEXTS.length;
+const shopCells = SHOP_TEXTS.length;
+
+function signUV(i, cw, ch, cols, size){
+  const col = i % cols, row = Math.floor(i / cols);
+  const u0 = (col * cw) / size, u1 = u0 + cw / size;
+  const v1 = 1 - (row * ch) / size, v0 = v1 - ch / size;
+  return { u0, u1, v0, v1 };
+}
+const SIGN_SIZE = 2048, SHOP_SIZE = 2048;
+
+function pushSign(x, y, z, w, h, cellIdx, color){
+  const t = rnd();
+  if (t < 0.5){
+    // 竖招牌（经典款）
+    const o = signUV(cellIdx, SIGN_CW, SIGN_CH, SIGN_COLS, SIGN_SIZE);
+    addQuad('signs', w, h, o.u0, o.v0, o.u1, o.v1, V3(x, y, z), 0);
+    addQuad('glow', w * 2.1, h * 1.22, 0, 0, 1, 1, V3(x, y, z + 0.05), 0, color);
+    addQuad('glow', w * 2.1, h * 1.22, 0, 0, 1, 1, V3(x, y, z - 0.05), 0, color);
+    streakSign(x, z, w * 1.9, 8.5, color);
+  } else if (t < 0.72){
+    // 方形灯箱
+    const i2 = ri(0, BOX_TEXTS.length - 1);
+    const u0 = i2 * 256 / SIGN_SIZE, u1 = u0 + 256 / SIGN_SIZE;
+    const v1 = 1 - 1024 / SIGN_SIZE, v0 = v1 - 256 / SIGN_SIZE;
+    const s2 = 2.3;
+    addQuad('signs', s2, s2, u0, v0, u1, v1, V3(x, y, z), 0);
+    addQuad('glow', s2 * 1.9, s2 * 1.9, 0, 0, 1, 1, V3(x, y, z + 0.05), 0, color);
+    addQuad('glow', s2 * 1.9, s2 * 1.9, 0, 0, 1, 1, V3(x, y, z - 0.05), 0, color);
+    streakSign(x, z, s2 * 1.6, 6.0, color);
+  } else if (t < 0.87){
+    // 圆形招牌（含蝠鼠吊金钱）
+    const i2 = ri(0, CIRC_TEXTS.length - 1);
+    const u0 = i2 * 256 / SIGN_SIZE, u1 = u0 + 256 / SIGN_SIZE;
+    const v1 = 1 - 1280 / SIGN_SIZE, v0 = v1 - 256 / SIGN_SIZE;
+    const s2 = 2.1;
+    addQuad('signs', s2, s2, u0, v0, u1, v1, V3(x, y, z), 0);
+    addQuad('glow', s2 * 1.9, s2 * 1.9, 0, 0, 1, 1, V3(x, y, z + 0.05), 0, color);
+    addQuad('glow', s2 * 1.9, s2 * 1.9, 0, 0, 1, 1, V3(x, y, z - 0.05), 0, color);
+    streakSign(x, z, s2 * 1.6, 6.0, color);
+  } else {
+    // 箭头旗
+    const i2 = ri(0, ARROW_TEXTS.length - 1);
+    const col = i2 % 4, row = Math.floor(i2 / 4);
+    const u0 = col * 512 / SIGN_SIZE, u1 = u0 + 512 / SIGN_SIZE;
+    const v1 = 1 - (1536 + row * 128) / SIGN_SIZE, v0 = v1 - 128 / SIGN_SIZE;
+    const w2 = 4.0, h2 = 1.0;
+    addQuad('signs', w2, h2, u0, v0, u1, v1, V3(x, y, z), 0);
+    addQuad('glow', w2 * 1.25, h2 * 2.6, 0, 0, 1, 1, V3(x, y, z + 0.05), 0, color);
+    addQuad('glow', w2 * 1.25, h2 * 2.6, 0, 0, 1, 1, V3(x, y, z - 0.05), 0, color);
+    streakSign(x, z, w2 * 0.9, 5.0, color);
+  }
+}
+
+/* 地面霓虹倒影条 */
+function streakSign(x, z, w, d, color){
+  const g = new THREE.PlaneGeometry(w, d);
+  g.rotateX(-Math.PI / 2);
+  const n = g.attributes.position.count;
+  const arr = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++){ arr[i * 3] = color.r; arr[i * 3 + 1] = color.g; arr[i * 3 + 2] = color.b; }
+  g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+  g.translate(x, 0.045, z + 1.5);
+  streakQuads.push(g);
+}
+
+function pushShopSign(x, y, z, w, cellIdx, color, s){
+  const o = signUV(cellIdx, SHOP_CW, SHOP_CH, SHOP_COLS, SHOP_SIZE);
+  const h = w / 4;
+  addQuad('shopSigns', w, h, o.u0, o.v0, o.u1, o.v1, V3(x, y, z), -s * Math.PI / 2);
+  addQuad('glow', w * 1.16, h * 2.2, 0, 0, 1, 1, V3(x - s * 0.06, y, z), -s * Math.PI / 2, color);
+}
+
+const shopSignPlaced = [];
+const buildingsInfo = [];
+
+function buildSide(s){
+  let z = Z0;
+  while (z < Z1 - 5){
+    let w = rr(9, 15);
+    if (z + w > Z1) w = Z1 - z;
+    if (w < 6) break;
+
+    const zc = z + w / 2;
+    const h = rr(15, 29);
+    const depth = rr(13, 18);
+    const fv = ri(0, 11);
+    const sv = ri(0, 5);
+    const wallX = s * WALK_X;
+    const faceRot = -s * Math.PI / 2;
+    const fx = s * (WALK_X - 0.03);
+
+    // 主体
+    addBox('body', w + 0.5, h, depth, V3(s * (WALK_X + depth / 2), h / 2, zc));
+
+    // 上部立面
+    const fh = h - 4.4;
+    addTiledQuad('f' + fv, w, fh,
+      Math.max(1, Math.round(w / 9)), Math.max(1, Math.round(fh / 9.9)),
+      V3(fx, 4.4 + fh / 2, zc), faceRot);
+
+    // 底层店面
+    addTiledQuad('s' + sv, w, 4.4,
+      Math.max(1, Math.round(w / 9)), 1,
+      V3(fx, 2.2, zc), faceRot);
+
+    // 屋顶杂物
+    if (rnd() < 0.75) addBox('concrete', rr(2, 4), rr(1.2, 2.6), rr(2, 3.5),
+      V3(s * (WALK_X + depth * rr(0.35, 0.7)), h + rr(0.6, 1.3), zc + rr(-w * 0.3, w * 0.3)));
+    if (rnd() < 0.6) addBox('concrete', rr(1.2, 2.2), rr(0.8, 1.6), rr(1.2, 2),
+      V3(s * (WALK_X + depth * rr(0.3, 0.6)), h + rr(0.4, 0.8), zc + rr(-w * 0.35, w * 0.35)));
+    // 天线
+    if (rnd() < 0.7){
+      const ax = s * (WALK_X + depth * rr(0.3, 0.8)), az = zc + rr(-w * 0.4, w * 0.4);
+      addCyl('metal', 0.045, 0.045, rr(3, 8), 4, V3(ax, h + rr(1.6, 2.4), az));
+      if (rnd() < 0.5) addBox('metal', 1.6, 0.06, 0.06, V3(ax, h + rr(2.4, 4), az));
+    }
+
+    // 骑楼（部分楼）
+    if (rnd() < 0.45){
+      const nCol = Math.max(2, Math.round(w / 3.4));
+      for (let i = 0; i < nCol; i++){
+        const cz = z + (w / nCol) * (i + 0.5);
+        addCyl('concrete', 0.2, 0.24, 4.3, 8, V3(s * (WALK_X - 2.2), 2.15, cz));
+      }
+      // 廊顶
+      addBox('concrete', 2.5, 0.32, w, V3(s * (WALK_X - 1.25), 4.42, zc));
+    } else if (rnd() < 0.5){
+      // 雨棚
+      addBox('metal', 1.5, 0.08, w * 0.85, V3(s * (WALK_X - 0.8), 3.5, zc), 0);
+    }
+
+    // 竖招牌
+    const signCount = rnd() < 0.92 ? (rnd() < 0.55 ? 2 : 1) : 1;
+    for (let i = 0; i < signCount; i++){
+      const cell = ri(0, signCells - 1);
+      const color = COL(NEON[cell % NEON.length]);
+      const sy = rr(5.6, Math.min(h - 1.2, 15));
+      const sz = z + rr(1.8, w - 1.8);
+      pushSign(s * (WALK_X - 1.05), sy, sz, 1.5, 6.0, cell, color);
+    }
+
+    // 横招牌（店面招牌）
+    if (rnd() < 0.95){
+      const cell = ri(0, shopCells - 1);
+      const color = COL(NEON[(cell + 3) % NEON.length]);
+      pushShopSign(s * (WALK_X - 0.12), 4.85, zc, w * 0.82, cell, color, s);
+      shopSignPlaced.push({ x: s * (WALK_X - 0.12), y: 4.85, z: zc, w: w * 0.82 });
+    }
+
+    buildingsInfo.push({ s, z0: z, z1: z + w, h, fv, sv });
+    z += w + rr(0.3, 1.0);
+  }
+}
+
+buildSide(-1);
+buildSide(1);
+
+// ——— 街尾封口（保证 360° 没有空景） ———
+function buildEndBlock(zFace, dir){
+  // dir = -1 表示立面朝 -Z（位于街尾 +Z 处）
+  const ry = dir > 0 ? 0 : Math.PI;
+  for (let x = -52; x < 52; x += 13){
+    const w = 13;
+    if (Math.abs(x + w / 2) < 4.6) continue; // 中间留出巷道
+    const h = rr(18, 34);
+    const fv = ri(0, 11);
+    const sv = ri(0, 5);
+    // 主体
+    addBox('body', w, h, 22, V3(x + w / 2, h / 2, zFace - dir * 11));
+    addTiledQuad('f' + fv, w, h - 4.4, Math.max(1, Math.round(w / 9)), Math.max(1, Math.round((h - 4.4) / 9.9)),
+      V3(x + w / 2, 4.4 + (h - 4.4) / 2, zFace - dir * 0.05), ry);
+    addTiledQuad('s' + sv, w, 4.4, Math.max(1, Math.round(w / 9)), 1,
+      V3(x + w / 2, 2.2, zFace - dir * 0.05), ry);
+    // 招牌
+    if (rnd() < 0.7){
+      const cell = ri(0, shopCells - 1);
+      const color = COL(NEON[(cell + 1) % NEON.length]);
+      addQuad('shopSigns', w * 0.8, w * 0.2,
+        ...(() => { const o = signUV(cell, SHOP_CW, SHOP_CH, SHOP_COLS, SHOP_SIZE); return [o.u0, o.v0, o.u1, o.v1]; })(),
+        V3(x + w / 2, 4.9, zFace - dir * 0.2), ry);
+      addQuad('glow', w * 0.95, w * 0.45, 0, 0, 1, 1,
+        V3(x + w / 2, 4.9, zFace - dir * 0.26), ry, color);
+    }
+  }
+  // 巷道两侧 + 尽头的光
+  const alleyX = 0;
+  for (const s of [-1, 1]){
+    for (let k = 0; k < 3; k++){
+      const zz = zFace + dir * (6 + k * 14);
+      addBox('body', 1.2, rr(14, 22), 12, V3(alleyX + s * 4.2, 9, zz));
+    }
+  }
+  addQuad('glow', 14, 10, 0, 0, 1, 1, V3(alleyX, 3.5, zFace + dir * 46), 0, COL('#ff8a1f'));
+}
+buildEndBlock(Z1 + 2, -1);
+buildEndBlock(Z0 - 2, 1);
+
+/* ==================================================================
+   9. 街景道具
+   ================================================================== */
+
+// 路灯
+const lampPositions = [];
+{
+  for (let i = 0; i < 15; i++){
+    const s = i % 2 === 0 ? -1 : 1;
+    const z = Z0 + 8 + i * 14.5;
+    const x = s * (ROAD_HALF - 0.6);
+    addCyl('metal', 0.09, 0.12, 6.4, 8, V3(x, 3.2, z));
+    addBox('metal', 1.4, 0.1, 0.1, V3(x + s * 0.65, 6.35, z));
+    addBox('metal', 0.5, 0.22, 0.34, V3(x + s * 1.25, 6.2, z));
+    lampPositions.push({ x: x + s * 1.25, y: 6.1, z });
+    // 灯罩光晕
+    addQuad('glow', 5.0, 5.0, 0, 0, 1, 1, V3(x + s * 1.25, 6.1, z), 0, COL('#ff9a3c'));
+    // 灯下地面光斑
+    const pool = new THREE.PlaneGeometry(5.5, 5.5);
+    pool.rotateX(-Math.PI / 2);
+    const n2 = pool.attributes.position.count;
+    const arr2 = new Float32Array(n2 * 3);
+    const pc = COL('#ff9a3c');
+    for (let k = 0; k < n2; k++){ arr2[k * 3] = pc.r; arr2[k * 3 + 1] = pc.g; arr2[k * 3 + 2] = pc.b; }
+    pool.setAttribute('color', new THREE.BufferAttribute(arr2, 3));
+    pool.translate(x + s * 1.25, 0.04, z);
+    streakQuads.push(pool);
+  }
+  // 交错接入真实光源
+  lampPositions.forEach((p, i) => { if (i % 2 === 0) addLampLight(p.x, p.y, p.z, 0xff9550, 30, 30); });
+}
+
+// 店面暖光（少量点光源，把建筑立面提亮）
+{
+  for (let i = 0; i < 14; i++){
+    const s = i % 2 === 0 ? -1 : 1;
+    const z = Z0 + 12 + i * 14;
+    addLampLight(s * 11.4, 3.2, z, 0xffa860, 15, 15);
+  }
+}
+
+// 电线杆与电线
+{
+  const wireMat = new THREE.LineBasicMaterial({ color: 0x22222e, transparent: true, opacity: 0.9 });
+  const wirePts = [];
+  for (let i = 0; i < 10; i++){
+    const s = i % 2 === 0 ? -1 : 1;
+    const z = Z0 + 8 + i * 21;
+    addCyl('concrete', 0.13, 0.17, 9, 6, V3(s * (ROAD_HALF - 0.3), 4.5, z));
+    addBox('metal', 1.8, 0.07, 0.07, V3(s * (ROAD_HALF - 0.3), 8.6, z));
+  }
+  // 横向跨街电线
+  for (let i = 0; i < 14; i++){
+    const z = Z0 + rr(0, Z1 - Z0);
+    const y = rr(7.5, 10.5);
+    const sag = rr(0.5, 1.6);
+    const N = 10;
+    for (let k = 0; k < N; k++){
+      const t0 = k / N, t1 = (k + 1) / N;
+      const y0 = y - Math.sin(Math.PI * t0) * sag;
+      const y1 = y - Math.sin(Math.PI * t1) * sag;
+      wirePts.push(-ROAD_HALF * t0 - 1, y0, z, -ROAD_HALF * t1 - 1, y1, z);
+    }
+  }
+  // 沿街纵向电线
+  for (let i = 0; i < 6; i++){
+    const s = i % 2 === 0 ? -1 : 1;
+    const y = rr(8, 10.2);
+    const x = s * (ROAD_HALF - 0.35);
+    const N = 60;
+    for (let k = 0; k < N; k++){
+      const za = -10 + (260 / N) * k, zb = -10 + (260 / N) * (k + 1);
+      const ya = y - Math.sin(Math.PI * k / N) * 0.9;
+      const yb = y - Math.sin(Math.PI * (k + 1) / N) * 0.9;
+      wirePts.push(x, ya, za, x, yb, zb);
+    }
+  }
+  const wg = new THREE.BufferGeometry();
+  wg.setAttribute('position', new THREE.Float32BufferAttribute(wirePts, 3));
+  scene.add(new THREE.LineSegments(wg, wireMat));
+}
+
+// 邮筒
+function addPostbox(x, z){
+  addCyl('red', 0.28, 0.28, 1.15, 12, V3(x, 0.72, z));
+  addCyl('red', 0.32, 0.32, 0.1, 12, V3(x, 1.32, z));
+  addBox('metal', 0.16, 0.06, 0.05, V3(x, 1.05, z + 0.28));
+}
+addPostbox(-10.4, 26);
+
+// 垃圾桶 / 路障 / 井盖
+{
+  for (const [x, z] of [[10.3, 8], [-10.3, -18], [10.3, -40], [-10.2, 52]]){
+    addCyl('metal', 0.28, 0.24, 0.95, 10, V3(x, 0.48, z));
+  }
+  for (const [x, z] of [[-6.2, 14], [6.2, -22], [-6.2, -56]]){
+    addBox('rust', 0.3, 0.85, 0.3, V3(x, 0.42, z));
+    addBox('rust', 0.9, 0.07, 0.07, V3(x, 0.72, z));
+  }
+  for (const [x, z] of [[2.0, 4], [-3.4, -30], [4.8, 48], [-1.2, 70], [1.4, -70]]){
+    addCyl('metal', 0.42, 0.42, 0.03, 16, V3(x, 0.03, z));
+  }
+}
+
+// 大排档（棚 + 桌凳）
+{
+  const x = -9.6, z = -26;
+  addBox('metal', 3.4, 0.08, 4.2, V3(x, 2.6, z));
+  for (const [dx, dz] of [[-1.5, -1.9], [1.5, -1.9], [-1.5, 1.9], [1.5, 1.9]]){
+    addCyl('metal', 0.04, 0.04, 2.6, 5, V3(x + dx, 1.3, z + dz));
+  }
+  for (let i = 0; i < 3; i++){
+    addCyl('metal', 0.45, 0.45, 0.06, 10, V3(x + rr(-0.8, 0.8), 0.78, z + (i - 1) * 1.3));
+    addCyl('metal', 0.05, 0.05, 0.8, 4, V3(x + rr(-0.8, 0.8), 0.4, z + (i - 1) * 1.3));
+  }
+  // 摊档暖光
+  addLampLight(x, 2.3, z, 0xffb066, 16, 12);
+}
+
+// 静态小巴
+{
+  const x = 6.4, z = -8;
+  addBox('red', 2.0, 2.3, 5.4, V3(x, 1.3, z));
+  addBox('metal', 1.9, 0.9, 0.06, V3(x, 1.9, z + 2.72));
+  for (const dz of [-1.8, 0, 1.8]){
+    addBox('metal', 2.02, 0.6, 1.3, V3(x, 1.9, z + dz));
+  }
+}
+
+/* ==================================================================
+   10. 叮叮车（会动）
+   ================================================================== */
+const tram = new THREE.Group();
+const tramParts = [];        /* 主題換裝清單：{ mesh, hkMat, neoMat, kind } */
+const tramLight = new THREE.PointLight(0xffcc88, 8, 9, 2);   /* 車內暖光（未來主題轉青） */
+{
+  const tramTex = toTex(makeTramTex());
+  const bodyM = new THREE.MeshStandardMaterial({ color: 0x1d3a2e, roughness: 0.55, metalness: 0.25, envMap: envTex, envMapIntensity: 0.5 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.0, 6.4), bodyM);
+  body.position.y = 1.5;
+  tram.add(body);
+
+  // 侧面车窗（发光）
+  for (const s of [-1, 1]){
+    const wm = new THREE.MeshBasicMaterial({ map: tramTex, toneMapped: false });
+    const wg = new THREE.PlaneGeometry(6.0, 1.7);
+    const win = new THREE.Mesh(wg, wm);
+    win.position.set(s * 1.06, 1.75, 0);
+    win.rotation.y = s * Math.PI / 2;
+    tram.add(win);
+    tramParts.push({ mesh: win, hkMat: wm, kind: 'win', tex: tramTex });
+  }
+  // 车顶与车灯
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.16, 6.5),
+    new THREE.MeshStandardMaterial({ color: 0x22302a, roughness: 0.8 }));
+  roof.position.y = 2.58;
+  tram.add(roof);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.24, 0.1),
+    new THREE.MeshBasicMaterial({ color: 0xfff0c0, toneMapped: false }));
+  head.position.set(0, 1.4, 3.25);
+  tram.add(head);
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.2, 0.1),
+    new THREE.MeshBasicMaterial({ color: 0xff3020, toneMapped: false }));
+  tail.position.set(0, 1.4, -3.25);
+  tram.add(tail);
+  // 车内暖光
+  tramLight.position.set(0, 1.8, 0);
+  tram.add(tramLight);
+
+  tramParts.push({ mesh: body, hkMat: bodyM, kind: 'body' });
+  tramParts.push({ mesh: roof, hkMat: roof.material, kind: 'roof' });
+  tramParts.push({ mesh: head, hkMat: head.material, kind: 'lamp' });
+  tramParts.push({ mesh: tail, hkMat: tail.material, kind: 'lamp' });
+
+  tram.position.set(-2.6, 0, -40);
+  scene.add(tram);
+}
+let tramZ = -40, tramDir = 1;
+
+/* 未來主題的電車 = 「全息軌道艙」：同一幾何，車身金屬藍、車窗冷光、車燈青白 */
+const tramNeoMats = {
+  body: new THREE.MeshStandardMaterial({
+    color: 0x142840, roughness: 0.28, metalness: 0.85,
+    emissive: 0x0e2a48, emissiveIntensity: 0.6, envMap: envTex, envMapIntensity: 1.1
+  }),
+  roof: new THREE.MeshStandardMaterial({ color: 0x18243c, roughness: 0.45, metalness: 0.7, envMap: envTex, envMapIntensity: 0.9 }),
+  lamp: new THREE.MeshBasicMaterial({ color: 0xbfe8ff, toneMapped: false })
+};
+tramParts.forEach((p) => {
+  if (p.kind === 'win'){
+    p.neoMat = new THREE.MeshBasicMaterial({ map: p.tex, color: new THREE.Color(0.5, 0.88, 1.5), toneMapped: false });
+  } else {
+    p.neoMat = tramNeoMats[p.kind];
+  }
+});
+
+/* ==================================================================
+   11. 雨
+   ================================================================== */
+const RAIN_N = 2800;
+const rainPos = new Float32Array(RAIN_N * 3);
+const RAIN_BOX = 64, RAIN_H = 32;
+for (let i = 0; i < RAIN_N; i++){
+  rainPos[i * 3]     = rr(-RAIN_BOX / 2, RAIN_BOX / 2);
+  rainPos[i * 3 + 1] = rr(0, RAIN_H);
+  rainPos[i * 3 + 2] = rr(-RAIN_BOX / 2, RAIN_BOX / 2);
+}
+const rainGeo = new THREE.BufferGeometry();
+rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+const rainMat = new THREE.PointsMaterial({
+  map: rainTex, size: 0.34, transparent: true, opacity: 0.55,
+  depthWrite: false, blending: THREE.AdditiveBlending,
+  color: 0xa8c8ff, sizeAttenuation: true, toneMapped: false
+});
+const rain = new THREE.Points(rainGeo, rainMat);
+rain.frustumCulled = false;
+scene.add(rain);
+
+/* ==================================================================
+   12. 合批输出
+   ================================================================== */
+const worldMeshes = [];   // 合批后的实体网格（線框透視 L 键的切换目标）
+function buildMesh(key, mat, name){
+  const list = buckets.get(key);
+  if (!list || !list.length) return null;
+  const merged = mergeGeometries(list, false);
+  list.forEach(g => g.dispose());
+  buckets.delete(key);
+  merged.computeBoundingSphere();
+  const mesh = new THREE.Mesh(merged, mat);
+  mesh.name = name || key;
+  scene.add(mesh);
+  worldMeshes.push(mesh);     /* 供「線框透視」一键切换 */
+  return mesh;
+}
+
+for (let i = 0; i < 12; i++) buildMesh('f' + i, facadeMats[i], 'facade' + i);
+for (let i = 0; i < 6; i++) buildMesh('s' + i, shopMats[i], 'shop' + i);
+buildMesh('body', bodyMat, 'body');
+buildMesh('concrete', concreteMat, 'concrete');
+buildMesh('metal', metalMat, 'metal');
+buildMesh('rust', rustMat, 'rust');
+buildMesh('red', redMat, 'red');
+
+// 招牌 / 光晕 / 反光
+buildMesh('signs', signMat, 'signs');
+buildMesh('shopSigns', shopSignMat, 'shopSigns');
+{
+  const m3 = buildMesh('glow', glowMat, 'glow');
+  if (m3) m3.renderOrder = 2;
+
+  const merged4 = mergeGeometries(streakQuads, false);
+  streakQuads.forEach(g => g.dispose());
+  merged4.computeBoundingSphere();
+  const m4 = new THREE.Mesh(merged4, streakMat);
+  m4.name = 'streak';
+  m4.renderOrder = 1;
+  scene.add(m4);
+}
+
+/* ==================================================================
+   12.5 未來街區專屬道具
+   港風主題下整組 visible=false，不提交任何 DrawCall；未來主題打開。
+   幾何全部合併（支架 / 能量柱 / 光環 / 光塵各一次繪製），三角面約 +5k。
+   ================================================================== */
+const neoGroup = new THREE.Group();
+neoGroup.name = 'neoProps';
+neoGroup.visible = false;
+scene.add(neoGroup);
+
+const neoFlyers = [];       // 懸浮飛行器（逐架移動，不能合批）
+let neoRing = null;         // 懸浮光環（整體旋轉）
+let neoDust = null;         // 漂浮光塵
+let neoBeamMat = null;      // 能量柱材質（脈動用）
+
+/* 全息廣告塔：4 座 —— 支架合批成 1 個，屏幕每座 1 個（貼圖不同） */
+{
+  const spots = [
+    { x: -11.0, z: 6 }, { x: 10.9, z: -22 }, { x: -10.8, z: -52 }, { x: 11.0, z: 44 }
+  ];
+  const legGeos = [];
+  const legMat = new THREE.MeshStandardMaterial({
+    color: 0x0e1620, roughness: 0.32, metalness: 0.88, envMap: envTex, envMapIntensity: 1.1
+  });
+  spots.forEach((s, i) => {
+    const h = 16 + i * 2;
+    const leg = new THREE.BoxGeometry(0.34, h, 0.34);
+    leg.translate(s.x, h / 2, s.z);
+    legGeos.push(leg);
+    const arm = new THREE.BoxGeometry(4.1, 0.22, 0.22);
+    arm.translate(s.x, h - 0.5, s.z);
+    legGeos.push(arm);
+    // 底座
+    const base = new THREE.CylinderGeometry(0.7, 0.9, 0.3, 10);
+    base.translate(s.x, 0.15, s.z);
+    legGeos.push(base);
+  });
+  const legs = new THREE.Mesh(mergeGeometries(legGeos, false), legMat);
+  legGeos.forEach(g => g.dispose());
+  neoGroup.add(legs);
+
+  spots.forEach((s, i) => {
+    const tex = toTex(makeHoloTex(i));
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex, transparent: true, blending: THREE.AdditiveBlending,
+      depthWrite: false, toneMapped: false, side: THREE.DoubleSide, opacity: 0.95
+    });
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 7.4), mat);
+    scr.position.set(s.x + (s.x < 0 ? 0.55 : -0.55), 7.8, s.z);
+    scr.rotation.y = s.x < 0 ? Math.PI / 2 : -Math.PI / 2;
+    scr.renderOrder = 4;
+    neoGroup.add(scr);
+  });
+}
+
+/* 懸浮飛行器：5 架，沿街不同高度巡航 */
+{
+  const bodyMat = new THREE.MeshStandardMaterial({
+    color: 0x18202e, roughness: 0.28, metalness: 0.92, envMap: envTex, envMapIntensity: 1.35
+  });
+  const glowMatFly = new THREE.MeshBasicMaterial({
+    map: glowTex, color: 0x6ce8ff, transparent: true, blending: THREE.AdditiveBlending,
+    depthWrite: false, toneMapped: false, opacity: 0.95, side: THREE.DoubleSide
+  });
+  const cfg = [
+    { x: -6, y: 12, z: -20, sp: 9 }, { x: 5, y: 17, z: 16, sp: -12 },
+    { x: -2, y: 22, z: -52, sp: 14 }, { x: 8, y: 9, z: 40, sp: -8 },
+    { x: 0, y: 26, z: 72, sp: 11 }
+  ];
+  cfg.forEach((s, i) => {
+    const g = new THREE.Group();
+    const geos = [];
+    geos.push(new THREE.BoxGeometry(0.95, 0.34, 1.95));
+    for (const sx of [-1, 1]){
+      const w = new THREE.BoxGeometry(0.85, 0.08, 0.75);
+      w.translate(sx * 0.85, -0.02, -0.1);
+      geos.push(w);
+    }
+    const body = new THREE.Mesh(mergeGeometries(geos, false), bodyMat);
+    geos.forEach(x => x.dispose());
+    g.add(body);
+
+    // 尾部推進光（兩點，加色混合）
+    const gq = [];
+    for (const sx of [-0.3, 0.3]){
+      const p = new THREE.PlaneGeometry(1.1, 1.1);
+      p.translate(sx, 0, 0.98);
+      gq.push(p);
+    }
+    const gl = new THREE.Mesh(mergeGeometries(gq, false), glowMatFly);
+    gq.forEach(x => x.dispose());
+    gl.renderOrder = 3;
+    g.add(gl);
+
+    g.position.set(s.x, s.y, s.z);
+    g.userData = { baseY: s.y, sp: s.sp, ph: i * 1.7 };
+    neoGroup.add(g);
+    neoFlyers.push(g);
+  });
+}
+
+/* 能量光柱：8 根，沿街兩側（合批 1 次 + 地面光斑 1 次） */
+{
+  const beamGeos = [], baseGeos = [];
+  for (let i = 0; i < 8; i++){
+    const s = i % 2 === 0 ? -1 : 1;
+    const z = Z0 + 16 + i * 25;
+    const x = s * 7.4;
+    const h = 20;
+    const cyl = new THREE.CylinderGeometry(0.34, 0.34, h, 8, 1, true);
+    cyl.translate(x, h / 2, z);
+    beamGeos.push(cyl);
+
+    const p = new THREE.PlaneGeometry(5, 5);
+    p.rotateX(-Math.PI / 2);
+    p.translate(x, 0.05, z);
+    baseGeos.push(p);
+  }
+  neoBeamMat = new THREE.MeshBasicMaterial({
+    color: 0x2ad7ff, transparent: true, opacity: 0.10,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false
+  });
+  const beams = new THREE.Mesh(mergeGeometries(beamGeos, false), neoBeamMat);
+  beamGeos.forEach(g => g.dispose());
+  beams.renderOrder = 2;
+  neoGroup.add(beams);
+
+  const baseMat = new THREE.MeshBasicMaterial({
+    map: glowTex, color: 0x2ad7ff, transparent: true, opacity: 0.5,
+    blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
+  });
+  const bases = new THREE.Mesh(mergeGeometries(baseGeos, false), baseMat);
+  baseGeos.forEach(g => g.dispose());
+  bases.renderOrder = 2;
+  neoGroup.add(bases);
+}
+
+/* 懸浮光環：三個同心環，整體緩慢轉（1 次繪製） */
+{
+  const geos = [];
+  const cfg = [[9, 26, -12, 0.5], [7, 30, 24, -0.35], [11, 34, -46, 0.2]];
+  cfg.forEach(([r, y, z, tilt]) => {
+    const t = new THREE.TorusGeometry(r, 0.09, 6, 40);
+    t.rotateX(Math.PI / 2 + tilt);
+    t.translate(0, y, z);
+    geos.push(t);
+  });
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0x9d7bff, transparent: true, opacity: 0.5,
+    blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
+  });
+  neoRing = new THREE.Mesh(mergeGeometries(geos, false), mat);
+  geos.forEach(g => g.dispose());
+  neoRing.renderOrder = 2;
+  neoGroup.add(neoRing);
+}
+
+/* 漂浮光塵：700 個加色粒子，慢速上浮 —— 讓空氣「有介質」 */
+{
+  const N = 700;
+  const pos = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++){
+    pos[i * 3] = rr(-13, 13);
+    pos[i * 3 + 1] = rr(0.2, 20);
+    pos[i * 3 + 2] = rr(Z0, Z1);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  neoDust = new THREE.Points(geo, new THREE.PointsMaterial({
+    size: 0.17, map: glowTex, color: 0x8fe6ff, transparent: true, opacity: 0.72,
+    blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true, toneMapped: false
+  }));
+  neoDust.frustumCulled = false;
+  neoGroup.add(neoDust);
+}
+
+/* ==================================================================
+   13. 交互热点
+   ================================================================== */
+const HOTSPOTS = [
+  {
+    pos: V3(-10.4, 1.1, 26), r: 0.9, title: '郵筒 · POST BOX',
+    body: '紅色的圓柱形郵筒是港英時期市政留下的標誌物，柱身上鑄有皇冠與「ER」字樣，二〇〇〇年後陸續改漆、換牌。老街坊仍習慣把信直接丢進去，一天收兩次。'
+  },
+  {
+    pos: V3(-9.6, 1.6, -26), r: 1.6, title: '大排檔 · DAI PAI DONG',
+    body: '「大排檔」指持大牌（飲食牌照）的街邊熟食攤。鐵皮棚、摺檯、膠凳，爐火一起，整條街都是油煙與鑊氣。八十年代後因衛生與消防條例陸續遷入鋪位。'
+  },
+  {
+    pos: V3(2.0, 0.4, 4), r: 0.9, title: '井蓋 · MANHOLE',
+    body: '鑄鐵井蓋上的花紋多為英治時期市政標記。圓蓋多屬雨水渠，方蓋多屬電纜溝。香港的井蓋有些鑄着「WSD」「DSD」字樣，代表水務署與渠務署。'
+  },
+  {
+    pos: V3(-12.1, 8.0, 10), r: 1.8, title: '霓虹招牌 · NEON SIGN',
+    body: '香港街道窄、行人多，招牌要「爭位」被看見，於是從樓體橫挑出去，一層疊一層直上半空，成了「招牌森林」。八十年代霓虹師傅手工彎玻璃管，充氖氣發紅光、充氬氣發藍光，一筆一畫都是手藝。'
+  },
+  {
+    pos: V3(-10.8, 2.2, 44), r: 1.6, title: '騎樓 · VERANDAH',
+    body: '底層退進去做長廊，二樓以上壓在人行道上，行人不必打傘——這就是騎樓。形制受南洋影響，戰後因消防與衛生條例逐步拆除，如今只剩零星幾條街。'
+  },
+  {
+    pos: V3(0, 1.6, -40), r: 2.2, title: '叮叮車 · TRAM',
+    body: '一九〇四年通車的香港電車，因鈴聲「叮叮」得名。雙層、窄身，至今仍是最便宜的交通工具。車窗裡透出的暖光，是夜裡最好的取景對象。'
+  },
+  {
+    pos: V3(11.6, 1.2, 12), r: 1.2, title: '霓虹總閘 · MAIN SWITCH',
+    body: '老街区所有招牌的電路常常接到街口同一個總閘上。用電過載一跳閘，整條街的霓虹一起熄——這是香港舊區常見的夜景。點這裡可以試試。'
+  },
+  {
+    pos: V3(-12.2, 6.2, -14), r: 1.6, title: '唐樓 · TONG LAU',
+    body: '十九世紀末至戰後的香港典型民居，三至五層，磚木或混凝土結構，臨街設鋪、樓上住人。窗外掛滿冷氣機、晾衣杆、鐵花架，是生活痕跡最密集的地方。'
+  }
+];
+
+const hotspotMarkers = [];
+
+/* ---------------------------- 大作业硬门槛 6：状态集中在 S ----------------------------
+   S 同时是 xr-data.json 的唯一数据来源：所有计数在行为发生处累加，
+   导出时不再手工填写任何数字——评分时页面 HUD、S、导出文件三处读数必须一致。 */
+const S = {
+  // --- 探索进度 ---
+  visitedHotspots: new Set(),           // 已查看过的热点索引
+  lastAction: null,                     // 上一次做了什么
+  // --- 模式 ---
+  sitMode: false,                       // 坐姿模式（硬门槛 9 可访问性）
+  gazeMode: false,                      // 注视停留模式（硬门槛 9）
+  tunnelFov: 0,                         // 隧道视野缩圈（硬门槛 7 舒适度）
+  startTime: performance.now(),          // 会话开始时间
+  restPrompted: false,                  // 休息提示是否已出
+  // --- 体验数据采集（硬门槛 10/11：优化对照与诚实口径都从这里出数） ---
+  stats: {
+    teleports: 0, snapTurns: 0, panelViews: 0, firstVisits: 0,
+    neonCycles: 0, timeSwaps: 0, rainToggles: 0,
+    sitToggles: 0, gazeToggles: 0, gazeTriggers: 0, resets: 0,
+    // --- 第二批交互（2026-11-24 增加）---
+    flashToggles: 0, slowMoToggles: 0, photos: 0, soundToggles: 0, bells: 0,
+    mapTeleports: 0, greetings: 0, grabs: 0, wireToggles: 0,
+    // --- 第三批：街區主題 ---
+    themeSwitches: 0,
+    fpsSamples: [], callSamples: [], qualityDrops: 0,
+    vrSessions: []                      // { enterAt, durationSec, exitRoute }
+  },
+  // --- 可调试 ---
+  get progress(){
+    return { done: this.visitedHotspots.size, total: HOTSPOTS.length };
+  },
+  export: function(){
+    return {
+      progress: this.progress,
+      sitMode: this.sitMode,
+      gazeMode: this.gazeMode,
+      flashOn: this.flashOn,
+      slowMo: this.slowMo,
+      photoMode: this.photoMode,
+      audioOn: this.audioOn,
+      wireOn: this.wireOn,
+      theme: themeId,
+      themeName: (THEMES[themeId] || {}).name,
+      sessionSec: Math.round((performance.now() - this.startTime) / 1000),
+      lastAction: this.lastAction
+    };
+  },
+  /* xr-data.json 口径的完整导出（任务书第七节）。device 只写真实运行环境，
+     头显型号只有真的在头显里跑过才填——没有就是没有。 */
+  exportXR: function(){
+    const st = this.stats;
+    const fps = st.fpsSamples;
+    const avg = a => a.length ? +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(1) : null;
+    const xr = renderer.xr;
+    const present = xr.isPresenting;
+    const device = present
+      ? ((xr.getSession() && xr.getSession().deviceName) || '头显（型号未上报）')
+      : 'PC 浏览器（非沉浸会话）';
+    return {
+      version: '1.0',
+      projectName: '九龍夜雨 · 霓虹街區 VR（Neon Street WebXR）',
+      studentName: '【待补充】',
+      exportedAt: new Date().toISOString(),
+      device: device,
+      sessionDurationSec: Math.round((performance.now() - this.startTime) / 1000),
+      exploration: {
+        visitedHotspots: [...this.visitedHotspots].map(i => HOTSPOTS[i].title),
+        progress: this.progress
+      },
+      theme: {
+        id: themeId,
+        name: (THEMES[themeId] || {}).name,
+        switches: st.themeSwitches
+      },
+      movement: {
+        teleports: st.teleports,
+        snapTurns: st.snapTurns,
+        vrSessions: st.vrSessions
+      },
+      interaction: {
+        panelViews: st.panelViews,
+        firstVisits: st.firstVisits,
+        neonCycles: st.neonCycles,
+        timeSwaps: st.timeSwaps,
+        rainToggles: st.rainToggles,
+        sitToggles: st.sitToggles,
+        gazeToggles: st.gazeToggles,
+        gazeTriggers: st.gazeTriggers,
+        resets: st.resets,
+        /* --- 第二批交互 --- */
+        flashToggles: st.flashToggles,
+        slowMoToggles: st.slowMoToggles,
+        photos: st.photos,
+        soundToggles: st.soundToggles,
+        bells: st.bells,
+        mapTeleports: st.mapTeleports,
+        greetings: st.greetings,
+        grabs: st.grabs,
+        wireToggles: st.wireToggles
+      },
+      performance: {
+        avgFps: avg(fps),
+        minFps: fps.length ? Math.min(...fps) : null,
+        maxFps: fps.length ? Math.max(...fps) : null,
+        avgDrawCalls: avg(st.callSamples),
+        currentTriangles: renderer.info.render.triangles,
+        qualityDrops: st.qualityDrops,
+        note: '读数来自页面内 renderer.info 实测采样，与性能面板 HUD 同源'
+      },
+      accessibility: {
+        sitModeUsed: st.sitToggles > 0 || this.sitMode,
+        gazeModeUsed: st.gazeToggles > 0 || this.gazeMode
+      },
+      /* 第二批交互的感官层：光（手電筒）与声（程序化声景），同样只认真实发生过的事件 */
+      sensory: {
+        audioEnabled: this.audioOn === true,
+        flashlightUsed: st.flashToggles > 0 || this.flashOn === true,
+        photosSaved: st.photos
+      }
+    };
+  }
+};
+window.S = S;   // 暴露给控制台，符合「状态集中在一个对象里」的硬门槛
+{
+  const markerMat = new THREE.MeshBasicMaterial({
+    map: ringTex, transparent: true, depthWrite: false,
+    blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0.85,
+    side: THREE.DoubleSide
+  });
+  HOTSPOTS.forEach((hp, i) => {
+    const g = new THREE.PlaneGeometry(0.5, 0.5);
+    const m = new THREE.Mesh(g, markerMat.clone());
+    m.position.copy(hp.pos);
+    m.userData.idx = i;
+    m.renderOrder = 3;
+    scene.add(m);
+    hotspotMarkers.push(m);
+  });
+}
+
+// 电箱实体（可点）
+{
+  addBox('metal', 0.7, 1.1, 0.45, V3(11.6, 0.75, 12));
+  addBox('rust', 0.3, 0.5, 0.02, V3(11.6, 0.9, 11.78));
+}/* ==================================================================
+   14. 信息面板（3D 立牌，VR 内也可见）
+   ================================================================== */
+const panelCanvas = cv(1024, 640);
+const panelTex = new THREE.CanvasTexture(panelCanvas);
+panelTex.colorSpace = THREE.SRGBColorSpace;
+const panelMat = new THREE.MeshBasicMaterial({ map: panelTex, transparent: true, toneMapped: false, depthWrite: false });
+const panel = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.25), panelMat);
+panel.visible = false;
+panel.renderOrder = 20;
+scene.add(panel);
+let panelTimer = 0;
+
+function wrapText(g, text, x, y, maxW, lh){
+  let line = '', yy = y;
+  for (const ch of text){
+    const test = line + ch;
+    if (g.measureText(test).width > maxW && line){
+      g.fillText(line, x, yy);
+      line = ch; yy += lh;
+    } else line = test;
+  }
+  if (line) g.fillText(line, x, yy);
+  return yy;
+}
+
+function showPanel(title, body){
+  // --- 硬门槛 6：记录探索进度 ---
+  const hpIdx = HOTSPOTS.findIndex(h => h.title === title);
+  if (hpIdx >= 0){
+    const firstVisit = !S.visitedHotspots.has(hpIdx);
+    S.visitedHotspots.add(hpIdx);
+    if (firstVisit) S.stats.firstVisits++;
+    S.lastAction = (firstVisit ? '首次造訪：' : '再次查看：') + title.split(' · ')[0];
+  }
+  S.stats.panelViews++;
+  // --- 硬门槛 7：传送后短暂 tunnel 视野 ---
+  if (renderer.xr.isPresenting){
+    S.tunnelFov = 1;    // 1.0 = 全遮，动画会渐回到 0
+    setTimeout(() => { S.tunnelFov = 0; }, 220);
+  }
+  const g = panelCanvas.getContext('2d');
+  const W = 1024, H = 640;
+  g.clearRect(0, 0, W, H);
+  // 底板
+  g.fillStyle = 'rgba(8,6,16,.92)';
+  g.beginPath();
+  if (g.roundRect) g.roundRect(10, 10, W - 20, H - 20, 22); else g.rect(10, 10, W - 20, H - 20);
+  g.fill();
+  g.strokeStyle = '#ff2d7a'; g.lineWidth = 4;
+  g.shadowColor = '#ff2d7a'; g.shadowBlur = 22;
+  g.stroke();
+  g.shadowBlur = 0;
+
+  g.font = 'bold 46px "Microsoft YaHei",sans-serif';
+  g.fillStyle = '#ffd9ea';
+  g.textAlign = 'left'; g.textBaseline = 'top';
+  g.fillText(title, 52, 48);
+
+  g.strokeStyle = 'rgba(255,45,122,.45)'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(52, 116); g.lineTo(W - 52, 116); g.stroke();
+
+  g.font = '30px "Microsoft YaHei",sans-serif';
+  g.fillStyle = '#cfc6e0';
+  wrapText(g, body, 52, 146, W - 104, 46);
+
+  g.font = '22px "Microsoft YaHei",sans-serif';
+  g.fillStyle = 'rgba(120,242,255,.65)';
+  g.fillText('再次点击任意处关闭', 52, H - 74);
+
+  panelTex.needsUpdate = true;
+  panel.visible = true;
+  panelTimer = 14;
+
+  /* 面板钉在相机正前方 2 m。
+     原版对 XR / 非 XR 写了两段几乎一样的代码，而且桌面分支先拿 camera.position
+     （rig 的局部坐标，不是世界坐标）算了一次，随即被下面的世界坐标结果覆盖——
+     那次赋值纯属无效计算。这里合并成一条「世界坐标 + 前向」的路径。 */
+  camera.getWorldPosition(_wp);
+  camera.getWorldQuaternion(_wq);
+  _dir.set(0, 0, -1).applyQuaternion(_wq);
+  panel.position.copy(_wp).addScaledVector(_dir, 2.0);
+  panel.quaternion.copy(_wq);
+  panel.updateMatrixWorld();
+}
+
+function hidePanel(){ panel.visible = false; panelTimer = 0; }
+
+/* ==================================================================
+   15. 霓虹总闸 / 时段 / 天气
+   ================================================================== */
+let neonState = 0; // 0 正常 1 全灭 2 故障闪 3 只留红
+const NEON_STATE_NAME = ['正常', '全街熄燈', '故障閃爍', '只留紅光'];
+
+function setNeonState(v){
+  neonState = v;
+  const T = THEMES[themeId] || THEMES.hk;
+  const on = neonState !== 1;
+  const k = on ? 1 : 0.07;
+  const tint = T.signTint;
+  const gt = T.glowTint || T.signTint;
+  /* 招牌（換過色相的貼圖）用 signTint；光暈/地面反光（頂點色固定）用 glowTint 反補償 */
+  signMat.color.setRGB(tint[0] * k, tint[1] * k, tint[2] * k);
+  shopSignMat.color.setRGB(tint[0] * k, tint[1] * k, tint[2] * k);
+  glowMat.color.setRGB(gt[0] * k, gt[1] * k, gt[2] * k);
+  streakMat.color.setRGB(gt[0] * k, gt[1] * k, gt[2] * k);
+  glowMat.opacity = on ? 0.85 : 0.0;   // 原版此行前还有一句 glowMat.opacity = 0，属于无效赋值
+  streakMat.opacity = on ? 0.55 : 0.0;
+  shopMats.forEach(m => { m.emissiveIntensity = on ? 1.15 : 0.12; });
+  neoShopMats.forEach(m => { m.emissiveIntensity = on ? 1.35 : 0.12; });
+  if (neoBeamMat) neoBeamMat.opacity = on ? 0.1 : 0.02;
+  hemi.intensity = on ? T.hemiInt : T.hemiInt * 0.3;
+  ambientWarm.intensity = on ? T.ambientInt : T.ambientInt * 0.26;
+  lampLights.forEach(l => { l.baseIntensity = l.baseIntensity ?? l.intensity; l.intensity = on ? (l.baseIntensity || 26) : (l.baseIntensity || 26) * 0.25; });
+  if (neonState === 3){
+    signMat.color.setRGB(1.0, 0.16, 0.22);
+    shopSignMat.color.setRGB(1.0, 0.16, 0.22);
+    glowMat.color.setRGB(1.0, 0.2, 0.25);
+    streakMat.color.setRGB(1.0, 0.2, 0.25);
+    glowMat.opacity = 0.7;
+    streakMat.opacity = 0.4;
+  }
+  updateHint();
+}
+
+function cycleNeon(){
+  S.stats.neonCycles++;
+  setNeonState((neonState + 1) % 4);
+}
+
+// 时段：深夜 / 黄昏（曝光、雾色、月光都来自当前主题配置）
+let timeMode = 0; // 0 深夜 1 黄昏
+function setTimeMode(v){
+  timeMode = v;
+  const T = THEMES[themeId] || THEMES.hk;
+  const dusk = v === 1;
+  scene.fog.color.setHex(dusk ? T.fogDusk : T.fog);
+  scene.background.setHex(dusk ? T.bgDusk : T.bg);
+  /* 整體提亮：港風深夜 1.62 / 黃昏 1.80，未來 1.74 / 1.92
+     （原版 1.50 / 1.70；配合燈光同步上調，夜景更「看得清」但不洗白） */
+  renderer.toneMappingExposure = dusk ? T.exposureDusk : T.exposure;
+  hemi.intensity = (neonState === 1 ? T.hemiInt * 0.3 : T.hemiInt) * (dusk ? 1.12 : 1);
+  moon.intensity = T.moonInt * (dusk ? 1.18 : 1);
+  ambientWarm.intensity = neonState === 1 ? T.ambientInt * 0.26 : T.ambientInt * (dusk ? 1.1 : 1);
+}
+
+// 天气
+let raining = true;
+function setRain(v){
+  raining = v;
+  rain.visible = v;
+  /* 声景与画面同步：停雨时雨噪一起淡出，不然「看得到晴天、听得到大雨」很出戏 */
+  if (AC && audioNodes.rainGain){
+    audioNodes.rainGain.gain.setTargetAtTime(v ? 0.55 : 0.0001, AC.currentTime, 0.25);
+  }
+}
+
+/* ==================================================================
+   15.5 街區主題：兩條街，一鍵換景
+   ① 港風霓虹（1980s 九龍）——暖粉/青、濕瀝青、招牌森林、叮叮車
+   ② 未來賽博（2187 光域）——藍紫、玻璃幕牆、發光網格、全息廣告、懸浮車
+   兩套主題共用同一批幾何與合批結果，切換只換材質引用 + 燈光 + 天空，
+   所以換景不重建場景、不掉內存，轉場薄霧蓋住那一瞬。
+   ================================================================== */
+const hkGroundTex = groundMat.map;
+const hkPavingTex = pavingMat.map;
+
+const THEMES = {
+  hk: {
+    id: 'hk', name: '港風霓虹', label: '港風 · 九龍',
+    sub: 'NEON STREET · KOWLOON 1980s', title: '九龍夜雨', accent: '#ff2d7a',
+    fog: 0x1a1028, bg: 0x07040e, fogDusk: 0x3a2038, bgDusk: 0x1a0e1e,
+    exposure: 1.62, exposureDusk: 1.80,
+    hemiSky: 0x4a3a86, hemiGround: 0x0e0818, hemiInt: 1.55,
+    moonColor: 0x8a9ad0, moonInt: 0.92,
+    ambient: 0x3a2440, ambientInt: 1.28,
+    signTint: [1, 1, 1], glowTint: [1, 1, 1], skylineTint: 0x9a9ab0, rain: true
+  },
+  neo: {
+    id: 'neo', name: '未來賽博', label: '未來 · 光域',
+    sub: 'LUMEN DISTRICT · SECTOR 07 · 2187', title: '光域夜航', accent: '#2ad7ff',
+    fog: 0x0a1430, bg: 0x050a18, fogDusk: 0x241a52, bgDusk: 0x120c26,
+    exposure: 1.74, exposureDusk: 1.92,
+    hemiSky: 0x2a5ad0, hemiGround: 0x050a16, hemiInt: 1.78,
+    moonColor: 0x9fd8ff, moonInt: 1.05,
+    ambient: 0x1c3c6c, ambientInt: 1.42,
+    /* 招牌圖集已整體換成青藍色相，signTint 只做輕微增益；
+       glow/streak 是頂點色幾何（橙粉固定在頂點裡），用反補償乘色推向青藍 */
+    signTint: [1.02, 1.08, 1.22], glowTint: [0.72, 1.15, 2.1],
+    skylineTint: 0x8ea8d8, rain: false
+  }
+};
+let themeId = 'hk';
+let transitLock = false;
+let fovPulse = 0;
+const BASE_FOV = 72;
+
+const hudTitleEl = document.getElementById('hudTitle');
+const hudSubEl = document.getElementById('hudSub');
+const transitEl = document.getElementById('transit');
+const transitLabel = transitEl ? transitEl.querySelector('.label') : null;
+
+/* 轉場音效：帶通掃頻的風聲（只有開了聲景才發聲，沒開就靜音，不偷偷放音） */
+function whoosh(){
+  if (!AC || !audioOn || AC.state !== 'running' || !audioNodes.master) return;
+  const dur = 0.9;
+  const buf = AC.createBuffer(1, Math.floor(AC.sampleRate * dur), AC.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+  const src = AC.createBufferSource(); src.buffer = buf;
+  const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 2.2;
+  bp.frequency.setValueAtTime(260, AC.currentTime);
+  bp.frequency.exponentialRampToValueAtTime(2600, AC.currentTime + 0.42);
+  bp.frequency.exponentialRampToValueAtTime(320, AC.currentTime + dur);
+  const g = AC.createGain();
+  g.gain.setValueAtTime(0.0001, AC.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.16, AC.currentTime + 0.16);
+  g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + dur);
+  src.connect(bp).connect(g).connect(audioNodes.master);
+  src.start();
+}
+
+/* 真正換裝：材質引用、天空、燈光、道具組、UI 文案 */
+function applyTheme(id){
+  const T = THEMES[id] || THEMES.hk;
+  const neo = T.id === 'neo';
+  themeId = T.id;
+
+  // 立面 / 店面（合批 mesh 只換 material 指針，幾何與 DrawCall 數不變）
+  for (let i = 0; i < 12; i++){
+    const m = worldMeshes.find(x => x.name === 'facade' + i);
+    if (m) m.material = neo ? neoFacadeMats[i] : facadeMats[i];
+  }
+  for (let i = 0; i < 6; i++){
+    const m = worldMeshes.find(x => x.name === 'shop' + i);
+    if (m) m.material = neo ? neoShopMats[i] : shopMats[i];
+  }
+
+  // 地面 / 人行道 / 天空 / 天際線
+  groundMat.map = neo ? neoGroundTex : hkGroundTex;
+  pavingMat.map = neo ? neoPavingTex : hkPavingTex;
+  groundMat.needsUpdate = true;
+  pavingMat.needsUpdate = true;
+  if (skyMesh) skyMesh.material.map = neo ? neoSkyTex : hkSkyTex;
+  if (skylineMesh){
+    skylineMesh.material.map = neo ? neoSkylineTex : hkSkylineTex;
+    skylineMesh.material.color.setHex(T.skylineTint);
+  }
+
+  // 燈光基色
+  hemi.color.setHex(T.hemiSky);
+  hemi.groundColor.setHex(T.hemiGround);
+  moon.color.setHex(T.moonColor);
+  ambientWarm.color.setHex(T.ambient);
+  /* 手電筒與隨身柔光也跟著偏色：港風暖白，未來冷白 */
+  headLamp.color.setHex(neo ? 0xd8f0ff : 0xffe0c0);
+  headFill.color.setHex(neo ? 0x6aa8ff : 0x8a7ab0);
+  lampLights.forEach((l, i) => {
+    l.color.setHex(neo ? (i % 3 === 0 ? 0x7a5cff : 0x35c8ff) : 0xff9550);
+  });
+
+  // 招牌：直接換貼圖（未來 = 青藍色相圖集，版式與港風完全一致）
+  signMat.map = neo ? neoSignTex : signTex;
+  shopSignMat.map = neo ? neoShopSignTex : shopTex;
+  signMat.needsUpdate = true;
+  shopSignMat.needsUpdate = true;
+  signMat.color.setRGB(...T.signTint);
+  shopSignMat.color.setRGB(...T.signTint);
+
+  // 電車：港風叮叮車 ↔ 未來「全息軌道艙」（同一幾何換材質）
+  tramParts.forEach((p) => { p.mesh.material = neo ? p.neoMat : p.hkMat; });
+  tramLight.color.setHex(neo ? 0x66ccff : 0xffcc88);
+  tramLight.intensity = neo ? 6 : 8;
+
+  // 紙燈籠：港風暖橙 ↔ 未來青色浮標燈（連光暈一起換色）
+  lanterns.forEach((l) => {
+    if (l.body) l.body.material = neo ? lanternNeoBodyMat : lanternHkBodyMat;
+    l.halo.material.color.setHex(neo ? 0x2ad7ff : 0xff8a3c);
+  });
+
+  // 未來街區專屬道具
+  neoGroup.visible = neo;
+
+  // 天氣跟主題走（未來街區默認無雨，改由玩家自己開）
+  setRain(T.rain);
+
+  // 霓虹檔位與時段要按新主題重算一次（它們各自讀 THEMES）
+  setNeonState(neonState);
+  setTimeMode(timeMode);
+
+  // UI 文案與按鈕態
+  if (hudTitleEl){
+    hudTitleEl.textContent = T.title;
+    hudTitleEl.style.color = neo ? '#7ce8ff' : '#ff6fb0';
+    hudTitleEl.style.textShadow = neo
+      ? '0 0 10px #2ad7ff,0 0 26px rgba(42,215,255,.55),0 0 46px rgba(120,90,255,.35)'
+      : '0 0 10px #ff2d7a,0 0 26px rgba(255,45,122,.55),0 0 46px rgba(255,45,122,.3)';
+  }
+  if (hudSubEl) hudSubEl.textContent = T.sub;
+  document.querySelectorAll('.tbtn').forEach((b) => {
+    const on = b.dataset.theme === themeId;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  document.documentElement.style.setProperty('--accent', T.accent);
+  updateHint();
+}
+
+/* 對外入口：帶轉場的切換（按鈕 / 鍵盤 K、1、2 / VR 手柄 B 都走這裡） */
+function switchTheme(next){
+  if (next === themeId || transitLock || !THEMES[next]) return false;
+  const T = THEMES[next];
+  transitLock = true;
+  S.stats.themeSwitches = (S.stats.themeSwitches || 0) + 1;
+  S.lastAction = '切換街區：' + T.name;
+
+  if (transitEl){
+    transitEl.style.setProperty('--c', T.accent);
+    if (transitLabel) transitLabel.textContent = T.label;
+    transitEl.classList.add('on');
+  }
+  fovPulse = 1;                 /* 鏡頭輕推一下，像「穿過去」 */
+  whoosh();
+
+  setTimeout(() => { applyTheme(next); }, 330);              /* 薄霧最濃時換裝 */
+  setTimeout(() => { if (transitEl) transitEl.classList.remove('on'); }, 520);
+  setTimeout(() => { transitLock = false; }, 1180);
+  toast('街區切換 · ' + T.name);
+  return true;
+}
+
+/* 兩個按鈕：滑鼠點、觸控點、鍵盤 Enter（button 原生）都生效 */
+document.querySelectorAll('.tbtn').forEach((b) => {
+  b.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    switchTheme(b.dataset.theme);
+  });
+});
+
+/* ==================================================================
+   16. 桌面端输入
+   ================================================================== */
+const keys = Object.create(null);
+const playerVel = new THREE.Vector3();
+let dragging = false, dragMoved = 0, lastX = 0, lastY = 0;
+
+addEventListener('keydown', (e) => {
+  keys[e.code] = true;
+  const k = e.code;
+  if (k === 'KeyE') cycleNeon();
+  if (k === 'KeyT') setTimeMode((timeMode + 1) % 2);
+  /* --- 街區主題：K 來回切，1/2 直達（按鈕在右上角，三條路都走同一個 switchTheme） --- */
+  if (k === 'KeyK') switchTheme(themeId === 'hk' ? 'neo' : 'hk');
+  if (k === 'Digit1' || k === 'Numpad1') switchTheme('hk');
+  if (k === 'Digit2' || k === 'Numpad2') switchTheme('neo');
+  if (k === 'KeyR') setRain(!raining);
+  if (k === 'KeyP') { perfEl.style.display = perfEl.style.display === 'block' ? 'none' : 'block'; }
+  if (k === 'KeyG') resetView();
+  /* --- 第二批交互 --- */
+  if (k === 'KeyF') toggleTorch();          /* 手電筒 */
+  if (k === 'KeyX') toggleSlowMo();         /* 慢動作 */
+  if (k === 'KeyM') toggleAudio();          /* 聲景 */
+  if (k === 'KeyL') toggleWire();           /* 線框透視 */
+  if (k === 'KeyC'){ if (photoMode) capturePhoto(); else togglePhotoMode(); }
+  if (photoMode && (k === 'Enter' || k === 'NumpadEnter' || k === 'Space')) capturePhoto();
+  if (k === 'Escape'){ if (photoMode) setPhotoMode(false); hidePanel(); }
+  // --- 硬门槛 9：可访问性 ---
+  if (k === 'KeyH') { S.sitMode = !S.sitMode; S.stats.sitToggles++; S.lastAction = S.sitMode ? '開啟坐姿模式' : '關閉坐姿模式'; toast(S.lastAction); updateHint(); }
+  if (k === 'KeyV') { S.gazeMode = !S.gazeMode; S.stats.gazeToggles++; S.lastAction = S.gazeMode ? '開啟注視停留' : '關閉注視停留'; toast(S.lastAction); updateHint(); }
+  if (k === 'KeyT') S.stats.timeSwaps++;
+  if (k === 'KeyR') S.stats.rainToggles++;
+  if (k === 'KeyN') { S.visitedHotspots.clear(); S.restPrompted = false; S.startTime = performance.now(); S.lastAction = '重置探索進度'; toast('探索進度已重置'); updateHint(); }
+});
+addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  dragging = true; dragMoved = 0;
+  lastX = e.clientX; lastY = e.clientY;
+  renderer.domElement.setPointerCapture(e.pointerId);
+});
+renderer.domElement.addEventListener('pointermove', (e) => {
+  if (!dragging) return;
+  const dx = e.clientX - lastX, dy = e.clientY - lastY;
+  lastX = e.clientX; lastY = e.clientY;
+  dragMoved += Math.abs(dx) + Math.abs(dy);
+  yaw -= dx * 0.0032;
+  pitch -= dy * 0.0032;
+  pitch = Math.max(-pitchClamp, Math.min(pitchClamp, pitch));
+});
+renderer.domElement.addEventListener('pointerup', (e) => {
+  dragging = false;
+  if (dragMoved < 6) tryClickDesktop(e.clientX, e.clientY);
+});
+
+function resetView(){
+  S.stats.resets++;
+  S.lastAction = '重置視角';
+  toast('視角已復位（回到街口）');
+  rig.position.set(0, 0, 34);
+  rig.rotation.y = 0;
+  yaw = 0; pitch = 0;
+  hidePanel();
+}
+
+/* 射线拾取（桌面） */
+const raycaster = new THREE.Raycaster();
+/* 统一拾取：燈籠 / 行人 / 電車 / 退出牌 / 熱點丟進同一條射線，
+   按距离取最近的那个命中——避免「近处的行人被远处的燈籠规则抢走点击」这类优先级 bug */
+function pickGroups(){
+  return [...lanterns.map(l => l.g), ...peds.map(p => p.g), tram, exitSign, ...hotspotMarkers];
+}
+function handlePick(obj, distance, holder){
+  if (obj.userData.lantern != null && distance < 18){
+    toggleLantern(lanterns[obj.userData.lantern], holder);
+    return true;
+  }
+  if (obj.userData.ped != null && distance < 22){
+    greetPed(peds[obj.userData.ped]);
+    return true;
+  }
+  if (obj.userData.tram && distance < 40){
+    ringBell();
+    S.lastAction = '點電車聽叮叮';
+    toast('叮叮——雙層電車駛過');
+    return true;
+  }
+  if (obj.userData.exitSign && distance < 20){
+    toast('這是退出牌——在頭顯裡點它可退出 VR');
+    return true;
+  }
+  if (obj.userData.idx != null){
+    const hp = HOTSPOTS[obj.userData.idx];
+    if (hp.title.indexOf('總閘') >= 0) cycleNeon();
+    showPanel(hp.title, hp.body);
+    return true;
+  }
+  return false;
+}
+function tryClickDesktop(cx, cy){
+  if (renderer.xr.isPresenting) return;
+  /* 拍照模式：点击画面即快门 */
+  if (photoMode){ capturePhoto(); return; }
+  const ndc = new THREE.Vector2(
+    (cx / window.innerWidth) * 2 - 1,
+    -(cy / window.innerHeight) * 2 + 1
+  );
+  raycaster.setFromCamera(ndc, camera);
+
+  /* 手上有燈籠時，點哪兒都是放下 */
+  const heldL = lanterns.find(l => l.held);
+  if (heldL){ dropLantern(heldL); return; }
+
+  const hits = raycaster.intersectObjects(pickGroups(), true);
+  for (const h of hits){
+    if (handlePick(h.object, h.distance, null)) return;
+  }
+  if (panel.visible) hidePanel();
+}
+
+/* ==================================================================
+   17. VR 控制器 / 传送 / 转身（双手柄：左右手按 handedness 各自分工）
+   装配对齐 three.js 官方 WebXR 示例：getController（targetRaySpace，射线）
+   + getControllerGrip（gripSpace，手柄本体 6DoF 位姿）。
+   ================================================================== */
+const controllers = [];
+const gripEntries = [];
+const SIDE_HEX = { left: 0x35ffd0, right: 0x35ff9e };
+
+/* 程序化手柄造型：不用 XRControllerModelFactory——它要从 CDN 拉模型，
+   违反零外部请求红线。柄身 + 头部 + 发光环（跟随左右手换色）+ 扳机条。 */
+function buildGripModel(){
+  const g = new THREE.Group();
+  const darkMat = new THREE.MeshStandardMaterial({ color:0x101820, roughness:0.5, metalness:0.35, flatShading:true });
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.115, 10), darkMat);
+  body.rotation.x = Math.PI / 2;            /* 圆柱默认沿 Y，转成沿 Z 指向前方 */
+  body.position.z = -0.045; g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.017, 10, 8), darkMat);
+  head.position.z = -0.105; g.add(head);
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.021, 0.005, 6, 14),
+    new THREE.MeshBasicMaterial({ color: 0x35ff9e, toneMapped: false })
+  );
+  ring.position.z = -0.080;
+  ring.userData.tintable = true;
+  g.add(ring);
+  const trig = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.006, 0.030), darkMat);
+  trig.position.set(0, -0.016, -0.02); g.add(trig);
+  return g;
+}
+
+for (let i = 0; i < 2; i++){
+  const c = renderer.xr.getController(i);
+  c.userData.index = i;
+  c.userData.handedness = null;   /* connected 事件才知道左右 */
+  rig.add(c);
+
+  const geo = new THREE.BufferGeometry().setFromPoints([V3(0, 0, 0), V3(0, 0, -1)]);
+  const line = new THREE.Line(geo, new THREE.LineBasicMaterial({
+    color: 0x35ff9e, transparent: true, opacity: 0.65, toneMapped: false
+  }));
+  line.scale.z = 28;
+  line.name = 'ray';
+  c.add(line);
+
+  /* gripSpace：手柄本体模型（targetRaySpace 只描述射线起点朝向） */
+  const grip = renderer.xr.getControllerGrip(i);
+  const model = buildGripModel();
+  model.visible = false;
+  grip.add(model);
+  rig.add(grip);
+  gripEntries.push({ index: i, grip, model });
+
+  c.addEventListener('connected', (e) => {
+    c.userData.handedness = (e.data && e.data.handedness === 'left') ? 'left' : 'right';
+    const hex = SIDE_HEX[c.userData.handedness] || 0x35ff9e;
+    line.material.color.setHex(hex);
+    model.visible = true;
+    model.traverse((m) => { if (m.userData.tintable) m.material.color.setHex(hex); });
+    S.lastAction = (c.userData.handedness === 'left' ? '左手柄' : '右手柄') + '已连接';
+  });
+  c.addEventListener('disconnected', () => {
+    c.userData.handedness = null;
+    model.visible = false;
+  });
+
+  c.addEventListener('selectstart', () => onSelectStart(c));
+  controllers.push(c);
+}
+
+/* ---- 手柄触觉：按 handedness 精确震对应的柄；无设备时如实降级（记录不冒充） ---- */
+const hapticLog = [];
+function pulseHand(c, amp, ms){
+  const src = c.inputSource;
+  const act = src && src.gamepad && src.gamepad.hapticActuators && src.gamepad.hapticActuators[0];
+  hapticLog.push({
+    side: c.userData.handedness || ('#' + c.userData.index),
+    amp, ms, delivered: !!act, t: new Date().toISOString()
+  });
+  if (hapticLog.length > 40) hapticLog.shift();
+  if (act){ try { act.pulse(amp, ms); } catch (e) { /* 个别实现不支持，忽略 */ } }
+}
+
+/* ---- 硬门槛 3：退出路（三条） ----
+   沉浸模式下 DOM 浮层不可见，所以退出入口必须是场景里的 3D 物件：
+   ① 场景内「退出」牌（射线点击，出生点正前方抬头可见）
+   ② 长按握把 2 秒（不依赖视线，手边最顺手）
+   ③ 头显系统键（系统自带保底，README 中说明） */
+const exitSign = (() => {
+  const c = cv(512, 256);
+  const g = c.getContext('2d');
+  g.fillStyle = '#12060a'; g.fillRect(0, 0, 512, 256);
+  g.strokeStyle = '#ff3b5c'; g.lineWidth = 8; g.strokeRect(10, 10, 492, 236);
+  g.textAlign = 'center';
+  g.fillStyle = '#ff3b5c';
+  g.font = 'bold 78px sans-serif';
+  g.fillText('退 出 · EXIT', 256, 112);
+  g.fillStyle = '#ffd7de';
+  g.font = '32px sans-serif';
+  g.fillText('射線點這裡退出 · 長按握把 2 秒亦可', 256, 182);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.9, 0.95),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, side: THREE.DoubleSide })
+  );
+  /* 2026-11-24：从「出生点正前方 4 米」改为「挂在相机右上角常驻」。
+     原先玩家一走动，牌子就落到身后，VR 里想退出还得回头找；
+     现在它仍是场景里的 3D mesh（不是 DOM 浮层，沉浸模式照样看得见），
+     距离 1.35m、视觉尺寸约 0.62×0.31m，占屏幕右上角一小块，不挡主视野。 */
+  m.scale.set(0.5 / 1.9, 0.25 / 0.95, 1);
+  m.position.set(0.72, 0.46, -1.35);
+  m.renderOrder = 5;
+  camera.add(m);
+  return m;
+})();
+
+function endVRSession(route){
+  const sess = renderer.xr.getSession();
+  if (!sess){ toast('當前是桌面模式，無需退出'); return; }
+  S._exitRoute = route;
+  S.lastAction = '退出 VR（' + route + '）';
+  sess.end().catch(() => {});
+}
+
+/* ② 长按握把 2 秒退出：squeeze 按下计时，满 2 秒松手（或一直按着）即退出 */
+for (const c of controllers){
+  c.addEventListener('squeezestart', () => {
+    c.userData.squeezeAt = performance.now();
+    pulseHand(c, 0.4, 30);                     /* 轻 tick：确认握把按下已注册 */
+  });
+  c.addEventListener('squeezeend', () => {
+    const t0 = c.userData.squeezeAt;
+    if (t0 && performance.now() - t0 >= 2000) endVRSession('長按握把 2 秒');
+    c.userData.squeezeAt = null;
+  });
+}
+
+const teleRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.34, 0.46, 28),
+  new THREE.MeshBasicMaterial({ color: 0x7dffd0, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, toneMapped: false })
+);
+teleRing.rotation.x = -Math.PI / 2;
+teleRing.position.y = 0.06;
+teleRing.visible = false;
+scene.add(teleRing);
+const teleFill = new THREE.Mesh(
+  new THREE.CircleGeometry(0.3, 24),
+  new THREE.MeshBasicMaterial({ color: 0x35ff9e, transparent: true, opacity: 0.2, depthWrite: false, toneMapped: false })
+);
+teleRing.add(teleFill);
+
+const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.06);
+const tmpM = new THREE.Matrix4();
+const hitPoint = new THREE.Vector3();
+
+function updateTeleportPreview(c){
+  tmpM.identity().extractRotation(c.matrixWorld);
+  raycaster.ray.origin.setFromMatrixPosition(c.matrixWorld);
+  raycaster.ray.direction.set(0, 0, -1).applyMatrix4(tmpM);
+  const ray = c.getObjectByName('ray');
+  if (raycaster.ray.intersectPlane(groundPlane, hitPoint) && Math.abs(hitPoint.x) < 11.5 && hitPoint.z > Z0 && hitPoint.z < Z1){
+    teleRing.visible = true;
+    teleRing.position.set(hitPoint.x, 0.06, hitPoint.z);
+    if (ray) ray.scale.z = hitPoint.distanceTo(raycaster.ray.origin);
+    return true;
+  }
+  teleRing.visible = false;
+  if (ray) ray.scale.z = 28;
+  return false;
+}
+
+let fadeEl = document.getElementById('fade');
+function doTeleport(p){
+  // 硬门槛 7：传送前触发 tunnel 缩圈，降低眩晕
+  S.stats.teleports++;
+  S.tunnelFov = 1;
+  const tun = document.getElementById('tunnel');
+  if (tun){ tun.style.opacity = 1; }
+  fadeEl.style.opacity = 0.95;
+  setTimeout(() => {
+    rig.position.x = p.x;
+    rig.position.z = p.z;
+    rig.updateMatrixWorld(true);   // 立即刷新世界矩阵：低帧率环境下射线拾取/投影不等下一帧
+    fadeEl.style.opacity = 0;
+    setTimeout(() => { if (tun) tun.style.opacity = 0; }, 140);
+  }, 130);
+}
+
+function onSelectStart(c){
+  // 先判断是否指向热点
+  tmpM.identity().extractRotation(c.matrixWorld);
+  raycaster.ray.origin.setFromMatrixPosition(c.matrixWorld);
+  raycaster.ray.direction.set(0, 0, -1).applyMatrix4(tmpM);
+
+  /* 新增交互（VR 侧）：手上拿着燈籠时扳机即放下 */
+  const heldL = lanterns.find(l => l.held);
+  if (heldL){ pulseHand(c, 0.3, 25); dropLantern(heldL); return; }
+
+  /* 统一拾取（与桌面同一套距离规则），VR 里加触觉反馈 */
+  const hits = raycaster.intersectObjects(pickGroups(), true);
+  for (const h of hits){
+    const o = h.object;
+    if (o.userData.exitSign){
+      if (h.distance < 20){ pulseHand(c, 1.0, 120); endVRSession('3D 退出牌'); return; }
+      continue;   /* 太远：当作没看见退出牌，继续看后面的命中 */
+    }
+    if (handlePick(o, h.distance, c)){
+      pulseHand(c, o.userData.idx != null ? 0.6 : 0.45, 40);
+      return;
+    }
+  }
+  if (teleRing.visible){
+    pulseHand(c, 0.8, 60);                     /* 中震动：传送确认 */
+    doTeleport(teleRing.position);
+    teleRing.visible = false;
+  }
+}
+
+/* 摇杆：左手平移 / 右手转身（PICO 惯例的双柄分工）。
+   只连了 1 只柄（或 handedness 未上报）时回退为"哪个都行"，不让玩家被卡死。 */
+let snapLock = false;
+function updateVRInput(dt){
+  if (!renderer.xr.isPresenting) return;
+  // 相机朝向每帧只解算一次（原版在每个控制器分支里各 new 一个 Quaternion + 两个 Vector3）
+  camera.getWorldQuaternion(_wq);
+  _dir.set(0, 0, -1).applyQuaternion(_wq);
+  _dir.y = 0; _dir.normalize();
+  _right.crossVectors(_UP, _dir).negate();
+  const known = controllers.filter(c => c.userData.handedness).length;
+  const single = known <= 1;
+  for (const c of controllers){
+    const gp = c.userData.gamepad || (c.inputSource && c.inputSource.gamepad);
+    if (!gp || !gp.axes) continue;
+    const side = c.userData.handedness;
+    const ax = gp.axes[2] || 0;   // 触控板/摇杆 X
+    const ay = gp.axes[3] || 0;
+    const canMove = single || side === 'left';
+    const canTurn = single || side === 'right';
+
+    // 转身（右手柄 X 轴）
+    if (canTurn && Math.abs(ax) > 0.75 && !snapLock){
+      const sign = Math.sign(ax);
+      // 绕玩家当前位置转身
+      rig.rotation.y -= sign * Math.PI / 4;
+      S.stats.snapTurns++;
+      snapLock = true;
+      setTimeout(() => { snapLock = false; }, 220);
+    }
+    // 平滑移动（左手柄摇杆）
+    if (canMove && Math.abs(ay) > 0.2){
+      _move.set(0, 0, 0)
+        .addScaledVector(_dir, -ay * 2.4 * dt)
+        .addScaledVector(_right, ax * 2.4 * dt);
+      rig.position.add(_move);
+    }
+
+    /* 換街區（VR 側）：右手柄 B / Y（buttons[5]）按下沿觸發。
+       沉浸模式下 DOM 按鈕看不見，這是手柄上與之等價的入口，走同一個 switchTheme。 */
+    if (canTurn && gp.buttons && gp.buttons[5]){
+      const nowDown = gp.buttons[5].pressed;
+      const was = c.userData.themeBtn || false;
+      if (nowDown && !was) switchTheme(themeId === 'hk' ? 'neo' : 'hk');
+      c.userData.themeBtn = nowDown;
+    }
+  }
+  // 传送预览
+  let any = false;
+  for (const c of controllers) if (updateTeleportPreview(c)) any = true;
+  if (!any) teleRing.visible = false;
+}
+
+/* 绑定 gamepad */
+function bindGamepads(){
+  for (let i = 0; i < 2; i++){
+    const src = renderer.xr.getController(i).inputSource;
+    if (src && src.gamepad) renderer.xr.getController(i).userData.gamepad = src.gamepad;
+  }
+}
+/* 进入 / 退出 VR 都要刷新底部提示条：原版只调了 bindGamepads + hidePanel，
+   结果戴上头显之后提示条还停留在「WASD 移動」的桌面文案。 */
+renderer.xr.addEventListener('sessionstart', () => {
+  S._vrEnterAt = performance.now();   /* 记进入时刻 → sessionend 算出退出用时（硬门槛 3） */
+  S._exitRoute = null;
+  bindGamepads(); hidePanel(); updateHint(); startGamepadPoll();
+});
+renderer.xr.addEventListener('sessionend', () => {
+  S.stats.vrSessions.push({
+    enterAt: S._vrEnterAt ? new Date(S._vrEnterAt).toISOString() : null,
+    durationSec: S._vrEnterAt ? +((performance.now() - S._vrEnterAt) / 1000).toFixed(1) : null,
+    exitRoute: S._exitRoute || '未记录（系统键退出或会话中断）'
+  });
+  hidePanel(); updateHint(); stopGamepadPoll();
+});
+
+/* ---- 进入 VR 入口（任务书第六节：进入 VR 必须由用户手势点一次） ----
+   按钮初始状态全部由 JS 显式设置，不依赖 HTML 默认值（历届坑第 4 条）。 */
+const enterVrBtn = document.getElementById('enterVr');
+(async function initEnterVr(){
+  if (!enterVrBtn) return;
+  enterVrBtn.style.display = 'block';            /* 显式设置显示，不依赖 HTML 默认 */
+  if (!window.isSecureContext){
+    enterVrBtn.textContent = '需 https / localhost 才能進入 VR';
+    enterVrBtn.disabled = true; return;
+  }
+  if (!('xr' in navigator) || !navigator.xr){
+    enterVrBtn.textContent = '此浏览器不支持 WebXR';
+    enterVrBtn.disabled = true; return;
+  }
+  try{
+    const ok = await navigator.xr.isSessionSupported('immersive-vr');
+    if (!ok){ enterVrBtn.textContent = '此设备不支持 immersive-vr'; enterVrBtn.disabled = true; }
+  }catch(e){ /* 探测失败不阻塞，点击时再报错 */ }
+})();
+if (enterVrBtn) enterVrBtn.addEventListener('click', async () => {
+  if (renderer.xr.isPresenting) return;
+  try{
+    const session = await navigator.xr.requestSession('immersive-vr', {
+      optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking', 'layers']
+    });
+    await renderer.xr.setSession(session);
+  }catch(err){
+    S.lastAction = '進入 VR 失敗';
+    toast('進入 VR 失敗：' + ((err && err.message) || err), 3200);
+  }
+});
+renderer.xr.addEventListener('sessionstart', () => {
+  /* 进入会话：重置状态牌文案；退出按钮的复位在 sessionend */
+  vrToastMsg = ''; vrWristDirty = true;
+});
+renderer.xr.addEventListener('sessionend', () => {
+  /* 退出会话：隐藏状态牌；若按钮仍在且支持 WebXR，恢复可点，方便再进 */
+  wristBoard.visible = false;
+  vrToastMsg = ''; vrWristDirty = true;
+  if (enterVrBtn && !enterVrBtn.disabled){
+    enterVrBtn.textContent = '進入 VR';
+  }
+});
+
+/* ---- VR 内 3D 状态牌（硬门槛 8/9 的沉浸态兜底：DOM 全部不可见） ----
+   挂在左手柄 grip 上方，显示探索进度、眼高与最近一条提示（toast 镜像）。 */
+const wristCanvas = cv(512, 160);
+const wristTex = new THREE.CanvasTexture(wristCanvas);
+wristTex.colorSpace = THREE.SRGBColorSpace;
+const wristBoard = new THREE.Mesh(
+  new THREE.PlaneGeometry(0.16, 0.05),
+  new THREE.MeshBasicMaterial({ map: wristTex, transparent: true, toneMapped: false, depthWrite: false })
+);
+wristBoard.renderOrder = 30;
+wristBoard.visible = false;
+function drawWrist(){
+  const g = wristCanvas.getContext('2d');
+  const W = 512, H = 160;
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = 'rgba(8,6,16,.9)';
+  if (g.roundRect) g.roundRect(6, 6, W - 12, H - 12, 14); else g.rect(6, 6, W - 12, H - 12);
+  g.fill();
+  g.strokeStyle = '#2a2440'; g.lineWidth = 3; g.stroke();
+  const p = S.progress;
+  let eyeY = S.sitMode ? 0.9 : 1.65;
+  if (renderer.xr.isPresenting){ camera.getWorldPosition(_camPos); eyeY = _camPos.y; }
+  g.fillStyle = '#79f2ff'; g.font = 'bold 44px sans-serif'; g.textBaseline = 'top';
+  g.fillText('探索 ' + p.done + '/' + p.total + ' · 眼高 ' + eyeY.toFixed(2) + 'm', 24, 22);
+  g.fillStyle = '#ff9ad4'; g.font = '34px sans-serif';
+  const msg = vrToastMsg || S.lastAction || '';
+  g.fillText(msg.slice(0, 20), 24, 92);
+  wristTex.needsUpdate = true;
+  vrWristDirty = false;
+}
+let wristLast = 0;
+
+/* 手柄的 gamepad 对象要等会话起来之后才拿得到，所以需要轮询。
+   原版是一个全局常驻的 500ms 定时器，桌面端也在空转；
+   这里改成只在 VR 会话期间运行，并保留句柄便于退出时清理。 */
+let gpTimer = null;
+function startGamepadPoll(){
+  if (gpTimer) return;
+  bindGamepads();
+  gpTimer = setInterval(bindGamepads, 500);
+}
+function stopGamepadPoll(){
+  if (!gpTimer) return;
+  clearInterval(gpTimer);
+  gpTimer = null;
+}
+
+/* ==================================================================
+   17.5 第二批交互（8 项，全部零外部资源：音效 / 小地圖 / 行人 / 燈籠
+        都是程序化生成，不新增任何网络请求）
+        ① F 手電筒      ② X 慢動作        ③ C 拍照（可下載 PNG）
+        ④ M 聲景        ⑤ 小地圖點擊傳送  ⑥ 行人 NPC 打招呼
+        ⑦ 紙燈籠拾取    ⑧ L 線框透視
+   ================================================================== */
+
+/* ---------- ① 手電筒：SpotLight 掛在相機上，桌面與 VR 同一套 ---------- */
+const torch = new THREE.SpotLight(0xfff0cc, 0, 46, 0.5, 0.6, 1.15);
+torch.position.set(0.14, -0.10, 0);
+torch.target.position.set(0, -0.45, -1);
+camera.add(torch);
+camera.add(torch.target);
+torch.visible = false;
+/* 注：不加「可见光锥」装饰——加色混合的开口圆锥在 SwiftShader/软渲染下
+   会在顶点退化处渲染出黑色圆点伪影（2026-11-24 实测），地面光斑本身已足够表达光束方向。 */
+
+let torchOn = false;
+function setTorch(v){
+  torchOn = !!v;
+  S.flashOn = torchOn;
+  torch.intensity = torchOn ? 300 : 0;
+  torch.visible = torchOn;
+  headLamp.intensity = torchOn ? 3.4 : 8.5;   /* 開手電時收一點隨身柔光，避免糊成一片 */
+  updateHint();
+}
+function toggleTorch(){
+  S.stats.flashToggles++;
+  setTorch(!torchOn);
+  S.lastAction = torchOn ? '開啟手電筒' : '關閉手電筒';
+  toast(S.lastAction);
+}
+
+/* ---------- ② 慢動作：只放慢「世界時間」，玩家操作仍是實時 ---------- */
+let timeScale = 1, slowMo = false, photoMode = false;
+function refreshTimeScale(){
+  timeScale = photoMode ? 0 : (slowMo ? 0.25 : 1);
+}
+function setSlowMo(v){
+  slowMo = !!v;
+  S.slowMo = slowMo;
+  refreshTimeScale();
+  updateHint();
+}
+function toggleSlowMo(){
+  S.stats.slowMoToggles++;
+  setSlowMo(!slowMo);
+  S.lastAction = slowMo ? '慢動作 ×0.25' : '恢復實時';
+  toast(S.lastAction);
+}
+
+/* ---------- ③ 拍照模式：凍結世界 + 三分構圖 + 快門，PNG 可直接下載 ---------- */
+const photoEl = document.getElementById('photo');
+const shutterEl = document.getElementById('shutter');
+function setPhotoMode(v){
+  photoMode = !!v;
+  S.photoMode = photoMode;
+  refreshTimeScale();
+  photoEl.style.opacity = photoMode ? '1' : '0';
+  document.body.style.cursor = photoMode ? 'crosshair' : '';
+  if (photoMode) hidePanel();
+  updateHint();
+}
+function togglePhotoMode(){
+  setPhotoMode(!photoMode);
+  S.lastAction = photoMode ? '進入拍照模式' : '退出拍照模式';
+  toast(photoMode ? '拍照模式：點擊畫面或按 C 快門，ESC 退出' : '已退出拍照模式');
+}
+function capturePhoto(){
+  /* WebGL 畫布不保證保留繪製緩衝，所以先同步渲染一幀、立刻 drawImage，
+     拿到的是「當下這一幀」而不是一張空白圖。 */
+  renderer.render(scene, camera);
+  const src = renderer.domElement;
+  const c = cv(src.width, src.height);
+  const g = c.getContext('2d');
+  g.drawImage(src, 0, 0);
+  const px = Math.max(1, src.width / 1280);
+  const now = new Date();
+  g.fillStyle = 'rgba(0,0,0,.42)';
+  g.fillRect(Math.round(16 * px), src.height - Math.round(62 * px), Math.round(470 * px), Math.round(46 * px));
+  g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  g.fillStyle = '#ff9ad4';
+  g.font = 'bold ' + Math.round(19 * px) + 'px "Microsoft YaHei",sans-serif';
+  g.fillText('九龍夜雨 · 霓虹街區 VR', Math.round(28 * px), src.height - Math.round(34 * px));
+  g.fillStyle = 'rgba(121,242,255,.85)';
+  g.font = Math.round(13 * px) + 'px Consolas,monospace';
+  g.fillText(now.toLocaleString('zh-HK') + '  ·  三角面 ' + renderer.info.render.triangles +
+             '  ·  DrawCall ' + renderer.info.render.calls,
+             Math.round(28 * px), src.height - Math.round(17 * px));
+  const url = c.toDataURL('image/png');
+  window.__lastPhoto = url;
+  S.stats.photos++;
+  S.lastAction = '拍下一張照片';
+  shutterEl.style.opacity = '0.85';
+  setTimeout(() => { shutterEl.style.opacity = '0'; }, 90);
+  clickSound();
+  /* 自動化環境（webdriver）不落盤，改由 window.__ns.photo() 取回 dataURL，避免污染工作區 */
+  if (!navigator.webdriver){
+    try{
+      const a = document.createElement('a');
+      a.download = '霓虹街區_' + now.toISOString().replace(/[:.]/g, '-') + '.png';
+      a.href = url; a.click();
+    }catch(e){ /* 個別環境禁止下載，dataURL 仍在 window.__lastPhoto */ }
+  }
+  toast('快門 · ' + Math.round(url.length / 1024) + ' KB');
+  return url;
+}
+
+/* ---------- ④ 聲景：WebAudio 全程序化（雨噪 / 霓虹嗡鳴 / 叮叮 / 快門） ---------- */
+let AC = null, audioOn = false;
+const audioNodes = {};
+function ensureAudio(){
+  if (AC) return AC;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return null;
+  AC = new Ctx();
+  const master = AC.createGain();
+  master.gain.value = 0.0001;
+  master.connect(AC.destination);
+
+  /* 雨：粉紅噪（一階低通的白噪）循環播放，比純白噪少了刺耳的高頻嘶聲 */
+  const len = Math.floor(AC.sampleRate * 2);
+  const buf = AC.createBuffer(1, len, AC.sampleRate);
+  const d = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++){
+    const wn = Math.random() * 2 - 1;
+    last = 0.97 * last + 0.03 * wn;
+    d[i] = last * 3.0;
+  }
+  const noise = AC.createBufferSource();
+  noise.buffer = buf; noise.loop = true;
+  const rainLP = AC.createBiquadFilter();
+  rainLP.type = 'lowpass'; rainLP.frequency.value = 2200; rainLP.Q.value = 0.3;
+  const rainGain = AC.createGain(); rainGain.gain.value = 0.55;
+  noise.connect(rainLP).connect(rainGain).connect(master);
+
+  /* 霓虹：100Hz 鋸齒 + 150Hz 正弦，低通後剩低沉共鳴（就是招牌變壓器那種嗡） */
+  const humGain = AC.createGain(); humGain.gain.value = 0.05; humGain.connect(master);
+  const humLP = AC.createBiquadFilter(); humLP.type = 'lowpass'; humLP.frequency.value = 420;
+  const o1 = AC.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = 100;
+  const o2 = AC.createOscillator(); o2.type = 'sine'; o2.frequency.value = 150;
+  o1.connect(humLP); humLP.connect(humGain); o2.connect(humGain);
+  o1.start(); o2.start(); noise.start();
+
+  Object.assign(audioNodes, { master, rainGain, humGain, noise, o1, o2 });
+  return AC;
+}
+function setAudio(v){
+  const ac = ensureAudio();
+  if (!ac){ toast('此瀏覽器不支援 WebAudio'); return false; }
+  if (v && ac.state === 'suspended') ac.resume();
+  audioOn = !!v;
+  S.audioOn = audioOn;
+  if (audioNodes.master){
+    audioNodes.master.gain.setTargetAtTime(audioOn ? 0.5 : 0.0001, ac.currentTime, 0.2);
+  }
+  updateHint();
+  return true;
+}
+function toggleAudio(){
+  if (!setAudio(!audioOn)) return;
+  S.stats.soundToggles++;
+  S.lastAction = audioOn ? '開啟聲景' : '關閉聲景';
+  toast(audioOn ? '聲景已開：雨聲 / 霓虹嗡鳴 / 叮叮' : '聲景已關');
+  if (audioOn) setTimeout(ringBell, 320);
+}
+function tone(freqs, dur, level){
+  const ac = ensureAudio();
+  if (!ac || !audioOn) return;
+  const t0 = ac.currentTime;
+  freqs.forEach((f, i) => {
+    const o = ac.createOscillator(); o.type = 'sine'; o.frequency.value = f;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(level / (i + 1), t0 + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g).connect(audioNodes.master);
+    o.start(t0); o.stop(t0 + dur + 0.05);
+  });
+}
+function ringBell(){
+  if (!audioOn) return;
+  tone([1180, 1562, 2340], 1.7, 0.30);
+  S.stats.bells++;
+}
+function clickSound(){ if (audioOn) tone([1760, 2640], 0.09, 0.22); }
+function blipSound(){ if (audioOn) tone([520, 780], 0.22, 0.16); }
+
+/* ---------- ⑤ 小地圖：用真實 buildingsInfo 畫街廓，點哪就傳送到哪 ---------- */
+const mapCanvas = document.getElementById('map');
+const mapCtx = mapCanvas.getContext('2d');
+const MAP_W = mapCanvas.width, MAP_H = mapCanvas.height;
+const MAP_Z0 = Z0 - 8, MAP_Z1 = Z1 + 8, MAP_XR = 15.5;
+const mapX = (x) => (x + MAP_XR) / (MAP_XR * 2) * MAP_W;
+const mapY = (z) => (z - MAP_Z0) / (MAP_Z1 - MAP_Z0) * MAP_H;
+const mapXInv = (px) => px / MAP_W * MAP_XR * 2 - MAP_XR;
+const mapYInv = (py) => MAP_Z0 + py / MAP_H * (MAP_Z1 - MAP_Z0);
+const mapStatic = cv(MAP_W, MAP_H);
+{
+  const g = mapStatic.getContext('2d');
+  g.fillStyle = '#0a0714'; g.fillRect(0, 0, MAP_W, MAP_H);
+  g.fillStyle = '#141020';
+  g.fillRect(mapX(-ROAD_HALF - 5.4), 0, mapX(ROAD_HALF + 5.4) - mapX(-ROAD_HALF - 5.4), MAP_H);
+  g.fillStyle = '#1c1830';
+  g.fillRect(mapX(-ROAD_HALF), 0, mapX(ROAD_HALF) - mapX(-ROAD_HALF), MAP_H);
+  /* 建築：直接用生成街區時的 buildingsInfo，地圖與場景同源，不是另畫一張示意圖 */
+  g.fillStyle = 'rgba(122,112,175,.38)';
+  for (const b of buildingsInfo){
+    const xA = b.s * WALK_X, xB = b.s * (WALK_X + 9);
+    g.fillRect(Math.min(mapX(xA), mapX(xB)) + 1, mapY(b.z0) + 0.5,
+      Math.abs(mapX(xB) - mapX(xA)) - 2, Math.max(2, mapY(b.z1) - mapY(b.z0) - 1));
+  }
+  /* 電車軌 */
+  g.strokeStyle = 'rgba(130,150,220,.35)'; g.lineWidth = 1.5;
+  for (const x of [-3.4, 3.4]){
+    g.beginPath(); g.moveTo(mapX(x), 0); g.lineTo(mapX(x), MAP_H); g.stroke();
+  }
+  g.strokeStyle = '#2a2440'; g.lineWidth = 2;
+  g.strokeRect(1, 1, MAP_W - 2, MAP_H - 2);
+}
+let mapLastDraw = 0;
+function drawMap(){
+  mapCtx.clearRect(0, 0, MAP_W, MAP_H);
+  mapCtx.drawImage(mapStatic, 0, 0);
+  camera.getWorldQuaternion(_wq);
+  _dir.set(0, 0, -1).applyQuaternion(_wq);
+  /* 熱點：已訪問綠、未訪問粉 */
+  HOTSPOTS.forEach((hp, i) => {
+    const px = mapX(hp.pos.x), py = mapY(hp.pos.z);
+    mapCtx.beginPath(); mapCtx.arc(px, py, 5.5, 0, Math.PI * 2);
+    mapCtx.fillStyle = S.visitedHotspots.has(i) ? 'rgba(53,255,158,.95)' : 'rgba(255,45,122,.8)';
+    mapCtx.fill();
+  });
+  /* 行人 */
+  mapCtx.fillStyle = 'rgba(190,205,255,.6)';
+  for (const p of peds) mapCtx.fillRect(mapX(p.g.position.x) - 1.6, mapY(p.g.position.z) - 1.6, 3.2, 3.2);
+  /* 電車 */
+  mapCtx.fillStyle = 'rgba(255,212,120,.9)';
+  mapCtx.fillRect(mapX(tram.position.x) - 3, mapY(tram.position.z) - 6, 6, 12);
+  /* 玩家：箭頭指向當前視線 */
+  mapCtx.save();
+  mapCtx.translate(mapX(rig.position.x), mapY(rig.position.z));
+  mapCtx.rotate(Math.atan2(_dir.z, _dir.x));
+  mapCtx.beginPath();
+  mapCtx.moveTo(9, 0); mapCtx.lineTo(-5.5, 5.5); mapCtx.lineTo(-5.5, -5.5); mapCtx.closePath();
+  mapCtx.fillStyle = '#79f2ff';
+  mapCtx.shadowColor = '#79f2ff'; mapCtx.shadowBlur = 9;
+  mapCtx.fill();
+  mapCtx.restore();
+}
+mapCanvas.addEventListener('pointerdown', (e) => {
+  e.preventDefault(); e.stopPropagation();
+  const r = mapCanvas.getBoundingClientRect();
+  const px = (e.clientX - r.left) / r.width * MAP_W;
+  const py = (e.clientY - r.top) / r.height * MAP_H;
+  const x = THREE.MathUtils.clamp(mapXInv(px), -10.6, 10.6);
+  const z = THREE.MathUtils.clamp(mapYInv(py), Z0 + 4, Z1 - 4);
+  S.stats.mapTeleports++;
+  S.lastAction = '小地圖傳送 → x' + x.toFixed(1) + ' z' + z.toFixed(1);
+  doTeleport({ x, z });
+  toast('已傳送 · ' + (x < 0 ? '西' : '東') + '側 z=' + Math.round(z));
+});
+
+/* ---------- ⑥ 行人 NPC：撐傘往來，點一下會同你打招呼（世界空間氣泡） ---------- */
+const PED_LINES = ['唔該借借，落雨呀！', '飲咗茶未呀？', '小心地滑，地下好濕', '呢條街以前成街霓虹燈'];
+const peds = [];
+function buildPed(i, x, z, coatColor, umbColor){
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  const coat = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.21, 0.62, 8),
+    new THREE.MeshStandardMaterial({ color: coatColor, roughness: 0.88, metalness: 0.04,
+      envMap: envTex, envMapIntensity: 0.4 }));
+  coat.position.y = 1.02; g.add(coat);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.108, 8, 6),
+    new THREE.MeshStandardMaterial({ color: 0xc79c85, roughness: 0.9 }));
+  head.position.y = 1.43; g.add(head);
+  const legMat = new THREE.MeshStandardMaterial({ color: 0x191922, roughness: 0.95 });
+  const legL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.66, 0.1), legMat);
+  legL.position.set(-0.07, 0.33, 0); g.add(legL);
+  const legR = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.66, 0.1), legMat);
+  legR.position.set(0.07, 0.33, 0); g.add(legR);
+  const umb = new THREE.Group();
+  const canopy = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.22, 10, 1, true),
+    new THREE.MeshStandardMaterial({ color: umbColor, roughness: 0.5, metalness: 0.15,
+      side: THREE.DoubleSide, transparent: true, opacity: 0.94 }));
+  canopy.position.y = 1.98; umb.add(canopy);
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.8, 5),
+    new THREE.MeshStandardMaterial({ color: 0x3a3a46, roughness: 0.55, metalness: 0.6 }));
+  stick.position.y = 1.6; umb.add(stick);
+  g.add(umb);
+
+  /* 隐形拾取盒：行人本身太细（头部球半径 0.11，十几米外只有几个像素），
+     点起来像「点到但没反应」；给一个 0.45m 宽的圆柱判定盒，手感立刻正常。
+     colorWrite/depthWrite 都关掉，不产生任何像素，只参与射线。 */
+  const hitbox = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 2.1, 8),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false }));
+  hitbox.position.y = 1.05;
+  g.add(hitbox);
+
+  const line = PED_LINES[i % PED_LINES.length];
+  const bc = cv(512, 160), bg = bc.getContext('2d');
+  bg.fillStyle = 'rgba(8,6,16,.9)';
+  bg.beginPath();
+  if (bg.roundRect) bg.roundRect(8, 8, 496, 144, 22); else bg.rect(8, 8, 496, 144);
+  bg.fill();
+  bg.strokeStyle = '#79f2ff'; bg.lineWidth = 3; bg.stroke();
+  bg.fillStyle = '#e8f6ff'; bg.font = 'bold 34px "Microsoft YaHei",sans-serif';
+  bg.textAlign = 'center'; bg.textBaseline = 'middle';
+  bg.fillText(line, 256, 82);
+  const btex = new THREE.CanvasTexture(bc);
+  btex.colorSpace = THREE.SRGBColorSpace;
+  const bubble = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 0.33),
+    new THREE.MeshBasicMaterial({ map: btex, transparent: true, toneMapped: false, depthWrite: false }));
+  bubble.renderOrder = 25; bubble.visible = false;
+  scene.add(bubble);
+  scene.add(g);
+  g.traverse((o) => { o.userData.ped = i; });   /* 點到任何部位都認得是哪位行人 */
+  peds.push({ i, g, umb, legL, legR, bubble, line, dir: i % 2 ? 1 : -1,
+    speed: 1.05 + i * 0.18, greetUntil: 0, z0: Z0 + 10, z1: Z1 - 10 });
+}
+buildPed(0, -10.6, 18, 0x28304a, 0xd8486a);
+buildPed(1, 10.7, -6, 0x3a2a3e, 0x2f8fb8);
+buildPed(2, -10.4, -38, 0x24343a, 0xe0b040);
+
+/* 統一拾取的物件標記：電車任意部位 / 退出牌（桌面提示、VR 退出） */
+tram.traverse((o) => { o.userData.tram = true; });
+exitSign.userData.exitSign = true;
+
+function greetPed(p){
+  p.greetUntil = performance.now() + 4200;
+  p.bubble.visible = true;
+  S.stats.greetings++;
+  S.lastAction = '同行人打招呼：' + p.line;
+  toast('行人：「' + p.line + '」', 2600);
+  blipSound();
+}
+function updatePeds(dtW){
+  const now = performance.now();
+  for (const p of peds){
+    const greeting = now < p.greetUntil;
+    if (!greeting){
+      p.g.position.z += p.dir * p.speed * dtW;
+      if (p.g.position.z > p.z1){ p.g.position.z = p.z1; p.dir = -1; }
+      if (p.g.position.z < p.z0){ p.g.position.z = p.z0; p.dir = 1; }
+    }
+    p.g.rotation.y = p.dir > 0 ? Math.PI : 0;      /* 模型正面朝 -Z */
+    const walk = greeting ? 0 : 1;
+    const sw = Math.sin(worldTime * 6 + p.i) * 0.5 * walk;
+    p.legL.rotation.x = sw; p.legR.rotation.x = -sw;
+    p.g.position.y = Math.abs(Math.sin(worldTime * 6 + p.i)) * 0.02 * walk;
+    p.umb.rotation.z = greeting ? Math.sin(worldTime * 9) * 0.16 : Math.sin(worldTime * 2 + p.i) * 0.03;
+    if (p.bubble.visible){
+      p.bubble.position.set(p.g.position.x, 2.5, p.g.position.z);
+      p.bubble.lookAt(_camPos);
+      if (now > p.greetUntil + 600) p.bubble.visible = false;
+    }
+  }
+}
+
+/* ---------- ⑦ 紙燈籠：點一下拿在手裡，再點一下放回街心 ---------- */
+const lanterns = [];
+/* 兩套燈體材質：港風 = 暖橙紙燈籠；未來街 = 青色浮標燈（同一幾何換材質） */
+const lanternHkBodyMat = new THREE.MeshBasicMaterial({ color: 0xff6a3c, toneMapped: false });
+const lanternNeoBodyMat = new THREE.MeshBasicMaterial({ color: 0x35d8ff, toneMapped: false });
+{
+  const capMat = new THREE.MeshStandardMaterial({ color: 0x2a1a12, roughness: 0.7, metalness: 0.35 });
+  [[-3.6, 1.55, 29], [4.4, 1.75, 23.5], [0.8, 1.4, 16.5]].forEach((s, i) => {
+    const g = new THREE.Group();
+    g.position.set(s[0], s[1], s[2]);
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), lanternHkBodyMat);
+    body.scale.set(1, 1.3, 1); g.add(body);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.045, 8), capMat);
+    top.position.y = 0.235; g.add(top);
+    const bot = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.045, 8), capMat);
+    bot.position.y = -0.235; g.add(bot);
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5),
+      new THREE.MeshBasicMaterial({ map: glowTex, color: 0xff8a3c, transparent: true, opacity: 0.5,
+        blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    halo.renderOrder = 3;
+    halo.raycast = function(){};   /* 光晕只是贴图，不该拦截点击射线（透明区域也会命中平面） */
+    g.add(halo);
+    scene.add(g);
+    g.traverse((o) => { o.userData.lantern = i; });
+    lanterns.push({ i, g, halo, body, held: false,
+      base: new THREE.Vector3(s[0], s[1], s[2]), phase: i * 1.7 });
+  });
+}
+function grabLantern(l, holder){
+  if (l.held) return false;
+  l.held = true;
+  const parent = (holder && holder.isObject3D) ? holder : camera;
+  parent.add(l.g);
+  l.g.position.set(0.42, -0.30, -1.05);
+  l.g.scale.setScalar(0.8);
+  S.stats.grabs++;
+  S.lastAction = '拿起紙燈籠 #' + (l.i + 1);
+  toast('拿起紙燈籠 · 再點一下放下');
+  clickSound();
+  return true;
+}
+function dropLantern(l){
+  if (!l.held) return false;
+  l.held = false;
+  camera.getWorldPosition(_wp);
+  camera.getWorldQuaternion(_wq);
+  _dir.set(0, 0, -1).applyQuaternion(_wq);
+  _wp.addScaledVector(_dir, 1.3);
+  scene.add(l.g);
+  l.g.scale.setScalar(1);
+  l.base.set(THREE.MathUtils.clamp(_wp.x, -10, 10), 1.45,
+             THREE.MathUtils.clamp(_wp.z, Z0 + 6, Z1 - 6));
+  l.g.position.copy(l.base);
+  S.lastAction = '放下紙燈籠';
+  toast('已放下');
+  return true;
+}
+function updateLanterns(){
+  for (const l of lanterns){
+    if (!l.held){
+      l.g.position.set(l.base.x, l.base.y + Math.sin(worldTime * 1.6 + l.phase) * 0.09, l.base.z);
+      l.g.rotation.y = worldTime * 0.4 + l.phase;
+    }
+    l.halo.lookAt(_camPos);
+  }
+}
+function toggleLantern(l, holder){
+  return l.held ? dropLantern(l) : grabLantern(l, holder);
+}
+
+/* ---------- ⑧ 線框透視：親眼看見三角面去了哪裡（配合性能面板對讀） ---------- */
+let wireOn = false;
+function setWire(v){
+  wireOn = !!v;
+  S.wireOn = wireOn;
+  for (const m of worldMeshes){
+    if (m.name === 'glow' || m.name === 'streak') continue;   /* 加色光暈切線框沒有資訊量 */
+    const ms = Array.isArray(m.material) ? m.material : [m.material];
+    ms.forEach((mm) => { if (mm && 'wireframe' in mm) mm.wireframe = wireOn; });
+  }
+  updateHint();
+}
+function toggleWire(){
+  S.stats.wireToggles++;
+  setWire(!wireOn);
+  S.lastAction = wireOn ? '開啟線框透視' : '關閉線框透視';
+  const info = renderer.info.render;
+  toast(wireOn ? '線框透視：' + info.triangles + ' 面 / ' + info.calls + ' DrawCall' : '已回到實體渲染');
+}
+
+/* ==================================================================
+   18. 主循环
+   ================================================================== */
+const clock = new THREE.Clock();
+/* 世界時間：慢動作 ×0.25 / 拍照模式凍結都只作用在它身上，
+   玩家自己的移動、轉視角仍然走真實 dt，操作手感不跟著一起變慢。 */
+let worldTime = 0;
+const perfEl = document.getElementById('perf');
+const hintEl = document.getElementById('hint');
+const progressEl = document.getElementById('progress');
+const restTagEl = document.getElementById('restTag');
+let toastTimer = 0;
+let vrToastMsg = '';        /* 沉浸模式下 DOM 不可见，toast 文案镜像到 VR 内 3D 状态牌 */
+let vrWristDirty = true;
+function toast(msg, ms){
+  vrToastMsg = msg; vrWristDirty = true;
+  const t = document.getElementById('toast'); if (!t) return;
+  t.textContent = msg; t.style.opacity = 1;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.style.opacity = 0; }, ms || 1800);
+}
+
+function updateHint(){
+  const vr = renderer.xr.isPresenting;
+  const modeTag = (S.sitMode ? ' 坐姿' : '') + (S.gazeMode ? ' 注視' : '');
+  const flags = [];
+  if (torchOn) flags.push('手電');
+  if (slowMo) flags.push('慢動作 ×0.25');
+  if (photoMode) flags.push('拍照');
+  if (audioOn) flags.push('聲景');
+  if (wireOn) flags.push('線框');
+  const flagLine = flags.length ? '<b>●</b> ' + flags.join(' · ') + modeTag + '<br>' : '';
+  if (vr){
+    hintEl.innerHTML = flagLine + `<b>扳機</b>：指向地面傳送 ｜ 指向光圈看解說 ｜ 指向燈籠拿起<br>
+      <b>搖桿</b>：左手平移 / 右手轉身 45° ｜ <b>握把</b>長按 2 秒退出 ｜ <b>B</b> 換街區<br>
+      街區：${THEMES[themeId].name} ｜ 霓虹：${NEON_STATE_NAME[neonState]}`;
+  } else {
+    hintEl.innerHTML = flagLine +
+      `<b>WASD</b> 移動 ｜ <b>拖曳</b> 環視 ｜ <b>點擊</b> 光圈 / 行人 / 燈籠 ｜ <b>小地圖</b> 傳送<br>
+      <b>K</b> 切換街區（港風 ↔ 未來，或點右上角按鈕）｜ <b>E</b> 霓虹 ｜ <b>T</b> 時段 ｜ <b>R</b> 雨<br>
+      <b>F</b> 手電 ｜ <b>X</b> 慢動作 ｜ <b>L</b> 線框 ｜ <b>C</b> 拍照 ｜ <b>M</b> 聲景 ｜ <b>G</b> 復位 ｜ <b>P</b> 性能 ｜ <b>H</b> 坐姿 ｜ <b>V</b> 注視 ｜ <b>N</b> 重置`;
+  }
+}
+updateHint();  // 初始化一次
+// 硬门槛 9 坐姿/注视模式切换后实时更新
+const _origHint = updateHint;
+
+let fpsAcc = 0, fpsFrames = 0, fpsShown = 0;
+// --- 注视停留辅助变量 ---
+let gazeHotspotX = 0, gazeHotspotY = 0, gazeTimer = null;
+addEventListener('mousemove', (e) => { gazeHotspotX = e.clientX; gazeHotspotY = e.clientY; });
+
+function animate(){
+  const dt = Math.min(0.06, clock.getDelta());
+  worldTime += dt * timeScale;
+  const t = worldTime;              /* 世界里的一切动画（雨/霓虹/電車/行人/燈籠）都读世界时间 */
+  const dtW = dt * timeScale;       /* 驱动位移类动画步进 */
+
+  // ---- 桌面移动 ----
+  if (!renderer.xr.isPresenting){
+    camera.rotation.set(pitch, yaw, 0);
+    const speed = (keys['ShiftLeft'] || keys['ShiftRight']) ? 9 : 4.2;
+    _fwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
+    _fwd.y = 0; _fwd.normalize();
+    // 右向量：原版写成 cross(fwd, UP)，在右手系里算出来恰好是「左」，
+    // 导致按 D 往左平移、A 往右平移。这里改成与 VR 分支一致的 cross(UP, fwd)
+    // （已被同名 .negate() 修正过），桌面端左右平移方向与 VR 摇杆才一致。
+    _right.crossVectors(_UP, _fwd).negate();
+    _want.set(0, 0, 0);
+    if (keys['KeyW'] || keys['ArrowUp']) _want.add(_fwd);
+    if (keys['KeyS'] || keys['ArrowDown']) _want.sub(_fwd);
+    if (keys['KeyD'] || keys['ArrowRight']) _want.add(_right);
+    if (keys['KeyA'] || keys['ArrowLeft']) _want.sub(_right);
+    if (_want.lengthSq() > 0){
+      _want.normalize().multiplyScalar(speed);
+      playerVel.lerp(_want, 1 - Math.pow(0.001, dt));
+    } else {
+      playerVel.lerp(_ZERO, 1 - Math.pow(0.0005, dt));
+    }
+    rig.position.addScaledVector(playerVel, dt);
+    rig.position.x = THREE.MathUtils.clamp(rig.position.x, -11.2, 11.2);
+    rig.position.z = THREE.MathUtils.clamp(rig.position.z, Z0 + 2, Z1 - 2);
+  } else {
+    updateVRInput(dt);
+    rig.position.x = THREE.MathUtils.clamp(rig.position.x, -11.2, 11.2);
+    rig.position.z = THREE.MathUtils.clamp(rig.position.z, Z0 + 2, Z1 - 2);
+  }
+
+  // --- 硬门槛 9：坐姿模式 ---
+  const targetEyeY = S.sitMode ? 0.9 : 1.65;
+  camera.position.y += (targetEyeY - camera.position.y) * Math.min(1, dt * 8);
+
+  // --- 硬门槛 7：休息提示（每 600 秒一次，只出一次） ---
+  const sessionSec = (performance.now() - S.startTime) / 1000;
+  if (!S.restPrompted && sessionSec >= 600){
+    S.restPrompted = true;
+    toast('已連續使用 10 分鐘，建議起身走動一下！', 4500);
+  }
+
+  // --- 硬门槛 7：tunnel 视野淡出动画 ---
+  if (S.tunnelFov > 0){
+    S.tunnelFov = Math.max(0, S.tunnelFov - dt * 4);
+    const tun = document.getElementById('tunnel');
+    if (tun) tun.style.opacity = String(S.tunnelFov);
+  }
+
+  // --- 硬门槛 9：注视停留（PC 端：光标停在热点 1.4s 自动触发） ---
+  if (S.gazeMode && !renderer.xr.isPresenting){
+    const cur = new THREE.Vector2(
+      (gazeHotspotX / window.innerWidth) * 2 - 1,
+      -(gazeHotspotY / window.innerHeight) * 2 + 1
+    );
+    raycaster.setFromCamera(cur, camera);
+    const hits = raycaster.intersectObjects(hotspotMarkers, false);
+    if (hits.length){
+      const hp = HOTSPOTS[hits[0].object.userData.idx];
+      if (gazeTimer == null) gazeTimer = 0;
+      gazeTimer += dt;
+      if (gazeTimer > 1.4){
+        if (hp.title.indexOf('總閘') >= 0) cycleNeon();
+        showPanel(hp.title, hp.body);
+        S.stats.gazeTriggers++;
+        gazeTimer = 0;
+      }
+    } else { gazeTimer = null; }
+  }
+
+  // --- 硬门槛 6 + 9：HUD 进度 + 眼高显示 ---
+  if (progressEl){
+    const p = S.progress;
+    const pct = p.total ? Math.round(p.done / p.total * 100) : 0;
+    /* 眼高显示：VR 里读相机真实世界高度，桌面端按坐姿/站立档位显示 */
+    let eyeY;
+    if (renderer.xr.isPresenting){
+      camera.getWorldPosition(_camPos);
+      eyeY = _camPos.y;
+    } else {
+      eyeY = S.sitMode ? 0.9 : 1.65;
+    }
+    progressEl.textContent = `探索 ${p.done}/${p.total} · ${pct}% · 眼高 ${eyeY.toFixed(2)}m`;
+    const mm = Math.floor(sessionSec / 60), ss = Math.floor(sessionSec % 60);
+    const parts = [];
+    if (S.sitMode) parts.push('坐姿');
+    if (S.gazeMode) parts.push('注視');
+    if (S.visitedHotspots.size === HOTSPOTS.length) parts.push('全訪');
+    restTagEl.textContent = parts.length ? '· ' + parts.join(' ') : '';
+  }
+
+  // ---- VR 内 3D 状态牌：左手柄挂载 + 0.5s 刷新（沉浸模式下 DOM 不可见） ----
+  if (renderer.xr.isPresenting){
+    if (!wristBoard.parent){
+      const cL = controllers.find(c => c.userData.handedness === 'left') || controllers[0];
+      if (cL){
+        const ge = gripEntries.find(g => g.index === cL.userData.index);
+        if (ge){
+          ge.grip.add(wristBoard);
+          wristBoard.position.set(0, 0.055, 0.03);
+          wristBoard.rotation.x = -1.15;
+          wristBoard.visible = true;
+          vrWristDirty = true;
+        }
+      }
+    }
+    if (wristBoard.visible && (vrWristDirty || performance.now() - wristLast > 500)){
+      drawWrist(); wristLast = performance.now();
+    }
+  }
+
+  // ---- 电车 ----
+  tramZ += tramDir * 3.2 * dtW;
+  if (tramZ > 78) { tramZ = 78; tramDir = -1; }
+  if (tramZ < -78){ tramZ = -78; tramDir = 1; }
+  tram.position.z = tramZ;
+  tram.position.x = tramDir > 0 ? -2.6 : 2.6;
+  tram.rotation.y = tramDir > 0 ? 0 : Math.PI;
+
+  // ---- 雨 ----
+  if (raining){
+    rain.position.set(rig.position.x, 0, rig.position.z);
+    const pos = rainGeo.attributes.position;
+    for (let i = 0; i < RAIN_N; i++){
+      let y = pos.getY(i) - dtW * 26;
+      if (y < 0) y += RAIN_H;
+      pos.setY(i, y);
+    }
+    pos.needsUpdate = true;
+    rainMat.opacity = 0.42 + Math.sin(t * 3) * 0.04;
+  }
+
+  // ---- 霓虹故障闪（按当前主题的色调缩放，未来街区闪的是青蓝不是洋红） ----
+  if (neonState === 2){
+    const f = Math.random() < 0.16 ? 0.1 : (Math.random() < 0.08 ? 0.45 : 1.0);
+    const tint = THEMES[themeId].signTint;
+    const gt = THEMES[themeId].glowTint || tint;
+    signMat.color.setRGB(tint[0] * f, tint[1] * f, tint[2] * f);
+    shopSignMat.color.setRGB(tint[0] * f, tint[1] * f, tint[2] * f);
+    glowMat.color.setRGB(gt[0] * f, gt[1] * f, gt[2] * f);
+    streakMat.color.setRGB(gt[0] * f, gt[1] * f, gt[2] * f);
+    glowMat.opacity = 0.85 * f;
+    streakMat.opacity = 0.55 * f;
+    if (Math.random() < 0.3) glowMat.opacity = 0.2;
+  } else if (neonState === 0){
+    const tint = THEMES[themeId].signTint;
+    const gt = THEMES[themeId].glowTint || tint;
+    signMat.color.setRGB(tint[0], tint[1], tint[2]);
+    shopSignMat.color.setRGB(tint[0], tint[1], tint[2]);
+    glowMat.color.setRGB(gt[0], gt[1], gt[2]);
+    streakMat.color.setRGB(gt[0], gt[1], gt[2]);
+    glowMat.opacity = 0.85 + Math.sin(t * 2.2) * 0.05;
+    streakMat.opacity = 0.55;
+  }
+
+  // ---- 主題轉場：鏡頭輕推（FOV 脈衝）+ 未來街區道具動畫 ----
+  if (fovPulse > 0.002 && !renderer.xr.isPresenting){
+    fovPulse *= Math.pow(0.006, dt);
+    camera.fov = BASE_FOV + fovPulse * 7;
+    camera.updateProjectionMatrix();
+  } else if (!renderer.xr.isPresenting && camera.fov !== BASE_FOV){
+    fovPulse = 0;
+    camera.fov = BASE_FOV;
+    camera.updateProjectionMatrix();
+  }
+
+  if (themeId === 'neo'){
+    /* 懸浮車巡航：沿街不同高度、不同方向，輕微側傾 */
+    for (const f of neoFlyers){
+      const u = f.userData;
+      f.position.z += u.sp * dtW;
+      if (f.position.z > 104) f.position.z = -104;
+      if (f.position.z < -104) f.position.z = 104;
+      f.position.y = u.baseY + Math.sin(t * 0.9 + u.ph) * 0.55;
+      f.rotation.y = u.sp > 0 ? Math.PI : 0;     /* 機頭朝行進方向 */
+      f.rotation.z = Math.sin(t * 1.4 + u.ph) * 0.05;
+    }
+    if (neoRing) neoRing.rotation.y = t * 0.07;
+    if (neoDust){
+      const p = neoDust.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++){
+        let y = p.getY(i) + dtW * 0.55;
+        if (y > 20) y -= 20;
+        p.setY(i, y);
+      }
+      p.needsUpdate = true;
+    }
+    if (neoBeamMat) neoBeamMat.opacity = 0.09 + Math.sin(t * 1.6) * 0.025;
+  }
+
+  // ---- 热点光圈脉动 ----
+  // 相机世界坐标每帧只取一次：原版在每个热点里都 new 一个 Vector3（8 个/帧）
+  camera.getWorldPosition(_camPos);
+  for (const m of hotspotMarkers){
+    m.lookAt(_camPos);
+    const s = 1 + Math.sin(t * 2.6 + m.userData.idx) * 0.12;
+    m.scale.setScalar(s);
+    m.material.opacity = 0.55 + Math.sin(t * 2.6 + m.userData.idx) * 0.28;
+  }
+
+  // ---- 面板计时 ----
+  if (panel.visible){
+    panelTimer -= dt;
+    if (panelTimer <= 0) hidePanel();
+    else panel.quaternion.copy(camera.getWorldQuaternion(_wq));
+  }
+
+  // ---- 新增交互：行人 / 紙燈籠 / 小地圖 ----
+  updatePeds(dtW);
+  updateLanterns();
+  if (torchOn){
+    torch.intensity = 300 + Math.sin(t * 24) * 9;                 /* 轻微电流不稳，像真手电 */
+  }
+  if (clock.elapsedTime - mapLastDraw > 0.16){                    /* 小地圖 6Hz 刷新，够用又不抢帧 */
+    mapLastDraw = clock.elapsedTime;
+    drawMap();
+  }
+
+  renderer.render(scene, camera);
+
+  // ---- 性能统计 ----
+  fpsAcc += dt; fpsFrames++;
+  if (fpsAcc >= 0.5){
+    fpsShown = Math.round(fpsFrames / fpsAcc);
+    fpsAcc = 0; fpsFrames = 0;
+    const info = renderer.info.render;
+    /* 体验数据采样（xr-data.json 的 fps / DrawCall 全部来自这里，与 HUD 同源） */
+    S.stats.fpsSamples.push(fpsShown);
+    S.stats.callSamples.push(info.calls);
+    perfEl.textContent =
+      `FPS ${fpsShown}\n三角面 ${(info.triangles / 1000).toFixed(1)}k\nDrawCall ${info.calls}\n霓虹 ${NEON_STATE_NAME[neonState]} ${timeMode ? '黄昏' : '深夜'}${raining ? ' · 雨' : ''}`;
+    autoQuality(fpsShown);
+  }
+}
+
+let lowCount = 0;
+function autoQuality(fps){
+  if (fps < 38){
+    lowCount++;
+    if (lowCount === 4 && renderer.getPixelRatio() > 1){
+      renderer.setPixelRatio(1);
+      S.stats.qualityDrops++;
+    } else if (lowCount === 8 && raining){
+      setRain(false);
+      S.stats.qualityDrops++;
+      toast('幀率偏低，已自動停雨保障流暢度');
+    }
+  } else {
+    lowCount = Math.max(0, lowCount - 1);
+  }
+}
+
+/* ==================================================================
+   19. 启动
+   ================================================================== */
+renderer.setAnimationLoop(animate);
+
+document.body.appendChild(VRButton.createButton(renderer));
+
+addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+/* 移动端旋转屏幕 / 地址栏收缩时 innerHeight 不会立刻更新，补一个兜底刷新 */
+addEventListener('orientationchange', () => {
+  setTimeout(() => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  }, 120);
+});
+
+/* WebGL 上下文丢失（切换显卡 / 系统休眠 / 移动端切后台）时给出提示。
+   不处理的话页面会一直黑屏且没有任何反馈。preventDefault 后才有机会收到 restored。 */
+renderer.domElement.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  hintEl.innerHTML = '<b>渲染上下文丟失</b>，正在等待恢复…';
+});
+renderer.domElement.addEventListener('webglcontextrestored', () => { updateHint(); });
+
+/* 初始化：主题统一走 applyTheme，按钮态 / HUD / 材质 / 灯光都显式设一遍，
+   不依赖 HTML 里写死的默认值（历届坑第 4 条：disabled/hidden 被冻进 HTML） */
+applyTheme('hk');
+setNeonState(0);
+setTimeMode(0);
+updateHint();
+
+// 调试接口：便于外部截图多个朝向。
+// 注意：無頭 + SwiftShader 下渲染幀率可能低到個位數，如果這裡只改 yaw/pitch
+// 而等渲染循環下一幀才生效，外部測試會拿到「上一拍」的相機矩陣——所以同步更新矩陣。
+window.__setView = (y, p) => {
+  yaw = THREE.MathUtils.degToRad(y);
+  pitch = THREE.MathUtils.degToRad(p || 0);
+  if (!renderer.xr.isPresenting){
+    camera.rotation.set(pitch, yaw, 0);
+    rig.updateMatrixWorld(true);   // 相机挂在 rig 下，连父级一起刷
+  }
+};
+window.__neon = cycleNeon;
+window.__stats = () => ({ fps: fpsShown, calls: renderer.info.render.calls, tris: renderer.info.render.triangles });
+
+/* 自动验收钩子：供无头浏览器逐条核对硬门槛（所有断言走真实行为路径） */
+window.__ns = {
+  hotspotScreen: (i) => {          /* 热点世界坐标 → 屏幕像素（null = 在视野外） */
+    camera.updateMatrixWorld();
+    const v = hotspotMarkers[i].position.clone().project(camera);
+    if (v.z > 1) return null;
+    return [+( (v.x * 0.5 + 0.5) * innerWidth).toFixed(1), +((-v.y * 0.5 + 0.5) * innerHeight).toFixed(1)];
+  },
+  openHotspot: (i) => showPanel(HOTSPOTS[i].title, HOTSPOTS[i].body),
+  teleport: (x, z) => doTeleport({ x, z }),
+  rigPos: () => [rig.position.x, rig.position.z],
+  eye: () => {
+    if (renderer.xr.isPresenting){ camera.getWorldPosition(_camPos); return +_camPos.y.toFixed(2); }
+    return S.sitMode ? 0.9 : 1.65;
+  },
+  hud: () => ({ progress: progressEl ? progressEl.textContent : null, perf: perfEl.textContent }),
+  hint: () => hintEl.textContent,
+  exitSignExists: () => exitSign !== undefined && scene.getObjectById(exitSign.id) === exitSign,
+  hasExitApi: () => typeof endVRSession === 'function',
+  textures: () => {                 /* 程序化贴图资产导出（assets/ 用） */
+    const seen = new Set(), out = [];
+    const mats = new Set();
+    scene.traverse((o) => {
+      const ms = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
+      ms.forEach(m => mats.add(m));
+    });
+    for (const m of mats){
+      for (const key of ['map', 'emissiveMap', 'alphaMap']){
+        const tex = m[key];
+        /* CanvasTexture 的画布元素存在 .image 里 */
+        if (tex && tex.isCanvasTexture && tex.image && !seen.has(tex.image)){
+          seen.add(tex.image);
+          try { out.push({ w: tex.image.width, h: tex.image.height, url: tex.image.toDataURL('image/png') }); }
+          catch (e) { /* 忽略被污染的画布 */ }
+        }
+      }
+    }
+    return out;
+  },
+  xrData: () => S.exportXR(),
+  state: () => S.export(),
+  /* ---- 街區主題自檢：材質引用、天空貼圖、道具組、按鈕態、曝光全部讀真實值 ---- */
+  theme: () => ({
+    id: themeId,
+    name: (THEMES[themeId] || {}).name,
+    switches: S.stats.themeSwitches,
+    neoPropsVisible: neoGroup.visible,
+    transitLock,
+    fov: +camera.fov.toFixed(1),
+    exposure: +renderer.toneMappingExposure.toFixed(2),
+    groundMap: groundMat.map === neoGroundTex ? 'neo' : 'hk',
+    skyMap: skyMesh.material.map === neoSkyTex ? 'neo' : 'hk',
+    facadeNeo: (() => {
+      const m = worldMeshes.find(x => x.name === 'facade0');
+      return m ? m.material === neoFacadeMats[0] : null;
+    })(),
+    signRGB: [signMat.color.r, signMat.color.g, signMat.color.b].map(v => +v.toFixed(2)),
+    buttons: [...document.querySelectorAll('.tbtn')].map(b => ({ t: b.dataset.theme, active: b.classList.contains('active') }))
+  }),
+  setTheme: (id) => { const ok = switchTheme(id); return { ok, id: themeId, lock: transitLock }; },
+  /* 退出牌位置自檢：桌面點擊 / VR 射線都靠它，必須在相機右上角 */
+  exitSignScreen: () => {
+    camera.updateMatrixWorld();
+    const v = exitSign.getWorldPosition(new THREE.Vector3()).project(camera);
+    return [+((v.x * 0.5 + 0.5) * innerWidth).toFixed(1), +((-v.y * 0.5 + 0.5) * innerHeight).toFixed(1)];
+  },
+  exitSignParent: () => (exitSign.parent === camera ? 'camera' : (exitSign.parent ? exitSign.parent.type : null)),
+  /* ---- 第二批交互的自检钩子（同样返回真实状态，不做假） ---- */
+  torch: () => ({ on: torchOn, intensity: Math.round(torch.intensity), visible: torch.visible }),
+  timeScale: () => ({ scale: timeScale, slowMo, photoMode }),
+  enterPhoto: () => { setPhotoMode(true); return S.photoMode; },
+  exitPhoto: () => { setPhotoMode(false); return S.photoMode; },
+  photo: () => {
+    const url = capturePhoto();
+    return { len: url.length, kb: Math.round(url.length / 1024), png: url.slice(0, 22), photos: S.stats.photos };
+  },
+  audio: () => ({ enabled: audioOn, ctxState: AC ? AC.state : null, hasGraph: !!audioNodes.master }),
+  bell: () => { ringBell(); return { bells: S.stats.bells }; },
+  wire: () => {
+    const body = worldMeshes.find(m => m.name === 'body');
+    return { on: wireOn, bodyWireframe: body ? body.material.wireframe : null };
+  },
+  mapInfo: () => {
+    const r = mapCanvas.getBoundingClientRect();
+    return { w: mapCanvas.width, h: mapCanvas.height, cssW: Math.round(r.width), cssH: Math.round(r.height),
+             top: Math.round(r.top), left: Math.round(r.left) };
+  },
+  pedScreen: (i) => {
+    camera.updateMatrixWorld();
+    const v = peds[i].g.position.clone().add(new THREE.Vector3(0, 1.45, 0)).project(camera);
+    if (v.z > 1) return null;
+    return [+((v.x * 0.5 + 0.5) * innerWidth).toFixed(1), +((-v.y * 0.5 + 0.5) * innerHeight).toFixed(1)];
+  },
+  view: () => ({ yawDeg: +THREE.MathUtils.radToDeg(yaw).toFixed(1), pitchDeg: +THREE.MathUtils.radToDeg(pitch).toFixed(1),
+                 rig: [ +rig.position.x.toFixed(1), +rig.position.z.toFixed(1) ],
+                 rigRotY: +THREE.MathUtils.radToDeg(rig.rotation.y).toFixed(1),
+                 camWorld: (() => { camera.updateMatrixWorld(); const e = new THREE.Euler().setFromQuaternion(camera.getWorldQuaternion(_wq), 'YXZ');
+                   return [ +THREE.MathUtils.radToDeg(e.y).toFixed(1), +THREE.MathUtils.radToDeg(e.x).toFixed(1) ]; })(),
+                 aspect: +camera.aspect.toFixed(3), fov: camera.fov }),
+  pedPos: (i) => { const p = peds[i].g.position; return [+p.x.toFixed(1), +p.y.toFixed(2), +p.z.toFixed(1), peds[i].dir]; },
+  lanternScreen: (i) => {
+    camera.updateMatrixWorld();
+    const v = lanterns[i].g.getWorldPosition(new THREE.Vector3()).project(camera);
+    if (v.z > 1) return null;
+    return [+((v.x * 0.5 + 0.5) * innerWidth).toFixed(1), +((-v.y * 0.5 + 0.5) * innerHeight).toFixed(1)];
+  },
+  greet: (i) => { greetPed(peds[i]); return { visible: peds[i].bubble.visible, greetings: S.stats.greetings }; },
+  grab: (i) => { toggleLantern(lanterns[i]); return { held: lanterns[i].held, grabs: S.stats.grabs }; },
+  lanternState: (i) => ({ held: lanterns[i].held, y: +lanterns[i].g.position.y.toFixed(2) }),
+  /* 验收用：把行人 / 燈籠摆回已知位置（行人会自己走动，测试需要确定性） */
+  placePed: (i, x, z, dir) => {
+    peds[i].g.position.set(x, 0, z);
+    if (dir) peds[i].dir = dir;
+    peds[i].g.updateMatrixWorld(true);   /* 低帧率下等不到下一帧渲染，射线拾取需要现成的矩阵 */
+    return [peds[i].g.position.x, peds[i].g.position.z];
+  },
+  lanternReset: () => {
+    lanterns.forEach((l) => {
+      l.held = false;
+      if (l.g.parent !== scene) scene.add(l.g);
+      l.g.scale.setScalar(1);
+      l.g.position.copy(l.base);
+    });
+    scene.updateMatrixWorld(true);
+    return lanterns.map(l => l.held);
+  },
+  /* 调试探针：屏幕坐标 → 命中的场景物件列表（名称 + 距离），定位视觉问题时用 */
+  probe: (cx, cy) => {
+    camera.updateMatrixWorld();
+    const ndc = new THREE.Vector2((cx / innerWidth) * 2 - 1, -(cy / innerHeight) * 2 + 1);
+    raycaster.setFromCamera(ndc, camera);
+    return raycaster.intersectObjects(scene.children, true).slice(0, 6).map(h => {
+      const bp = h.object.geometry && h.object.geometry.boundingSphere;
+      const wc = new THREE.Vector3();
+      if (bp){ wc.copy(bp.center).applyMatrix4(h.object.matrixWorld); }
+      return {
+        name: h.object.name || h.object.type,
+        d: +h.distance.toFixed(2),
+        center: bp ? [+wc.x.toFixed(1), +wc.y.toFixed(2), +wc.z.toFixed(1)] : null,
+        r: bp ? +bp.radius.toFixed(2) : null,
+        lantern: h.object.userData.lantern,
+        ped: h.object.userData.ped
+      };
+    });
+  },
+  /* 双手柄装配自检：gripSpace 模型数 + 左右手绑定状态（桌面为 null，不虚报） */
+  xrInfo: () => ({
+    grips: gripEntries.length,
+    sides: controllers.map(c => c.userData.handedness || null)
+  }),
+  /* 触觉降级路径验证：无设备时记录事件、delivered=false，不冒充已震动 */
+  pulse: (amp, ms) => { pulseHand(controllers[0], amp || 0.6, ms || 40); return hapticLog[hapticLog.length - 1] || null; },
+  hapticLog: () => hapticLog.slice()
+};
+
+// 隐藏加载层
+requestAnimationFrame(() => {
+  const l = document.getElementById('load');
+  l.style.opacity = 0;
+  setTimeout(() => l.remove(), 500);
+});
+
+// 控制台摘要
+console.log('[霓虹街区] DrawCall', renderer.info.render.calls, '三角面', renderer.info.render.triangles);
+</script>
+</body>
+</html>

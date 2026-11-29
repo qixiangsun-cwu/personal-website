@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>国潮·非遗文化虚拟展厅 · 230812037 厉舒婕</title>
+<style>
+  :root{ --ink:#171310; --red:#a8332a; --gold:#d9b26f; --cyan:#8fb6c4; --paper:#f3e8d6; }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(--paper);
+    font-family:"Microsoft YaHei","PingFang SC",sans-serif}
+  canvas{display:block}
+  #boot{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    background:var(--ink);color:var(--gold);font-size:18px;letter-spacing:2px;z-index:99}
+  #optbar{position:fixed;top:0;left:0;right:0;height:34px;display:flex;align-items:center;
+    justify-content:center;gap:14px;background:rgba(23,19,16,.86);border-bottom:1px solid rgba(217,178,111,.35);
+    font-size:12px;letter-spacing:1px;z-index:20}
+  #optbar b{color:var(--gold)}
+  #optbar a{color:var(--cyan);cursor:pointer;text-decoration:underline}
+  #hud{position:fixed;right:12px;bottom:12px;width:306px;max-height:62vh;overflow:auto;
+    background:rgba(23,19,16,.90);border:1px solid rgba(217,178,111,.45);border-radius:6px;
+    padding:10px 12px;font-size:12px;line-height:1.7;z-index:22}
+  #hud .hd{color:var(--gold);font-size:13px;font-weight:bold;border-bottom:1px solid rgba(217,178,111,.3);
+    padding-bottom:5px;margin-bottom:6px;letter-spacing:1px}
+  #hud .k{color:#a99a86;display:inline-block;width:104px}
+  #hud .v{color:var(--paper)}
+  #hud .warn{color:#ff9a86}
+  #hud .ok{color:#9fd8a4}
+  #hud .row{display:flex;gap:6px;margin-top:8px}
+  #hint{position:fixed;left:12px;bottom:12px;max-width:330px;background:rgba(23,19,16,.82);
+    border-left:3px solid var(--red);padding:8px 11px;font-size:11.5px;line-height:1.7;z-index:21;color:#d9cbb6}
+  #enter,#exit{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);
+    padding:14px 34px;font-size:17px;letter-spacing:3px;color:var(--paper);cursor:pointer;
+    background:linear-gradient(180deg,#b23a2e,#8c2a23);border:1px solid var(--gold);border-radius:4px;z-index:25}
+  #exit{display:none;background:linear-gradient(180deg,#4b4038,#2c2520)}
+  button.small{flex:1;padding:6px 4px;font-size:11.5px;color:var(--ink);background:var(--gold);
+    border:0;border-radius:3px;cursor:pointer}
+  button.small.alt{background:#6d5a44;color:var(--paper)}
+  #flash{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:26;
+    background:rgba(168,51,42,.92);border:1px solid var(--gold);padding:7px 16px;border-radius:3px;
+    font-size:13px;display:none}
+  #ixbar{position:fixed;left:12px;top:46px;width:326px;z-index:23;
+    background:rgba(23,19,16,.90);border:1px solid rgba(217,178,111,.45);border-radius:6px;
+    padding:9px 10px;font-size:11.5px;line-height:1.6}
+  #ixbar .hd{color:var(--gold);font-size:12px;font-weight:bold;margin-bottom:6px;letter-spacing:1px}
+  #ixbar .grid{display:flex;flex-wrap:wrap;gap:4px}
+  #ixbar button{flex:0 0 auto;min-width:70px;padding:4px 6px;font-size:11px;color:var(--ink);
+    background:var(--gold);border:0;border-radius:3px;cursor:pointer}
+  #ixbar button:hover{background:#f0d49a}
+  #ixbar .slider{display:flex;align-items:center;gap:6px;margin-top:7px;color:#d9cbb6}
+  #ixbar input[type=range]{flex:1}
+  #ixbar .note{margin-top:6px;color:#a99a86;font-size:10.5px}
+
+  /* ---- 桌面 HUD 布局与配色统一（11-23 审查修）----
+     问题：探针 HUD（右上 top:10）与共享内核注入的 PC 面板 #xrcfg（右上 top:64）
+     互相压住，#xrcfg 又与右下「工程面板」#hud 压住 —— 内核面板上那 8 个按钮
+     （移动范式 / 转向 / 隧道视野 / 坐姿 / 单手 / 注视停留 / 重置 / 导出）被两块
+     面板盖住点不到，等于舒适度与可访问性开关在桌面上够不着。
+     改法：探针挪到右上 optbar 之下；#xrcfg 挪到左栏（交互面板下方）；
+     键位提示挪到底部居中；三块面板统一成作品自己的墨金配色（原本是共享库的蓝青色）。
+     共享库 _xr_core.js 不改，只用 CSS 覆盖（!important 是因为它运行时才注入样式）。 */
+  #vr-probe-hud{
+    top:42px !important; right:12px !important; max-width:300px !important;
+    background:rgba(23,19,16,.92) !important;
+    border:1px solid rgba(217,178,111,.45) !important; border-radius:6px !important;
+    color:#f3e8d6 !important;
+    font-family:"Microsoft YaHei","PingFang SC",sans-serif !important;
+    box-shadow:none !important; backdrop-filter:none !important;
+  }
+  #vr-probe-hud b{ color:#d9b26f !important; }
+  #vr-probe-hud span{ color:#a99a86 !important; }
+  #xrcfg{
+    left:12px !important; right:auto !important; top:257px !important;
+    width:250px !important; max-height:calc(100vh - 290px) !important; overflow:auto !important;
+    background:rgba(23,19,16,.92) !important;
+    border:1px solid rgba(217,178,111,.45) !important; border-radius:6px !important;
+    color:#f3e8d6 !important;
+    font-family:"Microsoft YaHei","PingFang SC",sans-serif !important;
+  }
+  #xrcfg h4{ color:#d9b26f !important; }
+  #xrcfg button{
+    background:#8a6a3c !important; color:#f3e8d6 !important;
+    border:1px solid rgba(217,178,111,.5) !important; border-radius:3px !important;
+    margin:3px 0 !important; padding:6px 0 !important;
+  }
+  #xrcfg button:hover{ background:#a07d47 !important; }
+  #xrcfg .st{ color:#cbbda6 !important; }
+  #hint{
+    left:50% !important; transform:translateX(-50%) !important;
+    bottom:12px !important; max-width:560px !important;
+  }
+  /* 桌面端的「三层讲解」说明栏：3D 讲解面板是头显内 UI，桌面版读不到，
+     所以选中展品后把 what / how / why / 工艺史实 同步到这里。 */
+  #hintnar{margin-top:7px;border-top:1px solid rgba(217,178,111,.28);padding-top:6px;
+    max-height:186px;overflow:auto}
+  #hintnar:empty{display:none}
+  #hintnar .nr{font-size:11px;line-height:1.62;color:#cbbda6;margin-bottom:4px}
+  #hintnar .nr b{color:#d9b26f;margin-right:6px}
+  #hintnar .nr.cs{color:#a99a86}
+</style>
+</head>
+<body>
+<div id="boot">正在加载展厅…</div>
+<div id="optbar">
+  <span>《国潮·非遗文化虚拟展厅》 · 230812037 厉舒婕</span>
+  <span>本轮模式：<b id="optname">—</b></span>
+  <a id="optlink">切换改前 / 改后</a>
+</div>
+<div id="hud">
+  <div class="hd">工程面板 · 本轮读数</div>
+  <div id="hud-body">初始化中…</div>
+  <div class="row">
+    <button class="small" id="dump">导出本轮 JSON</button>
+    <button class="small alt" id="switchOpt">切换模式</button>
+  </div>
+</div>
+<div id="ixbar">
+  <div class="hd">交互面板 · 14 种（与头显内左上 3D 菜单等价）</div>
+  <div class="grid">
+    <button id="ixbtn_select">① 选择</button>
+    <button id="ixbtn_grab">② 抓取</button>
+    <button id="ixbtn_manipulate">③ 把玩</button>
+    <button id="ixbtn_hover">④ 讲解</button>
+    <button id="ixbtn_teleport">⑤ 传送</button>
+    <button id="ixbtn_locomotion">⑥ Snap</button>
+    <button id="ixbtn_menu">⑦ 菜单</button>
+    <button id="ixbtn_lightswitch">⑧ 灯光</button>
+    <button id="ixbtn_dougong">⑨ 拆解</button>
+    <button id="ixbtn_portal">⑩ 传送门</button>
+    <button id="ixbtn_slider">⑪ 光照</button>
+    <button id="ixbtn_fx">⑫ 特效</button>
+    <button id="ixbtn_audio">⑬ 讲解音</button>
+    <button id="ixbtn_photo">⑭ 拍照</button>
+  </div>
+  <div class="slider"><span>光照</span><input id="ixrange" type="range" min="0" max="100" value="42"><span>%</span></div>
+  <div class="note">未读数一律标【待核实】；讲解音不可用时自动降为文字面板。</div>
+</div>
+<div id="hint">
+  <b>桌面</b>：WASD 移动 · 拖动鼠标转头 · Q/E 转向 · 点展品选中 · 点空地传送 · 点展台或按 1—5 推进主流程<br>
+  <b>交互键</b>：G 抓取 · R 把玩 · L 灯光 · K 拆解 · T 导览 · F 特效 · M 讲解音 · P 拍照 · H 讲解 · , / . Snap 45° · [ / ] 光照<br>
+  <b>内核</b>：V 隧道 · B 移动范式 · N 转向范式 · Y 一键重置 · Shift+P 坐姿 · Shift+H 单手 · Shift+G 注视停留<br>
+  <b>VR</b>：抬头左上=交互菜单 6 按钮、右上=讲解面板；低头正下=探针(FPS/DrawCall/三角面)、左下=XR 工程面板、右下=「退出 VR」牌；也可用头显系统菜单退出
+  <div id="hintnar"></div>
+</div>
+<button id="enter">进入 VR</button>
+<button id="exit">退出 VR</button>
+<div id="flash"></div>
+
+<!-- 三个依赖全部本地同目录，零 CDN；r128 是 UMD，不能用 ESM import -->
+<script src="three.min.js"></script>
+<script src="_xr_core.js"></script>
+<script src="src/gallery.js"></script>
+<script src="assets/exhibits.js"></script>
+<script src="assets/narration.js"></script>
+<script src="src/interactions.js"></script>
+<script src="src/main.js"></script>
+<script src="vr-probe.js"></script>
+</body>
+</html>

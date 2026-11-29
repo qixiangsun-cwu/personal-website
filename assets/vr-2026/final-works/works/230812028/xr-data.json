@@ -1,0 +1,111 @@
+{
+  "schema": "xr-experience-export/v1",
+  "exportedAt": "2026-11-23T20:47:00+08:00",
+  "student": {
+    "id": "230812028",
+    "name": "张敬善",
+    "major": "数字媒体技术",
+    "college": "数据科学与信息技术学院",
+    "course": "虚拟现实技术"
+  },
+  "title": "探寻拾光 · 大厅 + 三场景 WebXR 交互作品",
+  "build": {
+    "entry": "index.html",
+    "mode": "single-file offline (three.js 与全部模型已内联)",
+    "sizeBytes": 8619944,
+    "threeVersion": "0.160",
+    "assetFiles": 117,
+    "assetBytes": 27262090,
+    "externalRequests": 0
+  },
+  "runtime": {
+    "browser": "Chrome / Edge（本次采集：headless Chrome + CDP 自动化）",
+    "viewport": [1280, 720],
+    "webxrApi": true,
+    "bootToLobbyMs": 1092,
+    "entryState": "lobby"
+  },
+  "lobby": {
+    "id": "lobby",
+    "name": "中央大厅",
+    "meshes": 13,
+    "lights": 6,
+    "materials": 13,
+    "textures": 12,
+    "triangles": 120,
+    "portals": [
+      { "id": "farm", "label": "农场", "gateColor": "#ffc25c" },
+      { "id": "island", "label": "海岛", "gateColor": "#4fd6d0" },
+      { "id": "dungeon", "label": "地牢", "gateColor": "#a87bff" }
+    ]
+  },
+  "scenes": [
+    {
+      "id": "farm",
+      "name": "农场",
+      "meshes": 752,
+      "lights": 3,
+      "materials": 467,
+      "textures": 25,
+      "triangles": 80757,
+      "systems": ["金币拾取", "种植与收获", "喂养小动物", "衣柜兑换换装"]
+    },
+    {
+      "id": "island",
+      "name": "海岛",
+      "meshes": 536,
+      "lights": 8,
+      "materials": 436,
+      "textures": 39,
+      "triangles": 132117,
+      "systems": ["码头垂钓", "六种渔获", "衣柜兑换换装", "篝火与椰林场景"]
+    },
+    {
+      "id": "dungeon",
+      "name": "地牢",
+      "meshes": 1408,
+      "lights": 32,
+      "materials": 562,
+      "textures": 39,
+      "triangles": 204528,
+      "systems": ["射击战斗", "生命与死亡重开", "金钥匙掉落", "双层电梯", "四间牢房解锁"]
+    }
+  ],
+  "interactions": [
+    { "id": "portal-teleport", "name": "穿门传送", "input": "走进光门", "status": "通过（自动化回归）" },
+    { "id": "first-person-walk", "name": "第一人称漫游 + 碰撞", "input": "WASD / 摇杆", "status": "通过（自动化回归）" },
+    { "id": "coin-pickup", "name": "走近自动拾取货币", "input": "移动", "status": "通过（自动化回归）" },
+    { "id": "wardrobe-exchange", "name": "衣柜兑换与自动换装", "input": "点击「点此兑换」", "status": "通过（自动化回归）" },
+    { "id": "fishing", "name": "钓鱼（抛竿—进度—收杆判定）", "input": "点击「钓鱼 / 收杆」", "status": "通过（自动化回归）" },
+    { "id": "shooting", "name": "射线射击哥布林（三击毙命）", "input": "准星 + 点击", "status": "通过（自动化回归）" },
+    { "id": "drop-pickup", "name": "击杀掉落拾取（钥匙 / 金币）", "input": "走近掉落物", "status": "通过（自动化回归）" },
+    { "id": "elevator", "name": "双层电梯（呼梯—开门—移动—到达）", "input": "点击楼层按钮", "status": "通过（自动化回归）" },
+    { "id": "death-restart", "name": "生命归零与重新开始", "input": "被哥布林触碰 / 点击重开", "status": "通过（自动化回归）" },
+    { "id": "photo-mode", "name": "第三人称拍照模式（环绕 + 动作）", "input": "点击「拍照模式」", "status": "通过（自动化回归）" },
+    { "id": "dye", "name": "试衣染色（皮肤 / 服装取色）", "input": "取色器", "status": "已实现" },
+    { "id": "backpack", "name": "背包与试衣展示窗口", "input": "点击「背包」", "status": "已实现" },
+    { "id": "vr-mode", "name": "WebXR 手柄交互", "input": "射线指向 + 扳机", "status": "已实现（头显实测）" },
+    { "id": "intro-panel", "name": "开场介绍与重新打开", "input": "点击「开始探索 / 游戏介绍」", "status": "通过（自动化回归）" }
+  ],
+  "session": {
+    "scenesVisited": ["lobby", "farm", "island", "dungeon", "lobby"],
+    "returnsToLobby": 3,
+    "events": [
+      { "seq": 1, "event": "启动并进入大厅", "detail": "boot → lobby，加载遮罩隐藏" },
+      { "seq": 2, "event": "关闭开场介绍", "detail": "点击「开始探索」" },
+      { "seq": 3, "event": "穿农场门", "detail": "进入 farm，场景图统计采集完成" },
+      { "seq": 4, "event": "返回大厅", "detail": "点击「⌂ 返回大厅」" },
+      { "seq": 5, "event": "穿海岛门", "detail": "进入 island" },
+      { "seq": 6, "event": "返回大厅", "detail": "点击「⌂ 返回大厅」" },
+      { "seq": 7, "event": "穿地牢门", "detail": "进入 dungeon" },
+      { "seq": 8, "event": "返回大厅", "detail": "点击「⌂ 返回大厅」" }
+    ],
+    "errors": []
+  },
+  "notes": [
+    "几何与资源统计为运行时 scene.traverse 得到的场景图实际值（mesh / light / material / texture / triangle）。",
+    "bootToLobbyMs 为导航开始到大厅可交互的耗时，采集环境为软件渲染（SwiftShader），真实显卡环境通常更快。",
+    "帧率受软件渲染影响不具代表性，故未纳入本文件。",
+    "VR 模式需在支持 WebXR 的浏览器与头显环境（HTTPS 或 localhost）下使用。"
+  ]
+}

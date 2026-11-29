@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VR 掐丝珐琅体验馆 · 非遗景泰蓝全景漫游</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --gold: #d9b25f; --ink: #101418; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif; }
+  #app { position: fixed; inset: 0; }
+  canvas { display: block; }
+
+  /* 加载页 */
+  #loading { position: fixed; inset: 0; background: radial-gradient(ellipse at center, #1d2a3a 0%, #0a0d12 100%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 100;
+    color: var(--gold); transition: opacity .8s; }
+  #loading h1 { font-size: 42px; letter-spacing: 12px; font-weight: 600; margin-bottom: 8px; }
+  #loading p { color: #8fa3b8; letter-spacing: 4px; margin-bottom: 36px; }
+  #loading .ring { width: 54px; height: 54px; border: 3px solid rgba(217,178,95,.25);
+    border-top-color: var(--gold); border-radius: 50%; animation: spin 1s linear infinite; }
+  #loading .tip { margin-top: 26px; font-size: 13px; color: #6d7f92; letter-spacing: 2px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* 顶部标题 */
+  #hud { position: fixed; top: 0; left: 0; right: 0; z-index: 20; pointer-events: none;
+    display: flex; align-items: center; justify-content: space-between; padding: 14px 22px; }
+  #brand { color: var(--gold); font-size: 17px; letter-spacing: 3px;
+    text-shadow: 0 1px 6px rgba(0,0,0,.8); }
+  #sceneName { color: #e9eef4; font-size: 22px; letter-spacing: 6px;
+    background: rgba(10,14,20,.45); border: 1px solid rgba(217,178,95,.45);
+    padding: 6px 22px; border-radius: 24px; backdrop-filter: blur(4px); }
+
+  /* 底部提示 */
+  #hint { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 20;
+    color: #b8c6d4; font-size: 13px; letter-spacing: 2px; background: rgba(10,14,20,.5);
+    padding: 7px 18px; border-radius: 18px; pointer-events: none; white-space: nowrap; }
+
+  /* 移动速度调节 */
+  #speedCtl { position: fixed; right: 22px; bottom: 16px; z-index: 21;
+    display: flex; align-items: center; gap: 8px;
+    background: rgba(10,14,20,.62); border: 1px solid rgba(217,178,95,.45);
+    border-radius: 16px; padding: 6px 14px; color: #d9c9a3; font-size: 12px; }
+  #speedCtl .sp-label { letter-spacing: 1px; }
+  #speedCtl input[type=range] { width: 110px; accent-color: #d9b25f; cursor: pointer; }
+  #speedVal { min-width: 58px; text-align: right; color: #f0d9a3; }
+
+  /* 讲解卡片 */
+  #cardModal { position: fixed; inset: 0; z-index: 40; display: none;
+    align-items: center; justify-content: center; background: rgba(4,6,10,.62); backdrop-filter: blur(3px); }
+  #cardModal.show { display: flex; }
+  #cardBox { width: min(680px, 92vw); max-height: 86vh; overflow: auto;
+    background: linear-gradient(160deg, #17222e, #0d141c);
+    border: 1px solid rgba(217,178,95,.55); border-radius: 16px; padding: 26px 30px;
+    box-shadow: 0 18px 60px rgba(0,0,0,.6); }
+  #cardBox h2 { color: var(--gold); font-size: 22px; letter-spacing: 3px; margin-bottom: 14px;
+    border-bottom: 1px solid rgba(217,178,95,.3); padding-bottom: 10px; }
+  #cardBox img { width: 100%; height: auto; display: block; border-radius: 10px;
+    margin-bottom: 14px; border: 1px solid rgba(255,255,255,.08); }
+  #cardBox p { color: #d5dde5; font-size: 15px; line-height: 1.9; letter-spacing: .5px; text-align: justify; }
+  #cardBtns { margin-top: 18px; display: flex; gap: 12px; }
+  .btn { cursor: pointer; border: 1px solid rgba(217,178,95,.6); color: var(--gold);
+    background: rgba(217,178,95,.08); padding: 9px 22px; border-radius: 22px; font-size: 14px;
+    letter-spacing: 2px; transition: all .2s; user-select: none; }
+  .btn:hover { background: rgba(217,178,95,.22); }
+  .btn.primary { background: var(--gold); color: #14202c; font-weight: bold; }
+  .btn.primary:hover { background: #e7c477; }
+
+  /* 制作面板 */
+  #craftPanel { position: fixed; inset: 0; z-index: 50; display: none;
+    align-items: center; justify-content: center; background: rgba(4,6,10,.7); backdrop-filter: blur(4px); }
+  #craftPanel.show { display: flex; }
+  #craftBox { width: min(920px, 94vw); max-height: 92vh; overflow: auto;
+    background: linear-gradient(160deg, #1a2532, #0d141c);
+    border: 1px solid rgba(217,178,95,.55); border-radius: 16px; padding: 22px 28px;
+    box-shadow: 0 18px 60px rgba(0,0,0,.6); }
+  #craftBox h2 { color: var(--gold); font-size: 20px; letter-spacing: 3px; margin-bottom: 4px; }
+  #craftSteps { display: flex; gap: 6px; margin: 12px 0 14px; }
+  .cstep { flex: 1; text-align: center; font-size: 13px; letter-spacing: 1px; color: #7f8ea0;
+    padding: 7px 0; border: 1px solid rgba(255,255,255,.1); border-radius: 8px; }
+  .cstep.active { color: var(--gold); border-color: rgba(217,178,95,.7);
+    background: rgba(217,178,95,.1); font-weight: bold; }
+  .cstep.done { color: #7fc79a; border-color: rgba(127,199,154,.5); }
+  #craftMain { display: flex; gap: 20px; }
+  #craftCanvasWrap { flex: 1.2; position: relative; }
+  #craftCanvasWrap canvas { width: 100%; border-radius: 12px; border: 1px solid rgba(255,255,255,.12);
+    cursor: crosshair; }
+  #craftSide { flex: 1; display: flex; flex-direction: column; gap: 12px; }
+  .panelTitle { color: #9fb0c0; font-size: 13px; letter-spacing: 2px; margin-bottom: 4px; }
+  #patternBtns, #colorBtns { display: flex; gap: 10px; flex-wrap: wrap; }
+  .optBtn { cursor: pointer; padding: 9px 18px; border-radius: 20px; font-size: 14px;
+    letter-spacing: 2px; color: #d5dde5; border: 1px solid rgba(255,255,255,.2);
+    background: rgba(255,255,255,.05); transition: all .15s; user-select: none; }
+  .optBtn.active { color: var(--gold); border-color: var(--gold); background: rgba(217,178,95,.15); }
+  #colorBtns .optBtn { padding: 9px 14px; }
+  #colorBtns .dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%;
+    margin-right: 7px; vertical-align: -2px; border: 1px solid rgba(255,255,255,.4); }
+  .refImg { width: 100%; height: auto; display: block; border-radius: 10px; border: 1px solid rgba(255,255,255,.12); }
+  #craftDesc { color: #c3cedb; font-size: 13.5px; line-height: 1.8; }
+  #craftBtns { display: flex; justify-content: flex-end; gap: 12px; margin-top: 16px; }
+  #narrationText { color: var(--gold); font-size: 13px; letter-spacing: 1px; min-height: 20px; }
+
+  /* 场景切换淡入淡出 */
+  #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none;
+    z-index: 30; transition: opacity .35s; }
+
+  /* toast */
+  #toast { position: fixed; top: 76px; left: 50%; transform: translateX(-50%); z-index: 60;
+    background: rgba(217,178,95,.92); color: #14202c; font-size: 14px; letter-spacing: 2px;
+    padding: 9px 24px; border-radius: 22px; opacity: 0; transition: opacity .4s; pointer-events: none; }
+
+  /* VR 按钮 */
+  #vrBtnWrap { position: fixed; bottom: 52px; right: 22px; z-index: 25; }
+  #vrBtnWrap button { cursor: pointer; font-family: inherit; letter-spacing: 2px;
+    background: rgba(217,178,95,.9); color: #14202c; border: none; padding: 12px 26px;
+    font-size: 15px; font-weight: bold; border-radius: 26px; }
+  #vrBtnWrap button:hover { background: #e7c477; }
+
+  @media (max-width: 720px) {
+    #craftMain { flex-direction: column; }
+    #sceneName { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="loading">
+  <h1>掐丝珐琅体验馆</h1>
+  <p>非遗景泰蓝 · VR 全景漫游</p>
+  <div class="ring"></div>
+  <div class="tip" id="loadTip">正在加载全景素材…</div>
+</div>
+
+<div id="hud">
+  <div id="brand">掐丝珐琅体验馆</div>
+  <div id="sceneName">入口前厅</div>
+</div>
+<div id="hint">⬆W 前进　⬇S 后退　⬅A 左移　➡D 右移　|　Shift 疾走 · 拖动鼠标环视 · 点击发光热点听讲解或前往下一展区</div>
+
+<div id="speedCtl">
+  <span class="sp-label">移动速度</span>
+  <input id="speedRange" type="range" min="1" max="8" step="0.1" value="3.4">
+  <span id="speedVal">3.4 m/s</span>
+</div>
+
+<div id="cardModal">
+  <div id="cardBox">
+    <h2 id="cardTitle"></h2>
+    <img id="cardImg" alt="">
+    <p id="cardText"></p>
+    <div id="cardBtns">
+      <div class="btn" id="btnReplay">重听讲解</div>
+      <div class="btn primary" id="btnCloseCard">知道了</div>
+    </div>
+  </div>
+</div>
+
+<div id="craftPanel">
+  <div id="craftBox">
+    <h2>简易制作 · 掐丝珐琅书签</h2>
+    <div id="narrationText"></div>
+    <div id="craftSteps">
+      <div class="cstep" data-s="1">1 选样描图</div>
+      <div class="cstep" data-s="2">2 掐丝</div>
+      <div class="cstep" data-s="3">3 点蓝</div>
+      <div class="cstep" data-s="4">4 成品预览</div>
+    </div>
+    <div id="pinchBar" style="display:none; margin-bottom:10px">
+      <span class="panelTitle">掐丝完成度（按住拖动掐丝，可随时松手分段，进度保留）</span>
+      <div style="background:rgba(255,255,255,.1);border-radius:8px;height:14px;overflow:hidden">
+        <div id="pinchFill" style="height:100%;width:0%;background:linear-gradient(90deg,#c98a3d,#f0c46e);border-radius:8px;transition:width .12s"></div>
+      </div>
+      <div style="margin-top:8px"><div class="btn" id="btnUndoStroke">撤销上一段</div></div>
+    </div>
+    <div id="craftMain">
+      <div id="craftCanvasWrap"></div>
+      <div id="craftSide">
+        <div>
+          <div class="panelTitle" id="sideOptTitle">选择纹样</div>
+          <div id="patternBtns"></div>
+          <div id="colorWrap" style="display:none">
+            <div class="panelTitle" style="margin-top:12px">选择釉色后点击画面丝框填色</div>
+            <div id="colorBtns"></div>
+          </div>
+        </div>
+        <div>
+          <div class="panelTitle">工艺参考</div>
+          <img class="refImg" id="refImg" src="assets/step_qiasi.png" alt="工艺参考图">
+        </div>
+        <div id="craftDesc"></div>
+      </div>
+    </div>
+    <div id="craftBtns">
+      <div class="btn" id="btnQuitCraft">退出制作</div>
+      <div class="btn primary" id="btnNextStep">下一步：掐丝</div>
+    </div>
+  </div>
+</div>
+
+<div id="fade"></div>
+<div id="toast"></div>
+<div id="vrBtnWrap"></div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "./libs/three.module.js",
+    "three/addons/": "./libs/addons/"
+  }
+}
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,2207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>京剧-脸谱VR小馆</title>
+
+<!-- ============================================================
+     VR红色古风脸谱小馆（纯静态版）
+     ------------------------------------------------------------
+     技术栈：A-Frame 1.6.0（本地 lib/ 依赖，零 CDN）+ 原生 WebGL
+     ★ 纯静态约定（本文件严格遵守）：
+       1. 不使用任何动画系统：没有 animation 组件、没有 Tween、没有 CSS 过渡
+       2. 不播放模型自带动画：NPCcharacter-i.glb 里的动画轨道一律不读取、不创建 mixer
+       3. 不使用骨骼动画、Animator、Animation Controller
+       4. 不使用视频文件、不使用粒子、不使用打字机效果
+       5. 所有弹窗都是静态 DOM 面板，无过渡动画
+     ★ 运行方式：必须用 Live Server（或任意本地静态服务器）打开，
+       直接双击 index.html 会因浏览器同源策略导致 GLB 加载失败。
+     ============================================================ -->
+
+<!-- A-Frame 本地依赖（已下载到 assets/lib/，不再引用 CDN，断网也能运行） -->
+<script src="assets/models/embedded-models.js"></script>
+<script src="assets/lib/aframe.min.js"></script>
+
+<style>
+  /* ===================== 全局样式 ===================== */
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #0d0303;
+    font-family: "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", sans-serif;
+    color: #f3e3bd;
+  }
+  /* ★ 全站不使用 transition / animation，保证“纯静态” */
+
+  /* ===================== 开始界面（标题 + 进入展馆） ===================== */
+  #start-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 300;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 38%, #5c0f0f 0%, #2a0404 55%, #100202 100%);
+  }
+  #start-screen.hidden { display: none; }   /* 进入展馆后整屏隐藏 */
+
+  .start-box {
+    text-align: center;
+    border: 2px solid #c9a24b;
+    border-radius: 6px;
+    padding: 46px 70px 40px;
+    background: rgba(28, 5, 5, 0.88);
+    box-shadow: 0 0 46px rgba(201, 162, 75, 0.22);
+  }
+  .start-box h1 {
+    margin: 0 0 16px;
+    font-family: "STKaiti", "KaiTi", "Songti SC", serif;
+    font-size: 42px;
+    letter-spacing: 8px;
+    color: #e8c87a;
+    text-shadow: 0 0 18px rgba(201, 162, 75, 0.35);
+  }
+  .start-box .sub {
+    margin: 0 0 30px;
+    font-size: 14px;
+    letter-spacing: 3px;
+    color: #d9c7a3;
+  }
+  #btn-enter {
+    padding: 13px 54px;
+    font-size: 18px;
+    letter-spacing: 6px;
+    font-weight: bold;
+    color: #2a0404;
+    background: linear-gradient(180deg, #e0bc6e, #b08a35);
+    border: 1px solid #f0d79a;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  #btn-enter:hover { background: linear-gradient(180deg, #f0d79a, #c9a24b); }
+
+  /* ===================== 顶部控制条（2D DOM 浮层） ===================== */
+  #ui-bar {
+    position: fixed;
+    top: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 100;
+    display: none;                        /* 进入展馆后才显示 */
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: calc(100vw - 260px);
+    padding: 8px 12px;
+    background: rgba(36, 6, 6, 0.86);
+    border: 1px solid #c9a24b;
+    border-radius: 6px;
+  }
+  #ui-bar.show { display: flex; }
+  #ui-bar.collapsed { display: none; }
+
+  /* 操作栏收起 / 展开按钮 */
+  #ui-toggle {
+    position: fixed;
+    top: 14px;
+    right: 14px;
+    z-index: 101;
+    display: none;
+    padding: 8px 16px;
+    font-size: 13px;
+    letter-spacing: 1px;
+    color: #f0ddb4;
+    background: rgba(70, 12, 12, 0.85);
+    border: 1px solid #a8843c;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  #ui-toggle.show { display: block; }
+  #ui-toggle:hover { background: rgba(110, 22, 22, 0.95); }
+  .ui-btn {
+    padding: 8px 18px;
+    font-size: 14px;
+    letter-spacing: 2px;
+    color: #f3e3bd;
+    background: #5c0f0f;
+    border: 1px solid #a8843c;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .ui-btn:hover { background: #7a1414; }
+
+  /* ===================== 底部操作提示 ===================== */
+  #hint {
+    position: fixed;
+    left: 50%;
+    bottom: 14px;
+    transform: translateX(-50%);
+    z-index: 100;
+    display: none;
+    padding: 7px 16px;
+    font-size: 13px;
+    letter-spacing: 1px;
+    color: #e6d3ac;
+    background: rgba(36, 6, 6, 0.78);
+    border: 1px solid rgba(201, 162, 75, 0.6);
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+  #hint.show { display: block; }
+
+  /* ===================== 静态信息弹窗（脸谱介绍 / NPC 对话） ===================== */
+  #popup-mask {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    display: none;                        /* 默认隐藏，点击展品后显示 */
+    pointer-events: none;                 /* 遮罩不挡鼠标：弹窗打开时仍可转动视角 */
+  }
+  #popup {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 420px;
+    max-width: 86vw;
+    padding: 24px 26px 20px;
+    background: linear-gradient(180deg, #5c0f0f, #2b0505);
+    border: 2px solid #c9a24b;
+    border-radius: 6px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+    pointer-events: auto;
+  }
+  #popup-title {
+    margin: 0 0 12px;
+    padding-bottom: 10px;
+    font-family: "STKaiti", "KaiTi", "Songti SC", serif;
+    font-size: 22px;
+    letter-spacing: 4px;
+    color: #e8c87a;
+    border-bottom: 1px solid rgba(201, 162, 75, 0.55);
+  }
+  #popup-body {
+    margin: 0 0 18px;
+    font-size: 15px;
+    line-height: 1.9;
+    color: #f3e3bd;
+    white-space: pre-line;                /* 保留文本里的换行，静态完整显示 */
+  }
+  #popup-close {
+    display: block;
+    width: 100%;
+    padding: 10px 0;
+    font-size: 15px;
+    letter-spacing: 4px;
+    color: #2a0404;
+    background: linear-gradient(180deg, #e0bc6e, #b08a35);
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  #popup-close:hover { background: linear-gradient(180deg, #f0d79a, #c9a24b); }
+
+  /* ===================== 参观进度面板（目标 / 反馈 / 进度可见） ===================== */
+  #progress-panel {
+    position: fixed;
+    top: 14px;
+    left: 14px;
+    z-index: 100;
+    display: none;
+    min-width: 208px;
+    padding: 12px 14px;
+    font-size: 13px;
+    line-height: 1.85;
+    color: #e6d3ac;
+    background: rgba(36, 6, 6, 0.86);
+    border: 1px solid #a8843c;
+    border-radius: 6px;
+  }
+  #progress-panel.show { display: block; }
+  #progress-panel h4 {
+    margin: 0 0 6px;
+    font-size: 14px;
+    letter-spacing: 2px;
+    color: #e8c87a;
+  }
+  #progress-panel .goal {
+    color: #c9a24b;
+    font-size: 12px;
+    line-height: 1.6;
+    margin-bottom: 6px;
+  }
+  #progress-panel b { color: #ffd24a; font-weight: normal; }
+
+  /* ===================== 性能面板（FPS / DrawCall / 三角面） ===================== */
+  #perf-panel {
+    position: fixed;
+    left: 14px;
+    bottom: 14px;
+    z-index: 100;
+    display: none;
+    gap: 12px;
+    padding: 7px 12px;
+    font-size: 12px;
+    color: #d9c7a3;
+    background: rgba(20, 4, 4, 0.82);
+    border: 1px solid rgba(201, 162, 75, 0.55);
+    border-radius: 4px;
+    font-family: Consolas, "Courier New", monospace;
+  }
+  #perf-panel.show { display: flex; }
+  #perf-panel b { color: #ffd24a; font-weight: normal; }
+
+  /* ===================== 隧道视野（移动时收窄可视范围，减轻晕动） ===================== */
+  #vignette {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(ellipse at center,
+                rgba(0,0,0,0) 32%, rgba(0,0,0,0.55) 68%, rgba(0,0,0,0.92) 100%);
+  }
+
+  /* ===================== 提示条（VR 退出用时 / 休息提醒） ===================== */
+  #toast {
+    position: fixed;
+    top: 72px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 260;
+    display: none;
+    max-width: 80vw;
+    padding: 10px 18px;
+    font-size: 13px;
+    line-height: 1.7;
+    color: #f3e3bd;
+    background: rgba(36, 6, 6, 0.95);
+    border: 1px solid #c9a24b;
+    border-radius: 6px;
+    text-align: center;
+  }
+  #toast.show { display: block; }
+
+  /* ===================== 帮助 / 交互说明面板 ===================== */
+  #help-mask {
+    position: fixed;
+    inset: 0;
+    z-index: 250;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(10, 2, 2, 0.72);
+  }
+  #help-mask.show { display: flex; }
+  #help-panel {
+    width: 620px;
+    max-width: 90vw;
+    max-height: 82vh;
+    overflow-y: auto;
+    padding: 24px 28px;
+    background: linear-gradient(180deg, #5c0f0f, #2b0505);
+    border: 2px solid #c9a24b;
+    border-radius: 6px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.65);
+  }
+  #help-panel h3 {
+    margin: 0 0 12px;
+    font-family: "STKaiti", "KaiTi", "Songti SC", serif;
+    font-size: 22px;
+    letter-spacing: 4px;
+    color: #e8c87a;
+    border-bottom: 1px solid rgba(201, 162, 75, 0.55);
+    padding-bottom: 10px;
+  }
+  #help-panel h5 {
+    margin: 14px 0 6px;
+    font-size: 14px;
+    color: #ffd24a;
+    letter-spacing: 2px;
+  }
+  #help-panel ol, #help-panel ul {
+    margin: 0;
+    padding-left: 22px;
+    font-size: 13.5px;
+    line-height: 1.95;
+    color: #f3e3bd;
+  }
+  #help-panel .help-summary {
+    margin: 4px 0 0;
+    padding: 10px 12px;
+    font-size: 13.5px;
+    line-height: 1.95;
+    color: #f3e3bd;
+    background: rgba(201, 162, 75, 0.10);
+    border-left: 3px solid #c9a24b;
+    border-radius: 3px;
+    white-space: pre-line;
+  }
+  #help-close {
+    display: block;
+    width: 100%;
+    margin-top: 18px;
+    padding: 10px 0;
+    font-size: 15px;
+    letter-spacing: 4px;
+    color: #2a0404;
+    background: linear-gradient(180deg, #e0bc6e, #b08a35);
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<!-- ============================================================
+     一、开始界面：标题 + 【进入展馆】按钮
+     ============================================================ -->
+<div id="start-screen">
+  <div class="start-box">
+    <h1>京剧-脸谱VR小馆</h1>
+    <p class="sub">八张京剧脸谱 · 一处朱红展馆 · 静候观览</p>
+    <button id="btn-enter">进 入 展 馆</button>
+  </div>
+</div>
+
+<!-- ============================================================
+     二、顶部控制条：帮助 / 重置视角 / 坐姿 / 注视选择 / 画质 / 音乐
+     ============================================================ -->
+<button id="ui-toggle">收起操作栏 ▴</button>
+<div id="ui-bar">
+  <button id="btn-theater" class="ui-btn">京剧场馆</button>
+  <button id="btn-help"    class="ui-btn">交互说明</button>
+  <button id="btn-reset-view" class="ui-btn">重置视角</button>
+  <button id="btn-seated"  class="ui-btn">站立 1.60m</button>
+  <button id="btn-gaze"    class="ui-btn">注视选择 关</button>
+  <button id="btn-quality" class="ui-btn">画质 高</button>
+  <button id="btn-music"   class="ui-btn">音乐 关</button>
+</div>
+
+<!-- 参观进度（目标 / 反馈 / 进度可见，状态可通过 window.faceMask.S 查看） -->
+<div id="progress-panel">
+  <h4>参观进度</h4>
+  <div class="goal">目标：看完 8 张脸谱，并听完讲解员的 6 段讲解</div>
+  <div>脸谱：<b id="prog-mask">0</b> / 8</div>
+  <div>讲解：<b id="prog-dialog">0</b> / 6</div>
+  <div>盆栽互动：<b id="prog-plant">0</b> / 1</div>
+  <div>眼高：<b id="prog-eye">1.60</b> m</div>
+</div>
+
+<!-- 实时性能面板（FPS / DrawCall / 三角面 / 像素比） -->
+<div id="perf-panel">
+  <span>FPS <b id="perf-fps">--</b></span>
+  <span>DrawCall <b id="perf-draw">--</b></span>
+  <span>三角面 <b id="perf-tri">--</b></span>
+  <span>像素比 <b id="perf-pixel">--</b></span>
+</div>
+
+<!-- 隧道视野遮罩：移动时收窄视野，减轻晕动 -->
+<div id="vignette"></div>
+
+<!-- 提示条：VR 退出用时 / 10 分钟休息提醒 -->
+<div id="toast"></div>
+
+<!-- 底部操作提示 -->
+<div id="hint">WASD 移动 · 鼠标拖拽转向 · 滚轮缩放 · Q/E 转身 45° · 点击地面瞬移 · 点击展品查看介绍</div>
+
+<!-- ============================================================
+     三、交互说明面板（交互清单 / 舒适度 / 可访问性 / 为什么必须是 VR）
+     ============================================================ -->
+<div id="help-mask">
+  <div id="help-panel">
+    <h3>交互说明 · 两馆总清单</h3>
+
+    <h5>一、两馆通用（13 项）</h5>
+    <ol>
+      <li>WASD 行走——第一人称在两馆内移动</li>
+      <li>鼠标拖拽——转动视角观察四周</li>
+      <li>鼠标滚轮——沿视线方向前后推拉</li>
+      <li>Q / E 键——左右快速转身 45°（VR 摇杆同效）</li>
+      <li>点击地面——瞬移到点击位置</li>
+      <li>点击展品 / 角色——弹出对应的介绍或对话面板</li>
+      <li>悬停高亮——可交互物体发光并改变鼠标指针</li>
+      <li>VR 手柄激光射线——点选展品、人物、地面传送</li>
+      <li>注视选择（可开启）——视线停留 1.5 秒即触发</li>
+      <li>坐姿 / 站姿切换——1.15m / 1.60m 视点高度</li>
+      <li>重置视角——随时回到入口初始位置</li>
+      <li>交互说明——打开 / 关闭本清单</li>
+      <li>操作栏收起 / 展开——右上角按钮，收起后画面更干净</li>
+    </ol>
+
+    <h5>二、脸谱展馆专属</h5>
+    <ul>
+      <li>点击八张脸谱：查看人物生平、脸谱色彩寓意与代表剧目</li>
+      <li>点击入口讲解员：6 段讲解循环播放，每点一次讲下一段</li>
+      <li>按住盆栽拖动（VR 扳机抓取），松手放下</li>
+      <li>后墙公告板：红黑白紫绿蓝黄金八色脸谱寓意</li>
+      <li>馆内门匾：注视停留 2 秒（或点击）前往隔壁戏楼</li>
+    </ul>
+
+    <h5>三、戏楼专属</h5>
+    <ul>
+      <li>顶部剧目栏（左侧竖排）：切换《霸王别姬》《龙凤呈祥》《铡美案》，台上随即换戏、换人、换站位</li>
+      <li>点击台上 15 位角色（三出戏 × 生旦净末丑）：先听角色第一人称台词，再看行当、剧情与历史依据</li>
+      <li>点击台下 6 位观众：每人 3 段观戏闲谈，逐段循环</li>
+      <li>点击八仙桌或吧凳：自动移动到座位并切换到 1.15m 坐姿视角</li>
+      <li>台口左侧返回门：回到脸谱展馆</li>
+    </ul>
+
+    <h5>四、舒适度设计</h5>
+    <ul>
+      <li>默认以「传送」为主要移动方式，避免连续平滑位移引起眩晕</li>
+      <li>Q/E 与 VR 摇杆均为 45° 快速转身（Snap Turn）</li>
+      <li>移动时启用隧道视野（画面边缘变暗），减少周边视觉冲突</li>
+      <li>随时可点「重置视角」回到入口；进入 VR 后自动记录本次沉浸时长</li>
+      <li>佩戴头显 10 分钟后自动弹出休息提醒</li>
+    </ul>
+
+    <h5>五、可访问性（两条以上通路）</h5>
+    <ul>
+      <li>坐姿通路：点击「站立 1.60m」切换为坐姿 1.15m 视点</li>
+      <li>单手通路：左右手柄射线独立可用，单手即可完成点按与抓取</li>
+      <li>注视通路：开启「注视选择」后无需手柄扳机，视线停留即触发</li>
+    </ul>
+
+    <h5>六、性能与降级</h5>
+    <ul>
+      <li>左下角实时显示 FPS / DrawCall / 三角面 / 像素比</li>
+      <li>「画质 高 / 低」切换渲染像素比，可对照同一场景的帧率差异</li>
+      <li>场景三角面控制在 10 万以内，所有几何体使用低分段网格</li>
+    </ul>
+
+    <h5>七、一句话总结</h5>
+    <p class="help-summary">两馆一体：脸谱展馆看八张三国脸谱、听讲解员六段讲解、抓盆栽、读八色公告板；
+穿过门匾进入戏楼，选三出经典剧目，看生旦净末丑十五位角色登台，与台上角色、台下六位观众逐段对话，点击桌椅落座观戏；
+所有场景均为静态模型与 DOM 弹窗，支持键鼠、注视、坐姿与 VR 手柄多条交互通路。</p>
+
+    <button id="help-close">关 闭</button>
+  </div>
+</div>
+
+<!-- ============================================================
+     三、静态弹窗（脸谱介绍 / NPC 对话共用，带【关闭】按钮）
+     ============================================================ -->
+<div id="popup-mask">
+  <div id="popup">
+    <h3 id="popup-title">标题</h3>
+    <p id="popup-body">内容</p>
+    <button id="popup-close">关 闭</button>
+  </div>
+</div>
+
+<!-- ============================================================
+     四、背景音乐（纯静态音频，不参与 3D 场景）
+     ★ bgm.mp3 缺失时：点击【音乐 开/关】会自动弹出本地选歌窗口
+     ============================================================ -->
+<audio id="bgm" src="assets/audio/bgm.mp3" loop preload="none"></audio>
+<input type="file" id="music-file" accept="audio/*" hidden>
+
+<!-- ============================================================
+     五、A-Frame 3D 场景
+     - 红色封闭方形展厅（24m × 24m，墙高 6.5m）
+     - 相机、鼠标射线、VR 手柄激光射线
+     - NPC GLB 通过 <a-assets> 预加载
+     ============================================================ -->
+<a-scene
+  renderer="antialias: true; colorManagement: true"
+  background="color: #170505"
+  loading-screen="dotsColor: #d4af37; backgroundColor: #120202"
+  embedded
+  style="width: 100%; height: 100%;">
+
+  <!-- ========== 资源预加载：仅 NPC 角色（静态展示，不含动画） ========== -->
+  <a-assets timeout="10000">
+    <a-asset-item id="npc-model" src="assets/models/NPCcharacter-i.glb"></a-asset-item>
+    <!-- 盆栽摆件模型（静态装饰，放大摆放） -->
+    <a-asset-item id="potted-plant" src="assets/models/pottedPlant.glb"></a-asset-item>
+  </a-assets>
+
+  <!-- ========== 墙边盆栽摆件（pottedPlant.glb，仅静态摆放） ========== -->
+  <a-entity class="hall-plant" gltf-model="#potted-plant" position="-7.2 0 -11.0" scale="2.5 2.5 2.5"></a-entity>
+  <a-entity class="hall-plant" gltf-model="#potted-plant" position="7.2 0 -11.0"  scale="2.5 2.5 2.5"></a-entity>
+  <a-entity class="hall-plant" gltf-model="#potted-plant" position="-7.2 0 11.0"  scale="2.5 2.5 2.5"></a-entity>
+  <a-entity class="hall-plant" gltf-model="#potted-plant" position="7.2 0 11.0"   scale="2.5 2.5 2.5"></a-entity>
+
+  <!-- ========== 光照：环境光 + 两组暖色点光源（静态照明） ========== -->
+  <a-entity light="type: ambient; color: #ffe9cf; intensity: 0.55"></a-entity>
+  <a-entity light="type: directional; color: #fff2dc; intensity: 0.35"
+            position="6 12 10"></a-entity>
+  <a-entity light="type: point; color: #ffcf8a; intensity: 1.5; distance: 22; decay: 2"
+            position="0 4.6 -5"></a-entity>
+  <a-entity light="type: point; color: #ffcf8a; intensity: 1.5; distance: 22; decay: 2"
+            position="0 4.6 5"></a-entity>
+
+  <!-- ========== 地面：暗红地毯 + 金色包边（可点击瞬移） ========== -->
+  <a-plane class="floorTarget" id="floor"
+           position="0 0 0" rotation="-90 0 0"
+           width="24" height="24"
+           material="color: #3a0b0b; roughness: 0.85; metalness: 0"></a-plane>
+
+  <!-- 地面金色边线（四条细长盒体，纯装饰） -->
+  <a-box position="0 0.03 -11.7" width="23.4" height="0.06" depth="0.18" color="#c9a24b"></a-box>
+  <a-box position="0 0.03 11.7"  width="23.4" height="0.06" depth="0.18" color="#c9a24b"></a-box>
+  <a-box position="-11.7 0.03 0" width="0.18" height="0.06" depth="23.4" color="#c9a24b"></a-box>
+  <a-box position="11.7 0.03 0"  width="0.18" height="0.06" depth="23.4" color="#c9a24b"></a-box>
+
+  <!-- ========== 四面红色墙体（24m 见方，墙高 6.5m） ========== -->
+  <!-- 后墙 -->
+  <a-box position="0 3.25 -12" width="24" height="6.5" depth="0.3" color="#7a1414"></a-box>
+  <!-- 左墙 / 右墙 -->
+  <a-box position="-12 3.25 0" width="0.3" height="6.5" depth="24" color="#7a1414"></a-box>
+  <a-box position="12 3.25 0"  width="0.3" height="6.5" depth="24" color="#7a1414"></a-box>
+
+  <!-- 前墙：左右两段 + 门楣（中间留 4m 宽 × 4m 高的入口） -->
+  <a-box position="-7 3.25 12" width="10" height="6.5" depth="0.3" color="#7a1414"></a-box>
+  <a-box position="7 3.25 12"  width="10" height="6.5" depth="0.3" color="#7a1414"></a-box>
+  <a-box position="0 5.25 12"  width="4"  height="2.5" depth="0.3" color="#7a1414"></a-box>
+
+  <!-- 墙裙金线（y = 0.9 处的水平金带） -->
+  <a-box position="0 0.9 -11.82" width="23.4" height="0.08" depth="0.08" color="#c9a24b"></a-box>
+  <a-box position="-11.82 0.9 0" width="0.08" height="0.08" depth="23.4" color="#c9a24b"></a-box>
+  <a-box position="11.82 0.9 0"  width="0.08" height="0.08" depth="23.4" color="#c9a24b"></a-box>
+  <a-box position="-7 0.9 11.82" width="10" height="0.08" depth="0.08" color="#c9a24b"></a-box>
+  <a-box position="7 0.9 11.82"  width="10" height="0.08" depth="0.08" color="#c9a24b"></a-box>
+
+  <!-- 顶部金色檐线（四边） -->
+  <a-box position="0 6.35 -11.82" width="23.4" height="0.1" depth="0.1" color="#c9a24b"></a-box>
+  <a-box position="-11.82 6.35 0" width="0.1" height="0.1" depth="23.4" color="#c9a24b"></a-box>
+  <a-box position="11.82 6.35 0"  width="0.1" height="0.1" depth="23.4" color="#c9a24b"></a-box>
+
+  <!-- 天花板：暗红色平面，封闭展厅顶部 -->
+  <a-box position="0 6.55 0" width="24" height="0.1" depth="24" color="#4d0a0a"></a-box>
+  <!-- 天花板中央金色藻井装饰（细线方框） -->
+  <a-box position="0 6.48 0" width="10" height="0.04" depth="0.12" color="#c9a24b"></a-box>
+  <a-box position="0 6.48 0" width="0.12" height="0.04" depth="10" color="#c9a24b"></a-box>
+
+  <!-- 入口两侧金色立柱（装饰） -->
+  <a-box position="-2.15 2 12" width="0.3" height="4" depth="0.5" color="#c9a24b"></a-box>
+  <a-box position="2.15 2 12"  width="0.3" height="4" depth="0.5" color="#c9a24b"></a-box>
+
+  <!-- ========== 通往隔壁【京剧场馆】的门（注视 2 秒或点击前往） ========== -->
+  <a-entity id="theater-door" position="-6.5 0 11.78" rotation="0 180 0">
+    <a-box position="0 1.6 0" width="1.7" height="3.2" depth="0.10" color="#3a0808" class="rayTarget"></a-box>
+    <a-box position="-0.92 1.6 0" width="0.14" height="3.3" depth="0.18" color="#c9a24b" class="rayTarget"></a-box>
+    <a-box position="0.92 1.6 0"  width="0.14" height="3.3" depth="0.18" color="#c9a24b" class="rayTarget"></a-box>
+    <a-box position="0 3.28 0" width="1.98" height="0.14" depth="0.18" color="#c9a24b" class="rayTarget"></a-box>
+    <a-box position="0 0.06 0" width="1.98" height="0.12" depth="0.18" color="#c9a24b" class="rayTarget"></a-box>
+    <!-- 门环 -->
+    <a-torus position="-0.25 1.55 0.09" radius="0.07" radius-tubular="0.014"
+             segments-tubular="12" segments-radial="5" color="#c9a24b"
+             rotation="0 0 0" class="rayTarget"></a-torus>
+    <a-torus position="0.25 1.55 0.09" radius="0.07" radius-tubular="0.014"
+             segments-tubular="12" segments-radial="5" color="#c9a24b"
+             rotation="0 0 0" class="rayTarget"></a-torus>
+  </a-entity>
+
+  <!-- ========== 相机系统（rig 负责移动，cam 负责转向） ========== -->
+  <a-entity id="rig" position="0 0 10" fps-mover>
+    <a-entity id="cam"
+              camera="fov: 75; near: 0.1; far: 120; active: true"
+              position="0 1.6 0"
+              look-controls="pointerLockEnabled: false; reverseMouseDrag: false">
+      <!-- 注视选择光标（可访问性通路，默认关闭，点【注视选择】时才挂载 cursor 组件） -->
+      <a-entity id="gaze-cursor"
+                geometry="primitive: ring; radiusInner: 0.006; radiusOuter: 0.012; segmentsTheta: 16"
+                material="shader: flat; color: #ffd24a; side: double"
+                position="0 0 -1" visible="false"></a-entity>
+    </a-entity>
+  </a-entity>
+
+  <!-- ========== PC 鼠标射线：拾取可交互物体 + 地面 ========== -->
+  <a-entity id="mouse-cursor"
+            cursor="rayOrigin: mouse; fuse: false"
+            raycaster="objects: .rayTarget, .floorTarget; far: 60; interval: 50"></a-entity>
+
+  <!-- ========== VR 手柄激光射线（左右手） ========== -->
+  <a-entity laser-controls="hand: left"
+            raycaster="objects: .rayTarget, .floorTarget; far: 30; interval: 80; lineColor: #ff5555; lineOpacity: 0.9"></a-entity>
+  <a-entity laser-controls="hand: right"
+            raycaster="objects: .rayTarget, .floorTarget; far: 30; interval: 80; lineColor: #ffd24a; lineOpacity: 0.9"></a-entity>
+
+</a-scene>
+
+<!-- ============================================================
+     六、脚本区：展厅内容程序化搭建 + 全部静态交互
+     ============================================================ -->
+<script>
+/* ==========================================================
+   ★★ 集中配置区（改参数优先改这里） ★★
+   ========================================================== */
+var CONFIG = {
+  FIRST_PERSON : { x: 0, y: 1.6, z: 10 },   // 入场后人眼位置
+  WASD_SPEED   : 4.0,                        // WASD 移动速度（米/秒）
+  WHEEL_STEP   : 0.8,                        // 滚轮每格推拉距离
+  ROOM_LIMIT   : 10.8,                       // 可行走范围 |x|,|z| 上限（防穿墙）
+  GLOW_COLOR   : '#ffd24a'                   // 悬浮高亮色（静态换色，非动画）
+};
+
+/* ==========================================================
+   八张脸谱数据（★ 改人物 / 改文案 / 改配色都在这里 ★）
+   pos：展台平面坐标 [x, z]；脸面统一朝 +z（面向入口）
+   face/forehead/eyePatch/brow/beard/lip：脸谱各部位配色
+   robe：肩部袍服色；hat/hatStyle：盔头样式；accent：金色装饰色
+   desc：人物介绍（历史背景 + 脸谱寓意 + 代表剧目）
+   ========================================================== */
+var MASKS = [
+  { id: 'm-baozheng', name: '包 拯', pos: [-9, -8],
+    face: '#1c1c1c', forehead: '#f2f2f2', eyePatch: '#0c0c0c', brow: '#f5f5f5',
+    beard: '#0d0d0d', lip: '#8e3b32', robe: '#1b1b22', hat: '#111111',
+    hatStyle: 'official', accent: '#c9a24b', special: 'baozheng',
+    desc: '包拯（999—1062），北宋庐州合肥人，官至枢密副使，以清廉刚正、不畏权贵著称，民间尊称“包青天”。\n'
+        + '京剧以黑脸表现其铁面无私，额间白色月牙是“日断阳、夜断阴”的标志。\n'
+        + '代表剧目：《铡美案》《打龙袍》《赤桑镇》。' },
+
+  { id: 'm-caocao', name: '曹 操', pos: [-3, -8],
+    face: '#f0eee9', forehead: '#3a3a3a', eyePatch: '#4a4a4a', brow: '#111111',
+    beard: '#1a1a1a', lip: '#8e3b32', robe: '#3a1f1f', hat: '#111111',
+    hatStyle: 'official-wing', accent: '#c9a24b', special: 'caocao',
+    desc: '曹操（155—220），东汉末年政治家、军事家、文学家，曹魏政权的奠基者，《三国志》有本传。\n'
+        + '京剧白脸多用于权谋人物，以白粉打底、细眼长眉，表现其多疑善变，是“奸雄”的典型扮相。\n'
+        + '代表剧目：《捉放曹》《群英会》《华容道》。' },
+
+  { id: 'm-guanyu', name: '关 羽', pos: [3, -8],
+    face: '#b03a2e', forehead: '#d4ac0d', eyePatch: '#7b1f17', brow: '#111111',
+    beard: '#111111', lip: '#7b241c', robe: '#14532d', hat: '#14532d',
+    hatStyle: 'helmet', accent: '#c9a24b', special: 'guanyu',
+    desc: '关羽（？—220），东汉末年名将，与刘备、张飞结义，以忠义著称，后世尊为“武圣”。\n'
+        + '京剧红脸象征赤胆忠心，配“卧蚕眉、丹凤眼、美髯”，是关羽的固定扮相。\n'
+        + '代表剧目：《单刀会》《华容道》《走麦城》。' },
+
+  { id: 'm-wukong', name: '孙悟空', pos: [9, -8],
+    face: '#d99136', forehead: '#f7e7c3', eyePatch: '#b06f1f', brow: '#3a2a1a',
+    beard: null, lip: '#7b241c', robe: '#b8860b', hat: '#ffd700',
+    hatStyle: 'monkey', accent: '#ffd700', special: 'wukong',
+    desc: '孙悟空是《西游记》中的神话人物，其形象可追溯到唐宋取经故事中的“猴行者”。\n'
+        + '京剧猴脸属象形脸，以金、黄勾出猴形，头戴金色紧箍，表现其神通与桀骜。\n'
+        + '代表剧目：《大闹天宫》《三打白骨精》《真假美猴王》。' },
+
+  { id: 'm-xiangyu', name: '项 羽', pos: [-9, -2],
+    face: '#6c3483', forehead: '#aab7b8', eyePatch: '#4a1f5c', brow: '#111111',
+    beard: '#111111', lip: '#7b241c', robe: '#3b1f4a', hat: '#1a1a1a',
+    hatStyle: 'helmet-plume', accent: '#c9a24b', special: 'xiangyu',
+    desc: '项羽（前232—前202），秦末起义军领袖，巨鹿之战击破秦军主力，自称西楚霸王，后于垓下兵败，自刎乌江。\n'
+        + '京剧紫脸多表现刚烈勇猛、结局悲壮的人物，霸王盔与双翎更显威势。\n'
+        + '代表剧目：《霸王别姬》《鸿门宴》。' },
+
+  { id: 'm-zhangfei', name: '张 飞', pos: [-3, -2],
+    face: '#1c1c1c', forehead: '#f0f0f0', eyePatch: '#0c0c0c', brow: '#f0f0f0',
+    beard: '#0d0d0d', lip: '#7b241c', robe: '#1a1a1a', hat: '#111111',
+    hatStyle: 'helmet', accent: '#c9a24b', special: 'zhangfei',
+    desc: '张飞（？—221），三国蜀汉名将，与关羽并称“万人敌”，长坂坡据水断桥拒曹军。\n'
+        + '京剧黑脸表现其勇猛豪直，白色蝴蝶眉与“豹头环眼”是张飞脸谱的辨识特征。\n'
+        + '代表剧目：《芦花荡》《长坂坡》《古城会》。' },
+
+  { id: 'm-jiangwei', name: '姜 维', pos: [3, -2],
+    face: '#b03a2e', forehead: '#e67e22', eyePatch: '#7b1f17', brow: '#111111',
+    beard: '#111111', lip: '#7b241c', robe: '#5c0f0f', hat: '#7f8c8d',
+    hatStyle: 'helmet', accent: '#c9a24b', special: 'jiangwei',
+    desc: '姜维（202—264），三国蜀汉后期将领，原为魏将，归蜀后受诸葛亮器重，继承北伐之志。\n'
+        + '京剧以红三块瓦脸表现忠勇与智谋：额头与双颊三块主色，端庄威武，属将帅扮相。\n'
+        + '代表剧目：《天水关》《铁笼山》。' },
+
+  { id: 'm-chengyaojin', name: '程咬金', pos: [9, -2],
+    face: '#1e8449', forehead: '#f9e79f', eyePatch: '#14532d', brow: '#f9e79f',
+    beard: '#2c3e50', lip: '#7b241c', robe: '#1e8449', hat: '#14532d',
+    hatStyle: 'cloth', accent: '#c9a24b', special: 'chengyaojin',
+    desc: '程咬金（589—665），唐初名将，凌烟阁二十四功臣之一，以勇猛善战著称，民间传说中形象诙谐。\n'
+        + '京剧绿脸多用于草莽豪杰，表现豪爽粗犷、勇猛诙谐的性格。\n'
+        + '代表剧目：《响马传》《锁五龙》。' }
+];
+
+/* ==========================================================
+   科普公告板内容（★ 严格按需求文案，静态展示 ★）
+   ========================================================== */
+var BOARD_ITEMS = [
+  { name: '红色', desc: '忠义勇武', color: '#c0392b' },
+  { name: '黑色', desc: '刚正无私', color: '#1c1c1c' },
+  { name: '白色', desc: '奸诈多疑', color: '#f0eee9' },
+  { name: '紫色', desc: '勇猛悲壮', color: '#7d3c98' },
+  { name: '绿色', desc: '豪爽诙谐', color: '#1e8449' },
+  { name: '蓝色', desc: '刚强桀骜', color: '#2874a6' },
+  { name: '黄色', desc: '凶猛残暴', color: '#d4ac0d' },
+  { name: '金色', desc: '神圣威严', color: '#e8c87a' }
+];
+
+/* 盆栽摆放位置（沿墙边摆放，可抓取） */
+var PLANTS = [
+  [-10.6, -10.6], [10.6, -10.6],
+  [-10.6, -1],    [10.6, -1],
+  [-10.6, 8.6],   [10.6, 8.6]
+];
+
+/* NPC 位置与朝向（入口内右侧，静态站立，面朝 +z 迎接观众） */
+var NPC_POS = { x: 3.2, y: 0, z: 6.8, rotY: 0 };
+
+/* ==========================================================
+   NPC 多段对话（★ 想加对话就往数组里加一条 ★）
+   每次点击讲解员按顺序显示下一段，最后一段之后回到第一段；
+   第一段为需求指定的固定欢迎语。
+   ========================================================== */
+var NPC_DIALOGS = [
+  '欢迎来到京剧-脸谱VR小馆。这里由脸谱展馆与隔壁戏楼两部分组成：本馆陈列八张三国人物脸谱，隔壁戏楼按生、旦、净、末、丑呈现三出经典剧目，祝您参观愉快！',
+  '先说本馆的脸谱：色彩就是性格。红脸忠勇，如关羽；黑脸刚正，如包拯；白脸奸诈，如曹操；紫脸悲壮，如项羽；绿脸豪爽，如程咬金；蓝脸桀骜，如姜维；黄脸凶猛残暴；金脸神圣威严，如孙悟空。',
+  '脸谱的来路：它由唐代参军戏、宋代南戏的“涂面”与傩戏面具传统演变而来，清代京剧形成后逐渐定型。净角勾脸、丑角画豆腐块，生旦一般不勾脸谱，而靠眉眼、头面与髯口区分人物。',
+  '馆内八座展台是包拯、曹操、关羽、孙悟空、项羽、张飞、姜维、程咬金，人物跨越三国、隋唐与神话。他们的脸谱分别对应《铡美案》《群英会》《单刀会》《闹天宫》《霸王别姬》《长坂坡》《铁笼山》《贾家楼》等剧目。',
+  '隔壁戏楼同样值得一看：点击馆内门匾即可前往。戏楼可在《霸王别姬》《龙凤呈祥》《铡美案》之间换戏，台上生旦净末丑五位角色按剧情站位，点击角色能看到行当、剧情与历史依据；台下设八仙桌与吧凳，点击桌椅可以落座看戏。',
+  '参观提示：WASD 行走、按住鼠标拖动转向、滚轮推拉、点击地面瞬移；点击脸谱看人物介绍，点击我继续听下一段讲解。在 VR 中可以用手柄射线点选展品，也可以直接传送。祝您观展愉快！'
+];
+
+/* ==========================================================
+   通用工具函数
+   ========================================================== */
+function clampRoom(v) {
+  return Math.max(-CONFIG.ROOM_LIMIT, Math.min(CONFIG.ROOM_LIMIT, v));
+}
+
+/* 创建 A-Frame 实体并批量设置属性
+   注意：属性名必须用 dash-case（如 'radius-bottom'），否则不生效 */
+function part(parent, tag, attrs) {
+  var el = document.createElement(tag);
+  for (var k in attrs) { el.setAttribute(k, attrs[k]); }
+  parent.appendChild(el);
+  return el;
+}
+
+/* 让拼搭组合体可被射线拾取：
+   A-Frame 的 raycaster 只收集“自身 object3DMap 中有 mesh”的实体，
+   组容器本身没有 mesh，所以把 .rayTarget 加到每个子几何体上，
+   点击事件会沿 DOM 冒泡回组容器统一处理 */
+function enableRaycast(group) {
+  Array.prototype.forEach.call(group.children, function (c) {
+    c.classList.add('rayTarget');
+  });
+}
+
+/* 遍历网格材质设置自发光（悬浮高亮提示，静态换色） */
+function setEmissive(el, colorHex) {
+  if (!el || !el.object3D) { return; }
+  el.object3D.traverse(function (o) {
+    if (o.isMesh && o.material && o.material.emissive) {
+      o.material.emissive.set(colorHex);
+    }
+  });
+}
+
+/* ==========================================================
+   组件 1：canvas-text —— 用 Canvas 2D 绘制中文并生成纹理
+   （A-Frame 默认字体无中文字形，必须用 Canvas 画字再贴图）
+   ========================================================== */
+AFRAME.registerComponent('canvas-text', {
+  schema: {
+    lines    : { default: '' },          // 多行用 | 分隔
+    bg       : { default: '#2b0505' },
+    color    : { default: '#e8c87a' },
+    border   : { default: '#c9a24b' },
+    fontSize : { default: 52 },
+    canvasW  : { default: 512 },
+    canvasH  : { default: 160 }
+  },
+
+  init: function () {
+    var self = this, tries = 0;
+    /* 平面 mesh 可能异步就绪，用轮询兜底，避免贴图丢失 */
+    (function tryApply() {
+      if (self.el.getObject3D('mesh')) { self.draw(); }
+      else if (tries++ < 120) { setTimeout(tryApply, 30); }
+    })();
+    this.el.addEventListener('object3dset', function () { self.draw(); });
+  },
+
+  draw: function () {
+    var d  = this.data;
+    var cv = document.createElement('canvas');
+    cv.width = d.canvasW; cv.height = d.canvasH;
+    var ctx = cv.getContext('2d');
+
+    /* 深红底 + 金色描边（圆角矩形） */
+    ctx.fillStyle = d.bg;
+    var r = 14;
+    ctx.beginPath();
+    ctx.moveTo(r, 0);
+    ctx.lineTo(cv.width - r, 0); ctx.quadraticCurveTo(cv.width, 0, cv.width, r);
+    ctx.lineTo(cv.width, cv.height - r); ctx.quadraticCurveTo(cv.width, cv.height, cv.width - r, cv.height);
+    ctx.lineTo(r, cv.height); ctx.quadraticCurveTo(0, cv.height, 0, cv.height - r);
+    ctx.lineTo(0, r); ctx.quadraticCurveTo(0, 0, r, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = d.border;
+    ctx.lineWidth = 5;
+    ctx.stroke();
+
+    /* 逐行居中绘制中文 */
+    var lines = d.lines.split('|');
+    ctx.fillStyle = d.color;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold ' + d.fontSize + 'px "STKaiti", "KaiTi", "Microsoft YaHei", serif';
+    var lineH = (cv.height - 30) / lines.length;
+    for (var i = 0; i < lines.length; i++) {
+      ctx.fillText(lines[i], cv.width / 2, 15 + lineH * (i + 0.5));
+    }
+
+    this.applyTexture(cv);
+  },
+
+  applyTexture: function (cv) {
+    var mesh = this.el.getObject3D('mesh');
+    if (!mesh) { return; }
+    var tex = new THREE.CanvasTexture(cv);
+    tex.minFilter = THREE.LinearFilter;
+    tex.needsUpdate = true;
+    mesh.material.map = tex;
+    mesh.material.color.set('#ffffff');
+    mesh.material.needsUpdate = true;
+  }
+});
+
+/* ==========================================================
+   组件 2：board-text —— 绘制静态科普公告板
+   标题 + 8 条“色彩—性格寓意”，两列四行排布
+   ========================================================== */
+AFRAME.registerComponent('board-text', {
+  init: function () {
+    var self = this, tries = 0;
+    (function tryApply() {
+      if (self.el.getObject3D('mesh')) { self.draw(); }
+      else if (tries++ < 120) { setTimeout(tryApply, 30); }
+    })();
+    this.el.addEventListener('object3dset', function () { self.draw(); });
+  },
+
+  draw: function () {
+    var cv = document.createElement('canvas');
+    cv.width = 1400; cv.height = 520;
+    var ctx = cv.getContext('2d');
+
+    /* 背景：深红渐变 */
+    var grad = ctx.createLinearGradient(0, 0, 0, cv.height);
+    grad.addColorStop(0, '#4a0b0b');
+    grad.addColorStop(1, '#260404');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, cv.width, cv.height);
+
+    /* 金色双边框 */
+    ctx.strokeStyle = '#c9a24b'; ctx.lineWidth = 8;
+    ctx.strokeRect(14, 14, cv.width - 28, cv.height - 28);
+    ctx.strokeStyle = 'rgba(201,162,75,0.45)'; ctx.lineWidth = 2;
+    ctx.strokeRect(34, 34, cv.width - 68, cv.height - 68);
+
+    /* 标题 */
+    ctx.fillStyle = '#e8c87a';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 60px "STKaiti", "KaiTi", "Microsoft YaHei", serif';
+    ctx.fillText('脸谱色彩 · 性格寓意', cv.width / 2, 92);
+
+    /* 标题下分隔线 */
+    ctx.strokeStyle = 'rgba(201,162,75,0.7)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(280, 142); ctx.lineTo(cv.width - 280, 142); ctx.stroke();
+
+    /* 8 条内容：两列四行 */
+    var startX = 130, startY = 205, colGap = 660, rowH = 76;
+    BOARD_ITEMS.forEach(function (item, i) {
+      var col = i % 2, row = Math.floor(i / 2);
+      var x = startX + col * colGap;
+      var y = startY + row * rowH;
+
+      /* 色彩圆点 */
+      ctx.beginPath();
+      ctx.arc(x, y, 20, 0, Math.PI * 2);
+      ctx.fillStyle = item.color;
+      ctx.fill();
+      ctx.strokeStyle = '#e8c87a';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      /* 色彩名 */
+      ctx.textAlign = 'left';
+      ctx.font = 'bold 44px "Microsoft YaHei", "PingFang SC", sans-serif';
+      ctx.fillStyle = '#f3e3bd';
+      ctx.fillText(item.name, x + 38, y + 1);
+      var nameW = ctx.measureText(item.name).width;
+
+      /* 寓意 */
+      ctx.font = '40px "Microsoft YaHei", "PingFang SC", sans-serif';
+      ctx.fillStyle = '#d9c7a3';
+      ctx.fillText('：' + item.desc, x + 38 + nameW, y + 1);
+    });
+
+    var mesh = this.el.getObject3D('mesh');
+    if (!mesh) { return; }
+    var tex = new THREE.CanvasTexture(cv);
+    tex.minFilter = THREE.LinearFilter;
+    tex.needsUpdate = true;
+    mesh.material.map = tex;
+    mesh.material.color.set('#ffffff');
+    mesh.material.needsUpdate = true;
+  }
+});
+
+/* ==========================================================
+   组件 3：fps-mover —— PC 端 WASD 漫游（挂在 rig 上）
+   前进方向跟随相机水平朝向；VR 模式下自动失效
+   ========================================================== */
+AFRAME.registerComponent('fps-mover', {
+  init: function () {
+    this.keys = {};
+    var self = this;
+    window.addEventListener('keydown', function (e) {
+      var k = e.key.toLowerCase();
+      if ('wasd'.indexOf(k) !== -1) { self.keys[k] = true; }
+    });
+    window.addEventListener('keyup', function (e) {
+      var k = e.key.toLowerCase();
+      if ('wasd'.indexOf(k) !== -1) { self.keys[k] = false; }
+    });
+  },
+
+  tick: function (time, dt) {
+    var sceneEl = this.el.sceneEl;
+    /* 未进入展馆 / VR 模式 / 暂停时都不移动 */
+    if (!sceneEl || !window.__entered || sceneEl.is('vr-mode') || !dt) { return; }
+
+    var camEl = document.getElementById('cam');
+    var look  = camEl.components['look-controls'];
+    var yaw   = look ? look.yawObject.rotation.y : 0;
+    var step  = (CONFIG.WASD_SPEED * dt) / 1000;
+
+    var fx = -Math.sin(yaw), fz = -Math.cos(yaw);   // 前进方向
+    var rx =  Math.cos(yaw), rz = -Math.sin(yaw);   // 右方向
+
+    var pos = this.el.getAttribute('position');
+    var dx = 0, dz = 0;
+    if (this.keys['w']) { dx += fx * step; dz += fz * step; }
+    if (this.keys['s']) { dx -= fx * step; dz -= fz * step; }
+    if (this.keys['a']) { dx -= rx * step; dz -= rz * step; }
+    if (this.keys['d']) { dx += rx * step; dz += rz * step; }
+
+    pos.x = clampRoom(pos.x + dx);
+    pos.z = clampRoom(pos.z + dz);
+    this.el.setAttribute('position', pos);
+
+    /* 隧道视野：行走时画面边缘变暗，减轻周边视觉冲突（瞬时切换，无过渡动画） */
+    var moving = !!(this.keys['w'] || this.keys['a'] || this.keys['s'] || this.keys['d']);
+    if (moving !== this.vigOn) {
+      this.vigOn = moving;
+      var vig = document.getElementById('vignette');
+      if (vig) { vig.style.opacity = moving ? '0.65' : '0'; }
+    }
+  }
+});
+
+/* ==========================================================
+   建造函数 1：展台（深红底座 + 暗红台面 + 金环）
+   返回展台顶面高度，供脸谱摆放使用
+   ========================================================== */
+var PEDESTAL = { baseR: 0.9, baseH: 0.4, topR: 0.98, topH: 0.06 };
+
+function buildPedestal(x, z) {
+  var holder = document.createElement('a-entity');
+  holder.setAttribute('position', x + ' 0 ' + z);
+
+  /* 底座：深红圆柱 */
+  var base = document.createElement('a-cylinder');
+  base.setAttribute('position', '0 ' + (PEDESTAL.baseH / 2) + ' 0');
+  base.setAttribute('radius', PEDESTAL.baseR);
+  base.setAttribute('height', PEDESTAL.baseH);
+  base.setAttribute('segments-radial', '16');
+  base.setAttribute('color', '#2b0505');
+  holder.appendChild(base);
+
+  /* 台面：暗红圆柱 */
+  var top = document.createElement('a-cylinder');
+  top.setAttribute('position', '0 ' + (PEDESTAL.baseH + PEDESTAL.topH / 2) + ' 0');
+  top.setAttribute('radius', PEDESTAL.topR);
+  top.setAttribute('height', PEDESTAL.topH);
+  top.setAttribute('segments-radial', '16');
+  top.setAttribute('color', '#5c0f0f');
+  holder.appendChild(top);
+
+  /* 金环：台面边缘装饰 */
+  var ring = document.createElement('a-torus');
+  ring.setAttribute('position', '0 ' + (PEDESTAL.baseH + PEDESTAL.topH) + ' 0');
+  ring.setAttribute('rotation', '-90 0 0');
+  ring.setAttribute('radius', PEDESTAL.topR);
+  ring.setAttribute('radius-tubular', '0.035');
+  ring.setAttribute('segments-tubular', '32');
+  ring.setAttribute('segments-radial', '8');
+  ring.setAttribute('color', '#c9a24b');
+  holder.appendChild(ring);
+
+  document.querySelector('a-scene').appendChild(holder);
+  return PEDESTAL.baseH + PEDESTAL.topH;   // ≈ 0.46
+}
+
+/* ==========================================================
+   建造函数 2：脸谱（参数化头部 + 曲面彩绘贴图）
+   ★ 造型依据参考图：额头体积 / 眼眶凹陷 / 鼻梁厚度 /
+     嘴部突起 / 下颌转折，均由 headShape 的位移函数生成
+   ★ 彩绘（额头花、眉眼翼形、鼻梁白条、嘴窝白、髯口底色）
+     按三维头部坐标逐像素生成贴图，纹样贴合曲面，不浮在脸外
+   ★ 头部网格 64×48 分段（约 6.1k 三角面），8 张脸谱共用同一份几何体
+   ========================================================== */
+function sph(parent, x, y, z, r, sx, sy, sz, color, extra) {
+  var a = {
+    position: x + ' ' + y + ' ' + z,
+    radius: r,
+    'segments-width': '10',
+    'segments-height': '6',
+    color: color
+  };
+  if (sx !== 1 || sy !== 1 || sz !== 1) {
+    a.scale = sx + ' ' + sy + ' ' + sz;
+  }
+  if (extra) { for (var k in extra) { a[k] = extra[k]; } }
+  return part(parent, 'a-sphere', a);
+}
+
+function bx(parent, x, y, z, w, h, d, color, rz) {
+  var a = {
+    position: x + ' ' + y + ' ' + z,
+    width: w, height: h, depth: d,
+    color: color
+  };
+  if (rz) { a.rotation = '0 0 ' + rz; }
+  return part(parent, 'a-box', a);
+}
+
+/* ==========================================================
+   参数化头部：颅骨体积 + 五官起伏（对照参考图逐项建模）
+   额头体积 / 眼眶凹陷 / 鼻梁厚度 / 嘴部突起 / 下颌转折
+   ========================================================== */
+var HEAD = { rx: 0.36, ry: 0.47, rz: 0.37 };   // 颅骨半宽 / 半高 / 半深
+var HEAD_CY = 1.10;                             // 头部中心在脸谱组内的 y
+
+/* 平滑隆起：中心偏移 (dx,dy)，半轴 (rx,ry)，返回 0~1 权重 */
+function bump(dx, dy, rx, ry) {
+  var a = dx / rx, b = dy / ry;
+  var d = a * a + b * b;
+  if (d >= 1) { return 0; }
+  var t = 1 - d;
+  return t * t;
+}
+
+/* 经纬度 → 头部表面点（theta=0 为正面 +z，phi=0 为赤道）
+   out 复用对象，避免逐顶点分配 */
+function headShape(theta, phi, out) {
+  out = out || {};
+  var cf = Math.cos(phi), sf = Math.sin(phi);
+  var ct = Math.cos(theta), st = Math.sin(theta);
+  var x = HEAD.rx * cf * st;
+  var y = HEAD.ry * sf;
+  var z = HEAD.rz * cf * ct;
+
+  /* 颅顶收窄（太阳穴以上向内收） */
+  if (y > 0.15) {
+    var k = Math.min(1, (y - 0.15) / 0.32);
+    x *= 1 - 0.08 * k * k;
+    z *= 1 - 0.04 * k * k;
+  }
+  /* 下颌转折：自 y=-0.10 起向颏部收窄 */
+  if (y < -0.10) {
+    var k2 = Math.min(1, (-0.10 - y) / 0.37);
+    x *= 1 - 0.22 * k2 * k2;
+    z *= 1 - 0.10 * k2 * k2;
+  }
+
+  /* 正脸五官起伏；ct² 让起伏在侧脸平滑淡出，后脑保持圆整 */
+  if (ct > 0) {
+    var ax = x < 0 ? -x : x;
+    var dz = 0;
+    dz += 0.034 * bump(x, y, 0.075, 0.130);                   // 鼻梁厚度
+    dz += 0.062 * bump(ax, y + 0.105, 0.085, 0.075);           // 鼻头
+    dz -= 0.014 * bump(ax - 0.118, y - 0.012, 0.075, 0.052);   // 眼眶凹陷
+    dz += 0.010 * bump(ax - 0.135, y - 0.100, 0.120, 0.050);   // 眉弓
+    dz += 0.012 * bump(ax - 0.170, y + 0.030, 0.120, 0.100);   // 颧骨
+    dz += 0.026 * bump(x, y + 0.245, 0.170, 0.100);            // 嘴部突起
+    dz += 0.014 * bump(x, y + 0.380, 0.110, 0.080);            // 下巴
+    dz += 0.008 * bump(x, y - 0.230, 0.200, 0.140);            // 额头体积
+    z += dz * ct * ct;
+  }
+
+  out.x = x; out.y = y; out.z = z;
+  return out;
+}
+
+/* 贴图横向分配：把正前方 180° 拉到画布宽度的 68%，
+   其余 180° 压到两侧，使五官纹样得到更高像素密度 */
+var FRONT_U = 0.68;
+function thetaToU(t) {
+  var half = Math.PI / 2;
+  if (t >= -half && t <= half) { return 0.5 + (t / Math.PI) * FRONT_U; }
+  if (t > half) { return 0.84 + (t - half) / half * 0.16; }
+  return 0.16 - (half + t) / half * 0.16;
+}
+function uToTheta(u) {
+  var half = Math.PI / 2;
+  if (u >= 0.16 && u <= 0.84) { return (u - 0.5) / FRONT_U * Math.PI; }
+  if (u > 0.84) { return half + (u - 0.84) / 0.16 * half; }
+  return -Math.PI + (u / 0.16) * half;
+}
+
+/* 头部网格：8 张脸谱共用同一份 BufferGeometry */
+var __headGeo = null;
+function headGeometry() {
+  if (__headGeo) { return __headGeo; }
+  var T = AFRAME.THREE;
+  var WS = 64, HS = 48;
+  var count = (WS + 1) * (HS + 1);
+  var pos = new Float32Array(count * 3);
+  var uv  = new Float32Array(count * 2);
+  var idx = [];
+  var p = {}, n = 0;
+
+  for (var iy = 0; iy <= HS; iy++) {
+    var phi = -Math.PI / 2 + Math.PI * iy / HS;
+    for (var ix = 0; ix <= WS; ix++) {
+      var theta = -Math.PI + Math.PI * 2 * ix / WS;
+      headShape(theta, phi, p);
+      pos[n * 3] = p.x; pos[n * 3 + 1] = p.y; pos[n * 3 + 2] = p.z;
+      uv[n * 2] = thetaToU(theta);
+      uv[n * 2 + 1] = iy / HS;
+      n++;
+    }
+  }
+  for (var row = 0; row < HS; row++) {
+    for (var col = 0; col < WS; col++) {
+      var a = row * (WS + 1) + col, b = a + 1;
+      var c = a + WS + 1, d = c + 1;
+      idx.push(a, b, d, a, d, c);
+    }
+  }
+
+  var geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  __headGeo = geo;
+  return geo;
+}
+
+/* ---------- 颜色工具 ---------- */
+function hexRgb(h) {
+  h = h.replace('#', '');
+  if (h.length === 3) { h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2]; }
+  var v = parseInt(h, 16);
+  return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+}
+function mixRgb(a, b, t) {
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+}
+function rgbDist(a, b) {
+  var dr = a[0] - b[0], dg = a[1] - b[1], db = a[2] - b[2];
+  return Math.sqrt(dr * dr + dg * dg + db * db);
+}
+function inEll(x, y, cx, cy, rx, ry) {
+  var a = (x - cx) / rx, b = (y - cy) / ry;
+  return a * a + b * b <= 1;
+}
+
+/* ==========================================================
+   面部彩绘贴图：逐像素判断纹样，直接写在头部曲面 UV 上
+   纹样顺序（后写覆盖先写）：鬓角 → 嘴窝 → 鼻 → 眉眼翼 → 眼 → 眉 → 唇 → 额头花
+   ========================================================== */
+function buildFaceTexture(cfg) {
+  var T = AFRAME.THREE;
+  var W = 512, H = 512;
+
+  var cBase   = hexRgb(cfg.face);
+  var cDark   = hexRgb(cfg.eyePatch);
+  var cLight  = hexRgb(cfg.forehead);
+  var cBrow   = hexRgb(cfg.brow);
+  var cMuzzle = hexRgb('#f4eee2');          // 脸谱统一的白色嘴窝 / 鼻梁 / 眼白
+  var cLip    = hexRgb(cfg.lip || '#8e3b32');
+  var cBlack  = hexRgb('#0b0b0b');
+  var cBack   = hexRgb('#241a15');          // 面具背面内壁
+  var outline = rgbDist(cDark, cBase) > 45; // 黑脸红底时不必再描白边
+
+  var cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  var c2 = cv.getContext('2d');
+  var img = c2.createImageData(W, H);
+  var data = img.data;
+
+  /* 列预计算：画布 x → 经度 → sin/cos */
+  var ST = new Float32Array(W), CT = new Float32Array(W);
+  for (var i = 0; i < W; i++) {
+    var th = uToTheta((i + 0.5) / W);
+    ST[i] = Math.sin(th);
+    CT[i] = Math.cos(th);
+  }
+
+  for (var py = 0; py < H; py++) {
+    var phi = (0.5 - (py + 0.5) / H) * Math.PI;
+    var cf = Math.cos(phi), sf = Math.sin(phi);
+    var y = HEAD.ry * sf;
+
+    /* 与 headShape 完全一致的收窄系数，保证纹样与网格对齐 */
+    var xt = 1;
+    if (y > 0.15) {
+      var kk = Math.min(1, (y - 0.15) / 0.32);
+      xt = 1 - 0.08 * kk * kk;
+    }
+    if (y < -0.10) {
+      var kk2 = Math.min(1, (-0.10 - y) / 0.37);
+      xt = 1 - 0.22 * kk2 * kk2;
+    }
+    var xr = HEAD.rx * cf * xt;
+
+    for (var px = 0; px < W; px++) {
+      var x = xr * ST[px];
+      var ct = CT[px];
+      var ax = x < 0 ? -x : x;
+      var col = cBase;
+
+      if (ct < -0.15) {
+        /* 后脑：向面具内壁的深色过渡 */
+        var tb = (-ct - 0.15) / 0.7;
+        if (tb > 1) { tb = 1; }
+        col = mixRgb(cBase, cBack, tb * tb);
+      } else {
+        /* 白色嘴窝：钟形，上窄 → 口部最宽 → 下颌收 */
+        if (y < -0.115 && y > -0.440) {
+          var mt = (y + 0.115) / -0.325;
+          var mw = 0.052 + 0.118 * Math.sin(Math.PI * mt);
+          if (ax < mw) { col = cMuzzle; }
+        }
+
+        /* 鼻梁白条（上窄下宽）+ 两侧暗描边 */
+        if (y > -0.130 && y < 0.115) {
+          var nw = 0.026 + (0.115 - y) * 0.18;
+          if (ax < nw) { col = cMuzzle; }
+          else if (ax < nw + 0.010) { col = cDark; }
+        }
+        /* 鼻翼 / 鼻底 */
+        if (inEll(ax, y, 0.052, -0.125, 0.024, 0.014)) { col = cBlack; }
+        if (y < -0.136 && y > -0.152 && ax < 0.032) { col = cBlack; }
+
+        /* 眉眼翼形：外层白描边 + 内层暗色翼 */
+        if (outline) {
+          if (inEll(ax, y, 0.150, 0.052, 0.136, 0.085)) { col = cMuzzle; }
+          if (inEll(ax, y, 0.232, 0.126, 0.095, 0.038)) { col = cMuzzle; }
+        }
+        if (inEll(ax, y, 0.150, 0.052, 0.130, 0.078)) { col = cDark; }
+        if (inEll(ax, y, 0.228, 0.116, 0.088, 0.031)) { col = cDark; }
+
+        /* 眼白 + 眼珠（三维眼球压在眼珠位置） */
+        if (inEll(ax, y, 0.118, 0.012, 0.066, 0.026)) { col = cMuzzle; }
+        if (inEll(ax, y, 0.118, 0.012, 0.017, 0.015)) { col = cBlack; }
+
+        /* 眉毛 */
+        if (inEll(ax, y, 0.145, 0.098, 0.098, 0.016)) { col = cBrow; }
+
+        /* 嘴唇 + 口缝 */
+        if (inEll(x, y, 0, -0.245, 0.078, 0.028)) { col = cLip; }
+        if (y > -0.262 && y < -0.249 && ax < 0.058) { col = cBlack; }
+
+        /* 额头纹样 */
+        if (cfg.special === 'baozheng') {
+          /* 包拯：白色月牙（大圆减小圆） */
+          if (y > 0.12 && y < 0.34 && ax < 0.13 &&
+              inEll(x, y, 0, 0.225, 0.082, 0.082) &&
+              !inEll(x, y, 0.046, 0.252, 0.074, 0.072)) {
+            col = cLight;
+          }
+        } else if (y > 0.095 && y < 0.285 && ax < 0.125) {
+          /* 其余角色：五瓣团花（角色色描边 + 白花瓣 + 深色花心） */
+          var fdx = x, fdy = y - 0.185;
+          var fr = Math.sqrt(fdx * fdx + fdy * fdy);
+          var fa = Math.atan2(fdy, ax);
+          var pr = 0.085 * (0.80 + 0.20 * Math.cos(5 * fa));
+          if (fr < pr + 0.007) { col = cLight; }
+          if (fr < pr) { col = cMuzzle; }
+          if (fr < pr * 0.36) { col = cDark; }
+        }
+      }
+
+      var o = (py * W + px) * 4;
+      data[o] = col[0]; data[o + 1] = col[1]; data[o + 2] = col[2]; data[o + 3] = 255;
+    }
+  }
+
+  c2.putImageData(img, 0, 0);
+  var tex = new T.CanvasTexture(cv);
+  if (T.SRGBColorSpace !== undefined) { tex.colorSpace = T.SRGBColorSpace; }
+  else if (T.sRGBEncoding !== undefined) { tex.encoding = T.sRGBEncoding; }
+  tex.anisotropy = 4;
+  tex.minFilter = T.LinearMipmapLinearFilter;
+  tex.magFilter = T.LinearFilter;
+  return tex;
+}
+
+/* 各角色盔头（盒子 / 圆柱 / 圆环 / 球体拼搭，静态） */
+function buildHat(g, cfg) {
+  var accent = cfg.accent;
+  var hat = cfg.hat;
+
+  if (cfg.hatStyle === 'official') {
+    /* 包拯：乌纱帽 + 白色月牙 */
+    part(g, 'a-cylinder', { position: '0 1.43 0', radius: '0.45', height: '0.05', 'segments-radial': '16', color: hat });
+    part(g, 'a-cone', { position: '0 1.57 0', 'radius-top': '0.30', 'radius-bottom': '0.36', height: '0.26', 'segments-radial': '12', 'segments-height': '1', color: hat });
+    sph(g, 0, 1.72, 0, 0.06, 1, 1, 1, accent);
+    sph(g, 0, 1.35, 0.21, 0.105, 1, 0.52, 0.18, '#ffffff');   // 额间月牙
+  }
+
+  if (cfg.hatStyle === 'official-wing') {
+    /* 曹操：相貂 + 两侧帽翅 */
+    part(g, 'a-cylinder', { position: '0 1.43 0', radius: '0.45', height: '0.05', 'segments-radial': '16', color: hat });
+    part(g, 'a-cone', { position: '0 1.57 0', 'radius-top': '0.30', 'radius-bottom': '0.36', height: '0.26', 'segments-radial': '12', 'segments-height': '1', color: hat });
+    sph(g, 0, 1.72, 0, 0.055, 1, 1, 1, accent);
+    bx(g, -0.54, 1.58, 0, 0.24, 0.11, 0.05, hat, 8);
+    bx(g, 0.54, 1.58, 0, 0.24, 0.11, 0.05, hat, -8);
+    sph(g, -0.65, 1.60, 0, 0.035, 1, 1, 1, accent);
+    sph(g, 0.65, 1.60, 0, 0.035, 1, 1, 1, accent);
+  }
+
+  if (cfg.hatStyle === 'helmet' || cfg.hatStyle === 'helmet-plume') {
+    /* 将帅盔头：盔体 + 金箍 + 盔顶金珠 + 红缨 */
+    sph(g, 0, 1.48, 0, 0.42, 1, 0.65, 1, hat);
+    part(g, 'a-torus', {
+      position: '0 1.40 0', rotation: '-90 0 0', radius: '0.42',
+      'radius-tubular': '0.028', 'segments-tubular': '16', 'segments-radial': '6', color: accent
+    });
+    part(g, 'a-cylinder', { position: '0 1.80 0', radius: '0.032', height: '0.14', 'segments-radial': '8', color: accent });
+    sph(g, 0, 1.90, 0, 0.06, 1, 1, 1, accent);
+    sph(g, 0, 1.84, 0, 0.075, 1, 0.85, 1, '#b03a2e');        // 红缨
+    if (cfg.hatStyle === 'helmet-plume') {
+      /* 项羽：两根长翎 */
+      part(g, 'a-cylinder', {
+        position: '-0.13 2.06 -0.02', radius: '0.012', height: '0.62',
+        rotation: '10 0 12', 'segments-radial': '6', color: '#f2e6c4'
+      });
+      part(g, 'a-cylinder', {
+        position: '0.13 2.06 -0.02', radius: '0.012', height: '0.62',
+        rotation: '10 0 -12', 'segments-radial': '6', color: '#f2e6c4'
+      });
+      sph(g, -0.19, 2.36, 0.02, 0.03, 1, 1, 1, '#c0392b');
+      sph(g, 0.19, 2.36, 0.02, 0.03, 1, 1, 1, '#c0392b');
+    }
+  }
+
+  if (cfg.hatStyle === 'monkey') {
+    /* 孙悟空：金色紧箍 + 额顶猴毛 */
+    part(g, 'a-torus', {
+      position: '0 1.42 0', rotation: '8 0 0', radius: '0.35',
+      'radius-tubular': '0.034', 'segments-tubular': '18', 'segments-radial': '6',
+      color: accent, metalness: '0.7', roughness: '0.3'
+    });
+    part(g, 'a-cone', { position: '-0.12 1.60 0.04', 'radius-bottom': '0.07', 'radius-top': '0.005', height: '0.18', 'segments-radial': '8', color: '#b06f1f' });
+    part(g, 'a-cone', { position: '0.12 1.60 0.04', 'radius-bottom': '0.07', 'radius-top': '0.005', height: '0.18', 'segments-radial': '8', color: '#b06f1f' });
+  }
+
+  if (cfg.hatStyle === 'cloth') {
+    /* 程咬金：绿布巾 + 巾结 */
+    part(g, 'a-torus', {
+      position: '0 1.40 0', rotation: '8 0 0', radius: '0.39',
+      'radius-tubular': '0.05', 'segments-tubular': '16', 'segments-radial': '6', color: hat
+    });
+    bx(g, 0.38, 1.52, -0.02, 0.10, 0.14, 0.08, hat, 12);
+    sph(g, 0.42, 1.60, -0.02, 0.04, 1, 1, 1, accent);
+  }
+}
+
+function buildMask(cfg, topY) {
+  var g = document.createElement('a-entity');
+  g.setAttribute('id', cfg.id);
+  g.setAttribute('position', cfg.pos[0] + ' ' + topY + ' ' + cfg.pos[1]);
+  /* 局部坐标：y=0 在台面，头部中心 HEAD_CY≈1.10 */
+
+  /* ---------- 肩部袍服 + 金领 ----------
+     ★ A-Frame 1.6 的 a-cylinder 不支持上下半径，需用 a-cone 做圆台 */
+  part(g, 'a-cone', {
+    position: '0 0.16 0', 'radius-top': '0.30', 'radius-bottom': '0.48',
+    height: '0.32', 'segments-radial': '12', 'segments-height': '1', color: cfg.robe
+  });
+  part(g, 'a-torus', {
+    position: '0 0.32 0', rotation: '-90 0 0', radius: '0.30',
+    'radius-tubular': '0.022', 'segments-tubular': '16', 'segments-radial': '6', color: cfg.accent
+  });
+  /* 护领 + 脖颈：向上包到下颌，避免头部与肩袍之间露空 */
+  part(g, 'a-cone', {
+    position: '0 0.50 0', 'radius-top': '0.155', 'radius-bottom': '0.21',
+    height: '0.36', 'segments-radial': '10', 'segments-height': '1', color: '#efe3cc'
+  });
+
+  /* ---------- 头部：参数化颅骨网格 + 曲面彩绘贴图 ---------- */
+  var head = document.createElement('a-entity');
+  head.setAttribute('position', '0 ' + HEAD_CY + ' 0');
+  head.setObject3D('mesh', new AFRAME.THREE.Mesh(
+    headGeometry(),
+    new AFRAME.THREE.MeshStandardMaterial({
+      map: buildFaceTexture(cfg),
+      roughness: 0.62,
+      metalness: 0.06
+    })
+  ));
+  g.appendChild(head);
+
+  /* ---------- 耳朵与耳饰（贴住头侧） ---------- */
+  sph(g, -0.345, 1.045, -0.010, 0.085, 0.70, 1.20, 0.75, cfg.face);
+  sph(g, 0.345, 1.045, -0.010, 0.085, 0.70, 1.20, 0.75, cfg.face);
+  part(g, 'a-torus', {
+    position: '-0.398 0.955 0', rotation: '0 90 0', radius: '0.052',
+    'radius-tubular': '0.011', 'segments-tubular': '12', 'segments-radial': '5', color: cfg.accent
+  });
+  part(g, 'a-torus', {
+    position: '0.398 0.955 0', rotation: '0 90 0', radius: '0.052',
+    'radius-tubular': '0.011', 'segments-tubular': '12', 'segments-radial': '5', color: cfg.accent
+  });
+
+  /* ---------- 眼球：嵌在眼眶凹陷里，眼白与眼线由贴图给出 ---------- */
+  var ep = headShape(0.335, 0.025, {});
+  for (var s = -1; s <= 1; s += 2) {
+    var ex = s * ep.x, ey = HEAD_CY + ep.y, ez = ep.z;
+    sph(g, ex, ey, ez - 0.008, 0.032, 1, 0.70, 0.62, '#f6f1e6');
+    sph(g, ex, ey - 0.002, ez + 0.016, 0.019, 1, 1, 0.55, '#241a12');
+    sph(g, ex - 0.007, ey + 0.006, ez + 0.026, 0.006, 1, 1, 0.6, '#ffffff');
+  }
+
+  /* ---------- 髯口（髭须 + 锥形垂须） ---------- */
+  if (cfg.beard) {
+    /* 髭须：位于鼻下、唇上，不遮挡嘴部 */
+    bx(g, -0.078, 0.920, 0.338, 0.125, 0.026, 0.030, cfg.beard, -10);
+    bx(g, 0.078, 0.920, 0.338, 0.125, 0.026, 0.030, cfg.beard, 10);
+    /* 垂须：两段圆台，自下颌下缘垂落 */
+    part(g, 'a-cone', {
+      position: '0 0.500 0.225', 'radius-top': '0.125', 'radius-bottom': '0.055',
+      height: '0.32', 'segments-radial': '10', 'segments-height': '1', color: cfg.beard
+    });
+    part(g, 'a-cone', {
+      position: '0 0.470 0.258', 'radius-top': '0.095', 'radius-bottom': '0.035',
+      height: '0.26', 'segments-radial': '10', 'segments-height': '1', color: cfg.beard
+    });
+  }
+
+  /* ---------- 盔头 ---------- */
+  buildHat(g, cfg);
+
+  enableRaycast(g);                       // 子件纳入射线拾取
+  document.querySelector('a-scene').appendChild(g);
+  return g;
+}
+
+/* ==========================================================
+   建造函数 3：可抓取盆栽（花盆 + 树干 + 植物冠层）
+   ★ 拖拽只改变物体位置，不使用物理引擎、不使用动画
+   ========================================================== */
+function buildPlant(x, z, idx) {
+  var g = document.createElement('a-entity');
+  g.setAttribute('id', 'plant-' + idx);
+  g.setAttribute('class', 'grabbable');
+  g.setAttribute('position', x + ' 0 ' + z);
+
+  /* 花盆（上宽下窄；a-cone 支持上下半径） */
+  part(g, 'a-cone', {
+    position: '0 0.24 0', 'radius-top': '0.3', 'radius-bottom': '0.22',
+    height: '0.48', 'segments-radial': '12', 'segments-height': '1', color: '#8c3a1c'
+  });
+  /* 盆土 */
+  part(g, 'a-cylinder', { position: '0 0.47 0', radius: '0.26', height: '0.05', 'segments-radial': '12', color: '#3e2723' });
+  /* 树干 */
+  part(g, 'a-cylinder', { position: '0 0.62 0', radius: '0.05', height: '0.34', 'segments-radial': '8', color: '#6d4c41' });
+
+  /* 冠层：锥体 + 双球，三色微差 */
+  var greens = ['#2e8b57', '#3cb371', '#27ae60'];
+  part(g, 'a-cone', {
+    position: '0 1.02 0', 'radius-bottom': '0.34', 'radius-top': '0.02',
+    height: '0.6', 'segments-radial': '10', color: greens[idx % 3]
+  });
+  part(g, 'a-sphere', {
+    position: '-0.16 1.28 0.05', radius: '0.14',
+    'segments-width': '8', 'segments-height': '6', color: greens[(idx + 1) % 3]
+  });
+  part(g, 'a-sphere', {
+    position: '0.15 1.34 -0.04', radius: '0.12',
+    'segments-width': '8', 'segments-height': '6', color: greens[(idx + 2) % 3]
+  });
+
+  /* 花盆上的金色装饰环 */
+  part(g, 'a-torus', {
+    position: '0 0.42 0', rotation: '-90 0 0', radius: '0.28',
+    'radius-tubular': '0.02', 'segments-tubular': '16', 'segments-radial': '5', color: '#c9a24b'
+  });
+
+  enableRaycast(g);
+  document.querySelector('a-scene').appendChild(g);
+  return g;
+}
+
+/* ==========================================================
+   建造函数 4：静态科普公告板（后墙）
+   ========================================================== */
+function buildBoard() {
+  var board = document.createElement('a-plane');
+  board.setAttribute('id', 'info-board');
+  board.setAttribute('position', '0 3.4 -11.82');
+  board.setAttribute('width', '9.5');
+  board.setAttribute('height', '3.53');
+  /* shader: flat = 不受光照影响的纯色材质，保证公告板文字颜色准确清晰 */
+  board.setAttribute('material', 'shader: flat; color: #ffffff');
+  board.setAttribute('board-text', '');
+  document.querySelector('a-scene').appendChild(board);
+
+  /* 公告板外框（深红底 + 金色线脚） */
+  part(document.querySelector('a-scene'), 'a-box', {
+    position: '0 3.4 -11.9', width: '9.9', height: '3.9', depth: '0.08', color: '#2b0505'
+  });
+  return board;
+}
+
+/* ==========================================================
+   建造函数 5：后墙大标题（中文 Canvas 纹理）
+   ========================================================== */
+function buildTitle() {
+  var t = document.createElement('a-plane');
+  t.setAttribute('position', '0 5.95 -11.82');
+  t.setAttribute('width', '9');
+  t.setAttribute('height', '0.95');
+  t.setAttribute('material', 'shader: flat; color: #ffffff');
+  t.setAttribute('canvas-text',
+    'lines:京剧-脸谱VR小馆; bg:#2b0505; color:#e8c87a; fontSize:62; canvasW:1200; canvasH:130');
+  document.querySelector('a-scene').appendChild(t);
+}
+
+/* ==========================================================
+   建造函数 5.5：隔壁【京剧场馆】入口门
+   门扇、门框已写在 HTML 里，这里补门匾文字与点击跳转
+   ========================================================== */
+function buildTheaterDoor() {
+  var door = document.getElementById('theater-door');
+  if (!door) { return; }
+
+  /* 门匾：canvas 生成文字贴图（不依赖外部图片） */
+  var c = document.createElement('canvas');
+  c.width = 420;
+  c.height = 110;
+  var ctx = c.getContext('2d');
+  ctx.fillStyle = '#3a0808';
+  ctx.fillRect(0, 0, 420, 110);
+  ctx.strokeStyle = '#c9a24b';
+  ctx.lineWidth = 5;
+  ctx.strokeRect(7, 7, 406, 96);
+  ctx.fillStyle = '#e8c87a';
+  ctx.font = 'bold 38px "KaiTi", "STKaiti", serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('京剧-脸谱VR小馆 →', 210, 58);
+
+  var sign = document.createElement('a-plane');
+  sign.setAttribute('position', '0 3.72 0.10');
+  sign.setAttribute('width', '1.95');
+  sign.setAttribute('height', '0.52');
+  sign.setAttribute('material', 'src: url(' + c.toDataURL() + '); shader: flat; transparent: true; side: double');
+  sign.classList.add('rayTarget');
+  door.appendChild(sign);
+
+  /* 悬停变手型 + 点击前往 */
+  door.addEventListener('mouseenter', function () { document.body.style.cursor = 'pointer'; });
+  door.addEventListener('mouseleave', function () { document.body.style.cursor = 'default'; });
+  door.addEventListener('click', function () {
+    window.location.href = 'theater.html';
+  });
+
+  /* ---------- 注视门 2 秒自动进门（无需点击、无需开启注视选择） ----------
+     在相机上挂一条只打门的射线，视线连续停留 2 秒即跳转 */
+  Array.prototype.forEach.call(door.children, function (child) {
+    child.classList.add('doorTarget');
+  });
+  var doorGazeRay = document.createElement('a-entity');
+  doorGazeRay.setAttribute('raycaster', 'objects: .doorTarget; far: 12; interval: 100');
+  document.getElementById('cam').appendChild(doorGazeRay);
+
+  var gazeStart = 0, entered = false;
+  setInterval(function () {
+    if (entered) { return; }
+    var rc = doorGazeRay.components && doorGazeRay.components.raycaster;
+    if (!rc || !rc.intersections.length) { gazeStart = 0; return; }
+    var now = performance.now();
+    if (!gazeStart) { gazeStart = now; }
+    if (now - gazeStart >= 2000) {
+      entered = true;
+      window.location.href = 'theater.html';
+    }
+  }, 100);
+}
+
+/* ==========================================================
+   建造函数 6：入口处静态 NPC（GLB 模型，原封不动加载）
+   ★ 使用 a-asset-item 预加载 + gltf-model 组件加载，
+     模型文件、层级、材质、纹理全部保持原始状态，不做任何改写
+   ★ 只做静态渲染：不读取动画、不创建 mixer、不启用任何动画
+   ★ gltf-model 实体本身没有 object3DMap.mesh，
+     因此额外加一个透明碰撞盒（.rayTarget）用于点击拾取
+   ========================================================== */
+function buildNPC() {
+  var g = document.createElement('a-entity');
+  g.setAttribute('id', 'npc-guide');
+  g.setAttribute('position', NPC_POS.x + ' ' + NPC_POS.y + ' ' + NPC_POS.z);
+  g.setAttribute('rotation', '0 ' + NPC_POS.rotY + ' 0');
+
+  /* 加载日志（成功 / 失败都打印到控制台） */
+  g.addEventListener('model-loaded', function () {
+    console.log('[脸谱小馆] NPCcharacter-i.glb 加载成功（静态展示，不播放动画）');
+  });
+  g.addEventListener('model-error', function () {
+    console.error('[脸谱小馆] NPCcharacter-i.glb 加载失败：请确认文件位于 assets/models/，并使用 Live Server 打开');
+  });
+
+  /* 原样加载 GLB（贴图路径 Textures/texture-i.png 已随项目提供） */
+  g.setAttribute('gltf-model', '#npc-model');
+
+  /* 透明点击碰撞盒（尺寸覆盖 NPC 身体） */
+  var hit = document.createElement('a-box');
+  hit.setAttribute('position', '0 1.1 0');
+  hit.setAttribute('width', '1.1');
+  hit.setAttribute('height', '2.2');
+  hit.setAttribute('depth', '1.1');
+  hit.setAttribute('material', 'color: #ffffff; transparent: true; opacity: 0.01; side: double');
+  hit.classList.add('rayTarget');
+  g.appendChild(hit);
+
+  /* NPC 头顶提示牌（抬高到人物头顶上方，避免遮挡人物；不参与射线拾取） */
+  var plate = document.createElement('a-plane');
+  plate.setAttribute('position', '0 3.15 0');
+  plate.setAttribute('width', '1.7');
+  plate.setAttribute('height', '0.45');
+  plate.setAttribute('material', 'shader: flat; color: #ffffff');
+  plate.setAttribute('canvas-text',
+    'lines:点击我 · 聆听讲解; bg:#2b0505; color:#e8c87a; fontSize:46; canvasW:400; canvasH:110');
+  g.appendChild(plate);
+
+  document.querySelector('a-scene').appendChild(g);
+  return g;
+}
+
+/* ==========================================================
+   HTML 静态弹窗控制
+   ========================================================== */
+var popupMask  = document.getElementById('popup-mask');
+var popupTitle = document.getElementById('popup-title');
+var popupBody  = document.getElementById('popup-body');
+
+function showPopup(title, text) {
+  popupTitle.textContent = title;
+  popupBody.textContent  = text;
+  popupMask.style.display = 'block';
+}
+document.getElementById('popup-close').addEventListener('click', function () {
+  popupMask.style.display = 'none';
+});
+
+/* ==========================================================
+   全局状态（硬门槛第 8 条：状态集中在一个对象里）
+   在浏览器控制台输入 window.faceMask.S 即可查看目标与进度
+   ========================================================== */
+window.faceMask = {
+  S: {
+    goal: '看完 8 张脸谱，并听完讲解员的 6 段讲解',
+    progress: { masks: 0, dialogs: 0, plants: 0 },   // 已看脸谱 / 已听讲解 / 盆栽互动
+    visitedMasks: {},                                // 已看过的脸谱 id
+    seenDialogs: {},                                 // 已听过的讲解段落索引
+    vr: { enterAt: 0, exitAt: 0, lastSeconds: 0 },   // VR 进入 / 退出时间与本次用时
+    settings: { seated: false, gaze: false, highQuality: true }
+  }
+};
+
+/* 刷新进度面板 */
+function updateHUD() {
+  var S = window.faceMask.S;
+  document.getElementById('prog-mask').textContent   = S.progress.masks;
+  document.getElementById('prog-dialog').textContent = S.progress.dialogs;
+  document.getElementById('prog-plant').textContent  = S.progress.plants;
+  document.getElementById('prog-eye').textContent    = S.settings.seated ? '1.15' : '1.60';
+}
+
+/* 顶部提示条 */
+var toastTimer = null;
+function showToast(text, ms) {
+  var t = document.getElementById('toast');
+  t.textContent = text;
+  t.classList.add('show');
+  if (toastTimer) { clearTimeout(toastTimer); }
+  toastTimer = setTimeout(function () { t.classList.remove('show'); }, ms || 4000);
+}
+
+/* ==========================================================
+   页面初始化
+   ========================================================== */
+window.addEventListener('DOMContentLoaded', function () {
+
+  function initScene() {
+    var sceneEl = document.querySelector('a-scene');
+
+    /* ---------------- 搭建 8 组展台 + 脸谱 + 名牌 ---------------- */
+    MASKS.forEach(function (cfg) {
+      var topY = buildPedestal(cfg.pos[0], cfg.pos[1]);
+      var maskEl = buildMask(cfg, topY);
+
+      /* 展台名牌（静态平面 + Canvas 中文） */
+      var label = document.createElement('a-plane');
+      label.setAttribute('position', cfg.pos[0] + ' ' + (topY + 2.15) + ' ' + (cfg.pos[1] + 0.02));
+      label.setAttribute('width', '1.5');
+      label.setAttribute('height', '0.45');
+      label.setAttribute('material', 'shader: flat; color: #ffffff');
+      label.setAttribute('canvas-text',
+        'lines:' + cfg.name + '; bg:#2b0505; color:#e8c87a; fontSize:54; canvasW:360; canvasH:110');
+      sceneEl.appendChild(label);
+
+      /* 点击脸谱 → 弹出静态人物介绍 + 记录参观进度 */
+      maskEl.addEventListener('click', function () {
+        showPopup(cfg.name, cfg.desc);
+        var S = window.faceMask.S;
+        if (!S.visitedMasks[cfg.id]) {
+          S.visitedMasks[cfg.id] = true;
+          S.progress.masks++;
+          updateHUD();
+          if (S.progress.masks === 8) {
+            showToast('已看完 8 张脸谱，参观目标达成！', 5000);
+          }
+        }
+      });
+      /* 悬浮换色提示（静态高亮，不是动画） */
+      maskEl.addEventListener('mouseenter', function () {
+        setEmissive(maskEl, CONFIG.GLOW_COLOR);
+        document.body.style.cursor = 'pointer';
+      });
+      maskEl.addEventListener('mouseleave', function () {
+        setEmissive(maskEl, '#000000');
+        document.body.style.cursor = 'default';
+      });
+    });
+
+    /* ---------------- 搭建盆栽 ---------------- */
+    PLANTS.forEach(function (p, i) { buildPlant(p[0], p[1], i); });
+
+    /* ---------------- 科普公告板 + 标题 ---------------- */
+    buildBoard();
+    buildTitle();
+
+    /* ---------------- 隔壁京剧场馆入口门 ---------------- */
+    buildTheaterDoor();
+
+    /* ---------------- 入口静态 NPC（支持多段对话） ---------------- */
+    var npc = buildNPC();
+    var npcDialogIndex = 0;                       // 当前对话进度
+    npc.addEventListener('click', function () {
+      var total = NPC_DIALOGS.length;
+      var text  = NPC_DIALOGS[npcDialogIndex];
+      showPopup(
+        '讲解员 · 参观指引（' + (npcDialogIndex + 1) + ' / ' + total + '）',
+        text + '\n\n（关闭面板后再次点击讲解员，可继续下一段对话）'
+      );
+      /* 记录已听过的讲解段落（同一段只计一次） */
+      var S = window.faceMask.S;
+      if (!S.seenDialogs[npcDialogIndex]) {
+        S.seenDialogs[npcDialogIndex] = true;
+        S.progress.dialogs++;
+        updateHUD();
+      }
+      /* 顺序播完最后一段后，回到第一段循环 */
+      npcDialogIndex = (npcDialogIndex + 1) % total;
+    });
+    npc.addEventListener('mouseenter', function () {
+      setEmissive(npc, CONFIG.GLOW_COLOR);
+      document.body.style.cursor = 'pointer';
+    });
+    npc.addEventListener('mouseleave', function () {
+      setEmissive(npc, '#000000');
+      document.body.style.cursor = 'default';
+    });
+
+    /* ==========================================================
+       交互 A：盆栽抓取 / 拖拽 / 释放
+       PC：按住鼠标拖拽；VR：手柄扳机抓取，松开释放
+       ========================================================== */
+    var canvas    = sceneEl.canvas;
+    var camEl     = document.getElementById('cam');
+    var rigEl     = document.getElementById('rig');
+    var raycaster = new THREE.Raycaster();
+    var ndcVec    = new THREE.Vector2();
+    var dragY     = 0.6;          // 拖拽时盆栽保持的悬空高度
+    var dragging  = null;         // PC 端当前拖拽的盆栽
+    var vrHeld    = null;         // VR 端当前抓取的 { plant, controller }
+    var dragEndAt = 0;            // 拖拽结束时间戳（避免松手误触地面瞬移）
+
+    function plantMousedown(plant, evt) {
+      var cursorEl = evt.detail && evt.detail.cursorEl;
+
+      /* 记录“盆栽互动”进度（第一次抓取时计入） */
+      var S = window.faceMask.S;
+      if (!S.progress.plants) {
+        S.progress.plants = 1;
+        updateHUD();
+      }
+
+      /* --- VR 手柄抓取：把盆栽挂到手柄上，随手动 --- */
+      if (cursorEl && cursorEl.components && cursorEl.components['laser-controls']) {
+        vrHeld = { plant: plant, controller: cursorEl };
+        cursorEl.object3D.attach(plant.object3D);       // 保持世界变换挂接
+        plant.object3D.position.set(0, -0.35, -0.55);   // 悬浮在手柄前方
+        plant.object3D.rotation.set(-0.5, 0, 0);
+
+        var release = function () {
+          if (!vrHeld) { return; }
+          sceneEl.object3D.attach(plant.object3D);      // 脱离子手柄，回到场景
+          plant.object3D.position.set(
+            clampRoom(plant.object3D.position.x), 0,   // 落地
+            clampRoom(plant.object3D.position.z));
+          plant.object3D.rotation.set(0, 0, 0);
+          cursorEl.removeEventListener('mouseup', release);
+          vrHeld = null;
+          dragEndAt = Date.now();
+        };
+        cursorEl.addEventListener('mouseup', release);
+        return;
+      }
+
+      /* --- PC 鼠标抓取：暂时关闭视角旋转，避免拖拽与转向冲突 --- */
+      dragging = plant;
+      camEl.setAttribute('look-controls', 'enabled', false);
+    }
+
+    /* PC：鼠标移动时，把盆栽吸附到鼠标射线与 y=dragY 平面的交点 */
+    document.addEventListener('mousemove', function (e) {
+      if (!dragging) { return; }
+      var rect = canvas.getBoundingClientRect();
+      ndcVec.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      ndcVec.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      var cam3 = camEl.components['camera'].camera;
+      raycaster.setFromCamera(ndcVec, cam3);
+      var o = raycaster.ray.origin, d = raycaster.ray.direction;
+      if (Math.abs(d.y) < 1e-4) { return; }
+      var t = (dragY - o.y) / d.y;
+      if (t <= 0) { return; }
+      dragging.object3D.position.set(
+        clampRoom(o.x + d.x * t),
+        dragY,
+        clampRoom(o.z + d.z * t));
+    });
+
+    /* PC：松开鼠标 → 盆栽落地 */
+    document.addEventListener('mouseup', function () {
+      if (!dragging) { return; }
+      dragging.object3D.position.y = 0;
+      dragging = null;
+      camEl.setAttribute('look-controls', 'enabled', true);
+      dragEndAt = Date.now();
+    });
+
+    /* 给每个盆栽绑定抓取与悬浮提示 */
+    PLANTS.forEach(function (p, i) {
+      var plant = document.getElementById('plant-' + i);
+      plant.addEventListener('mousedown', function (evt) {
+        plantMousedown(plant, evt);
+      });
+      plant.addEventListener('mouseenter', function () {
+        setEmissive(plant, CONFIG.GLOW_COLOR);
+        document.body.style.cursor = 'grab';
+      });
+      plant.addEventListener('mouseleave', function () {
+        setEmissive(plant, '#000000');
+        document.body.style.cursor = 'default';
+      });
+    });
+
+    /* ==========================================================
+       交互 B：点击地面瞬移（PC 鼠标 / VR 手柄通用）
+       ========================================================== */
+    document.getElementById('floor').addEventListener('click', function (evt) {
+      /* 刚拖拽完盆栽的松手不触发瞬移 */
+      if (Date.now() - dragEndAt < 300) { return; }
+      var point = evt.detail && evt.detail.intersection && evt.detail.intersection.point;
+      if (!point) { return; }
+      rigEl.setAttribute('position', {
+        x: clampRoom(point.x),
+        y: 0,
+        z: clampRoom(point.z)
+      });
+    });
+
+    /* ==========================================================
+       交互 C：鼠标滚轮缩放（沿视线前后推拉）
+       ========================================================== */
+    canvas.addEventListener('wheel', function (e) {
+      e.preventDefault();
+      if (sceneEl.is('vr-mode') || !window.__entered) { return; }
+      var look = camEl.components['look-controls'];
+      var yaw  = look ? look.yawObject.rotation.y : 0;
+      var dir  = (e.deltaY < 0 ? 1 : -1) * CONFIG.WHEEL_STEP;   // 上滚拉近、下滚拉远
+      var pos  = rigEl.getAttribute('position');
+      pos.x = clampRoom(pos.x - Math.sin(yaw) * dir);
+      pos.z = clampRoom(pos.z - Math.cos(yaw) * dir);
+      rigEl.setAttribute('position', pos);
+    }, { passive: false });
+
+    /* ==========================================================
+       交互 D：【重置视角】
+       ========================================================== */
+    document.getElementById('btn-reset-view').addEventListener('click', function () {
+      rigEl.setAttribute('position', CONFIG.FIRST_PERSON.x + ' 0 ' + CONFIG.FIRST_PERSON.z);
+      rigEl.setAttribute('rotation', '0 0 0');          // 清掉 Snap 转身累计的角度
+      camEl.setAttribute('position', '0 ' + (window.faceMask.S.settings.seated ? 1.15 : 1.6) + ' 0');
+      var look = camEl.components['look-controls'];
+      if (look) {
+        look.yawObject.rotation.y = 0;
+        look.pitchObject.rotation.x = 0;
+      }
+    });
+
+    /* ==========================================================
+       交互 D2：坐姿切换 / 注视选择 / 画质降级 / 帮助面板
+       （可访问性两条通路 + 性能前后对照）
+       ========================================================== */
+    var S = window.faceMask.S;
+
+    /* 坐姿 ↔ 站姿：改变视点高度 */
+    var btnSeated = document.getElementById('btn-seated');
+    btnSeated.addEventListener('click', function () {
+      S.settings.seated = !S.settings.seated;
+      camEl.setAttribute('position', '0 ' + (S.settings.seated ? 1.15 : 1.60) + ' 0');
+      btnSeated.textContent = S.settings.seated ? '坐姿 1.15m' : '站立 1.60m';
+      updateHUD();
+      showToast(S.settings.seated ? '已切换为坐姿通路：眼高 1.15 米' : '已切换为站立通路：眼高 1.60 米', 3000);
+    });
+
+    /* 注视选择：开启后视线停留 1.5 秒即触发点击（无需手柄扳机） */
+    var btnGaze = document.getElementById('btn-gaze');
+    var gazeCursor = document.getElementById('gaze-cursor');
+    btnGaze.addEventListener('click', function () {
+      S.settings.gaze = !S.settings.gaze;
+      if (S.settings.gaze) {
+        gazeCursor.setAttribute('raycaster', 'objects: .rayTarget, .floorTarget; far: 20; interval: 100');
+        gazeCursor.setAttribute('cursor', 'fuse: true; fuseTimeout: 1500; rayOrigin: entity');
+        gazeCursor.setAttribute('visible', true);
+      } else {
+        gazeCursor.removeAttribute('cursor');
+        gazeCursor.removeAttribute('raycaster');
+        gazeCursor.setAttribute('visible', false);
+      }
+      btnGaze.textContent = '注视选择 ' + (S.settings.gaze ? '开' : '关');
+      showToast(S.settings.gaze ? '注视选择已开启：视线停留 1.5 秒即可触发' : '注视选择已关闭', 3000);
+    });
+
+    /* 画质切换：像素比 2.00 ↔ 1.00，用于对照性能面板的帧率变化 */
+    var btnQuality = document.getElementById('btn-quality');
+    btnQuality.addEventListener('click', function () {
+      S.settings.highQuality = !S.settings.highQuality;
+      var pr = S.settings.highQuality ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+      sceneEl.renderer.setPixelRatio(pr);
+      btnQuality.textContent = S.settings.highQuality ? '画质 高' : '画质 低';
+      showToast('画质切换：渲染像素比 ' + pr.toFixed(2) + '，可对照左下角 FPS 面板', 3000);
+    });
+
+    /* 帮助面板 */
+    document.getElementById('btn-help').addEventListener('click', function () {
+      document.getElementById('help-mask').classList.add('show');
+    });
+    document.getElementById('help-close').addEventListener('click', function () {
+      document.getElementById('help-mask').classList.remove('show');
+    });
+
+    /* 前往隔壁京剧场馆 */
+    document.getElementById('btn-theater').addEventListener('click', function () {
+      window.location.href = 'theater.html';
+    });
+
+    /* ==========================================================
+       交互 F：实时性能面板（FPS / DrawCall / 三角面 / 像素比）
+       ========================================================== */
+    var perfFrames = 0;
+    var perfLast = performance.now();
+    (function perfLoop() {
+      perfFrames++;
+      var now = performance.now();
+      if (now - perfLast >= 500) {
+        var fps = Math.round(perfFrames * 1000 / (now - perfLast));
+        perfFrames = 0;
+        perfLast = now;
+        if (sceneEl.renderer) {
+          var info = sceneEl.renderer.info.render;
+          document.getElementById('perf-fps').textContent   = fps;
+          document.getElementById('perf-draw').textContent  = info.calls;
+          document.getElementById('perf-tri').textContent   = info.triangles;
+          document.getElementById('perf-pixel').textContent = sceneEl.renderer.getPixelRatio().toFixed(2);
+        }
+      }
+      requestAnimationFrame(perfLoop);
+    })();
+
+    /* ==========================================================
+       交互 G：Snap 转身 45°（键盘 Q/E + VR 摇杆）
+       默认传送 + Snap 转身，是课程要求的舒适度默认项
+       ========================================================== */
+    var lastSnap = 0;
+    function snapTurn(deg) {
+      if (Date.now() - lastSnap < 250) { return; }
+      lastSnap = Date.now();
+      var rot = rigEl.getAttribute('rotation');
+      rigEl.setAttribute('rotation', { x: rot.x, y: rot.y + deg, z: rot.z });
+    }
+    window.addEventListener('keydown', function (e) {
+      if (!window.__entered) { return; }
+      var k = e.key.toLowerCase();
+      if (k === 'q') { snapTurn(45); }
+      if (k === 'e') { snapTurn(-45); }
+    });
+    /* VR 手柄摇杆：左右推即 45° 转身 */
+    Array.prototype.forEach.call(document.querySelectorAll('[laser-controls]'), function (el) {
+      el.addEventListener('thumbstickmoved', function (evt) {
+        var x = evt.detail.x;
+        if (x > 0.7) { snapTurn(-45); }
+        else if (x < -0.7) { snapTurn(45); }
+      });
+    });
+
+    /* ==========================================================
+       交互 H：VR 进入 / 退出计时 + 10 分钟休息提醒
+       ========================================================== */
+    var breakTimer = null;
+    sceneEl.addEventListener('enter-vr', function () {
+      S.vr.enterAt = Date.now();
+      showToast('已进入 VR。退出方式：头显系统菜单 / 浏览器返回键 / 摘下头显后按 Esc。', 6000);
+      if (breakTimer) { clearTimeout(breakTimer); }
+      breakTimer = setTimeout(function () {
+        showToast('已连续佩戴头显 10 分钟，建议摘下休息 1—2 分钟。', 12000);
+      }, 10 * 60 * 1000);
+    });
+    sceneEl.addEventListener('exit-vr', function () {
+      if (S.vr.enterAt) {
+        var sec = Math.round((Date.now() - S.vr.enterAt) / 1000);
+        S.vr.lastSeconds = sec;
+        S.vr.exitAt = Date.now();
+        S.vr.enterAt = 0;
+        showToast('已退出 VR，本次沉浸 ' + sec + ' 秒（可在控制台 window.faceMask.S.vr 查看）。', 6000);
+      }
+      if (breakTimer) { clearTimeout(breakTimer); breakTimer = null; }
+    });
+
+    /* ==========================================================
+       交互 E：【音乐 开/关】
+       优先播放同目录 bgm.mp3；文件缺失时自动弹出本地选歌窗口
+       ========================================================== */
+    var bgm        = document.getElementById('bgm');
+    var musicBtn   = document.getElementById('btn-music');
+    var musicFile  = document.getElementById('music-file');
+    var musicOn    = false;
+    var localReady = false;      // 是否已选用本地音频文件
+
+    bgm.addEventListener('error', function () {
+      if (!localReady) {
+        console.warn('[脸谱小馆] 未找到 bgm.mp3，点击【音乐 开/关】可从本地选择音频文件');
+      }
+    });
+
+    musicBtn.addEventListener('click', function () {
+      /* 正在播放 → 暂停 */
+      if (musicOn) {
+        bgm.pause();
+        musicOn = false;
+        musicBtn.textContent = '音乐 关';
+        return;
+      }
+      /* 未播放 → 尝试播放（bgm.mp3 缺失则弹出本地选歌） */
+      var p = bgm.play();
+      if (p && p.then) {
+        p.then(function () {
+          musicOn = true;
+          musicBtn.textContent = '音乐 开';
+          console.log('[脸谱小馆] 背景音乐开始播放');
+        }).catch(function () {
+          console.warn('[脸谱小馆] bgm.mp3 不可用，请选择本地音频文件');
+          musicFile.click();          // 交给用户本地选择
+        });
+      } else {
+        musicOn = true;
+        musicBtn.textContent = '音乐 开';
+      }
+    });
+
+    musicFile.addEventListener('change', function () {
+      var file = musicFile.files && musicFile.files[0];
+      if (!file) { return; }
+      localReady = true;
+      bgm.src = URL.createObjectURL(file);
+      bgm.play().then(function () {
+        musicOn = true;
+        musicBtn.textContent = '音乐 开';
+        console.log('[脸谱小馆] 已载入本地音频：' + file.name);
+      }).catch(function (err) {
+        console.error('[脸谱小馆] 本地音频播放失败：', err);
+      });
+    });
+
+    /* ========== 进入展馆：隐藏开始界面，显示控制条与状态面板 ========== */
+    document.getElementById('btn-enter').addEventListener('click', function () {
+      document.getElementById('start-screen').classList.add('hidden');
+      document.getElementById('ui-bar').classList.add('show');
+      document.getElementById('ui-toggle').classList.add('show');
+      document.getElementById('hint').classList.add('show');
+      document.getElementById('progress-panel').classList.add('show');
+      document.getElementById('perf-panel').classList.add('show');
+      window.__entered = true;
+      updateHUD();
+    });
+
+    /* 操作栏收起 / 展开 */
+    document.getElementById('ui-toggle').addEventListener('click', function () {
+      var bar = document.getElementById('ui-bar');
+      var collapsed = bar.classList.toggle('collapsed');
+      this.textContent = collapsed ? '展开操作栏 ▾' : '收起操作栏 ▴';
+    });
+
+    /* 资源类错误只提醒，不影响展厅运行 */
+    window.addEventListener('error', function (e) {
+      if (e.target && (e.target.tagName === 'AUDIO' || e.target.tagName === 'VIDEO')) {
+        console.warn('[脸谱小馆] 媒体资源加载提醒：', e.target.src || '');
+      }
+    }, true);
+
+    console.log('[脸谱小馆] 场景初始化完成：8 个脸谱展台、6 盆盆栽、静态科普公告板、NPC 已就位');
+  }
+
+  /* a-scene 的 canvas 异步创建，必须等 loaded 事件后再绑定交互 */
+  var sceneEl = document.querySelector('a-scene');
+  if (sceneEl.hasLoaded) { initScene(); }
+  else { sceneEl.addEventListener('loaded', initScene); }
+});
+
+/* ============================================================
+   file:// 兜底：直接双击 HTML 时浏览器禁止 fetch 本地 GLB，
+   这里改用 embedded-models.js 里的自包含 glTF（JSON + 内嵌贴图），
+   通过 data URI 交给 gltf-model，模型依然可见。
+   ============================================================ */
+if (location.protocol === 'file:' && window.EMBEDDED_MODELS) {
+  var patchModel = function (el) {
+    if (!el.getAttribute) { return; }
+    var v = el.getAttribute('gltf-model');
+    if (v && v.charAt(0) === '#' && window.EMBEDDED_MODELS[v.slice(1)]) {
+      el.setAttribute('gltf-model', window.EMBEDDED_MODELS[v.slice(1)]);
+    }
+  };
+  var patchTree = function (root) {
+    if (root.nodeType === 1) { patchModel(root); }
+    Array.prototype.forEach.call(root.querySelectorAll ? root.querySelectorAll('[gltf-model]') : [], patchModel);
+  };
+  patchTree(document);
+  new MutationObserver(function (list) {
+    list.forEach(function (m) {
+      Array.prototype.forEach.call(m.addedNodes, function (n) {
+        if (n.nodeType === 1) { patchTree(n); }
+      });
+    });
+  }).observe(document.body, { childList: true, subtree: true });
+  var sceneEl2 = document.querySelector('a-scene');
+  if (sceneEl2) { sceneEl2.addEventListener('loaded', function () { patchTree(document); }); }
+  setTimeout(function () { patchTree(document); }, 800);
+  setTimeout(function () { patchTree(document); }, 2500);
+}
+</script>
+</body>
+</html>
+

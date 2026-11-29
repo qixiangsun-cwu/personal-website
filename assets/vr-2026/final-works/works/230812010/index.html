@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Farm Ville</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%238FBF6A'/%3E%3Ctext x='16' y='23' font-size='19' text-anchor='middle' fill='%23fff'%3E禾%3C/text%3E%3C/svg%3E" />
+<link rel="stylesheet" href="style.css?v=12" />
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="scene"></div>
+
+<div id="ui">
+
+  <div id="perf" class="perf hidden">FPS -- · Draw -- · Tri --</div>
+  <div id="crosshair" class="hidden"></div>
+  <div id="simhint" class="hidden">VR 模拟 · 鼠标看 · WASD 走 · 左键交互 · ESC 退出</div>
+
+  <!-- 左上：品牌 -->
+  <div class="panel brand">
+    <div class="logo-mark">禾</div>
+    <div class="brand-text">
+      <h1>Farm Ville</h1>
+      <p>FARM VILLE</p>
+    </div>
+  </div>
+
+  <!-- 左侧：春日手记 -->
+  <div class="panel quest">
+    <div class="quest-head">
+      <span>春日手记</span>
+      <span id="questDone">0/3</span>
+    </div>
+    <ul>
+      <li data-quest="plant">
+        <i></i><div><b>播下希望</b><em>播种 3 次 <span id="qPlant">0/3</span></em></div>
+      </li>
+      <li data-quest="harvest">
+        <i></i><div><b>第一份收获</b><em>收获 3 个作物 <span id="qHarvest">0/3</span></em></div>
+      </li>
+      <li data-quest="sell">
+        <i></i><div><b>赶集日</b><em>卖出获得 30 金币 <span id="qSell">0/30</span></em></div>
+      </li>
+    </ul>
+    <div class="quest-sec"><span>村民委托</span><span id="npcQuestDone">0/3</span></div>
+    <ul id="npcQuests" class="npc-quests"></ul>
+  </div>
+
+  <!-- 右上：状态 -->
+  <div class="panel status">
+    <div class="status-row">
+      <div class="date-line"><span class="sun">☀</span><b id="seasonDay">春 · 第 1 天</b></div>
+      <div class="gold"><span>🪙</span><b id="gold">120</b></div>
+    </div>
+    <div class="status-sub">
+      <span id="clock">06:00 · 晴朗</span>
+      <span class="energy-wrap">
+        <i class="energy-icon">⚡</i>
+        <span class="energy-bar"><span id="energyFill"></span></span>
+      </span>
+    </div>
+  </div>
+
+  <!-- 左下：角色 -->
+  <div class="panel player-card">
+    <div class="avatar">🧑‍🌾</div>
+    <div class="player-info">
+      <b>你</b>
+      <em>Farm Ville · 新村民</em>
+      <span class="lvl">第一天</span>
+    </div>
+  </div>
+
+  <!-- 底部工具栏 -->
+  <div class="toolbar">
+    <button class="tool active" data-tool="hand">
+      <span class="ico">✋</span><span class="name">互动</span><span class="key">1</span>
+    </button>
+    <button class="tool" data-tool="seed">
+      <span class="ico">🌱</span><span class="name" id="seedName">芜菁种子</span><span class="key">2</span>
+      <span class="badge" id="seedCount">5</span>
+    </button>
+    <button class="tool" data-tool="water">
+      <span class="ico">💧</span><span class="name">水壶</span><span class="key">3</span>
+    </button>
+    <button class="tool" data-tool="harvest">
+      <span class="ico">🧺</span><span class="name">收获</span><span class="key">4</span>
+    </button>
+    <button class="tool" data-tool="bag">
+      <span class="ico">🎒</span><span class="name">背包</span><span class="key">5</span>
+    </button>
+  </div>
+
+  <!-- 右下：小地图 -->
+  <div class="panel minimap-card">
+    <div class="minimap-head"><span>Farm Ville</span><span class="north">N ↑</span></div>
+    <canvas id="minimap" width="336" height="336"></canvas>
+  </div>
+
+  <div class="hint-bar">
+    <span>WASD 移动 · E 互动 · 拖动旋转 · 滚轮缩放 · 1-5 工具 · N 换种子 · V VR模拟 · M 音乐 · F1 性能</span>
+    <button id="simvrBtn">VR 模拟</button>
+    <button id="comfortBtn">VR 设置</button>
+    <button id="audioBtn">🔊 音乐</button>
+    <button id="helpBtn">操作说明 ⓘ</button>
+  </div>
+
+  <div id="prompt" class="prompt hidden"><b>E</b><span id="promptText"></span></div>
+  <div id="toast" class="toast"></div>
+
+  <!-- 商店 -->
+  <div id="shop" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2>Farm Ville 集市</h2>
+        <button id="shopClose" class="x">✕</button>
+      </div>
+      <div class="shop-cols">
+        <div class="shop-col">
+          <h3>买种子</h3>
+          <div id="buyList" class="shop-list"></div>
+        </div>
+        <div class="shop-col">
+          <h3>卖作物</h3>
+          <div id="sellList" class="shop-list"></div>
+          <button id="sellAll" class="btn-primary">全部卖出</button>
+        </div>
+      </div>
+      <div class="shop-foot">当前金币：<b id="shopGold">120</b></div>
+    </div>
+  </div>
+
+  <!-- 背包 -->
+  <div id="bag" class="modal hidden">
+    <div class="modal-box small">
+      <div class="modal-head">
+        <h2>背包</h2>
+        <button id="bagClose" class="x">✕</button>
+      </div>
+      <div id="bagList" class="shop-list"></div>
+    </div>
+  </div>
+
+  <!-- VR 舒适设置 -->
+  <div id="comfort" class="modal hidden">
+    <div class="modal-box comfort-box">
+      <div class="modal-head">
+        <h2>VR 舒适设置</h2>
+        <button id="comfortClose" class="x">✕</button>
+      </div>
+      <div class="comfort-row" data-key="locomotion">
+        <label>行走方式</label>
+        <div class="seg">
+          <button data-val="smooth">摇杆 + 瞬移</button>
+          <button data-val="teleport">仅瞬移</button>
+        </div>
+      </div>
+      <div class="comfort-row" data-key="turn">
+        <label>转向角度</label>
+        <div class="seg">
+          <button data-val="30">30°</button>
+          <button data-val="45">45°</button>
+          <button data-val="90">90°</button>
+        </div>
+      </div>
+      <div class="comfort-row" data-key="speed">
+        <label>行走速度</label>
+        <div class="seg">
+          <button data-val="2.4">慢</button>
+          <button data-val="3.6">标准</button>
+          <button data-val="5">快</button>
+        </div>
+      </div>
+      <div class="comfort-row" data-key="ray">
+        <label>射线长度</label>
+        <div class="seg">
+          <button data-val="6">6 m</button>
+          <button data-val="9">9 m</button>
+          <button data-val="12">12 m</button>
+        </div>
+      </div>
+      <div class="comfort-row" data-key="shadow">
+        <label>阴影精度</label>
+        <div class="seg">
+          <button data-val="1024">1024 · 流畅</button>
+          <button data-val="2048">2048 · 精细</button>
+        </div>
+      </div>
+      <div class="comfort-row" data-key="vignette">
+        <label>移动遮罩</label>
+        <div class="seg">
+          <button data-val="true">开启</button>
+          <button data-val="false">关闭</button>
+        </div>
+      </div>
+      <p class="comfort-tip">设置保存在本机，进入 VR 后立即生效。眩晕敏感建议：仅瞬移 + 开启遮罩。</p>
+    </div>
+  </div>
+
+  <!-- 操作说明 -->
+  <div id="help" class="modal hidden">
+    <div class="modal-box help-box">
+      <div class="modal-head">
+        <h2>交互方式一览</h2>
+        <button id="helpClose" class="x">✕</button>
+      </div>
+      <div class="help-cols">
+        <div class="help-col">
+          <h3>桌面端</h3>
+          <ul>
+            <li><b>V</b><em>进入 / 退出桌面 VR 模拟</em></li>
+            <li><b>WASD</b><em>相对镜头移动角色</em></li>
+            <li><b>鼠标拖拽</b><em>环绕旋转视角 / 滚轮缩放</em></li>
+            <li><b>E</b><em>对目标互动（种 / 浇 / 收 / 对话 / 钓鱼 / 加工）</em></li>
+            <li><b>1 - 5</b><em>切换互动 / 播种 / 浇水 / 收获 / 背包</em></li>
+            <li><b>N</b><em>循环切换种子种类</em></li>
+            <li><b>村民对话</b><em>靠近村民按 E，数字键选择对话选项</em></li>
+            <li><b>钓鱼</b><em>木桥中央按 E 抛竿，浮标进绿区再按 E</em></li>
+            <li><b>鸡舍</b><em>喂食、抚摸、捡鸡蛋，第二天会下新蛋</em></li>
+            <li><b>工坊</b><em>木屋旁加工作物，售价接近翻倍</em></li>
+            <li><b>M</b><em>开关背景音乐与音效</em></li>
+          </ul>
+        </div>
+        <div class="help-col">
+          <h3>VR 头显</h3>
+          <ul>
+            <li><b>扳机</b><em>射线拾取农田 / 村民 / 柜台 / 家门</em></li>
+            <li><b>扳机（指地面）</b><em>瞬移到落点</em></li>
+            <li><b>扳机（对话中）</b><em>继续文字 / 点选对话选项</em></li>
+            <li><b>左摇杆</b><em>平滑行走</em></li>
+            <li><b>右摇杆</b><em>30° 分段瞬转</em></li>
+            <li><b>A / X</b><em>循环切换工具</em></li>
+            <li><b>B / Y</b><em>循环切换种子</em></li>
+            <li><b>握把</b><em>在集市附近开关世界空间商店面板</em></li>
+            <li><b>头显面板</b><em>常驻显示天数 / 金币 / 体力 / 工具</em></li>
+            <li><b>桌面模拟</b><em>无头显时用键鼠体验 VR 视角</em></li>
+          </ul>
+        </div>
+      </div>
+      <p class="help-foot">共 30 种交互 · 45+ 程序化模型资产 · 桌面 / 头显 / 模拟三种模式</p>
+    </div>
+  </div>
+
+  <!-- 村民对话 -->
+  <div id="dialogue" class="modal dlg-modal hidden">
+    <div class="dlg-box">
+      <div class="dlg-head">
+        <div class="dlg-avatar" id="dlgAvatar">🧑‍🌾</div>
+        <div class="dlg-who"><b id="dlgName">阿禾</b><span id="dlgRole">种子店老板</span></div>
+      </div>
+      <p id="dlgText"></p>
+      <div id="dlgOptions" class="dlg-options"></div>
+      <div class="dlg-tip" id="dlgTip">E / 空格 继续</div>
+    </div>
+  </div>
+
+  <!-- 钓鱼 -->
+  <div id="fishing" class="modal hidden">
+    <div class="modal-box fish-box">
+      <div class="modal-head"><h2>溪边垂钓</h2><button id="fishClose" class="x">✕</button></div>
+      <p id="fishStatus" class="fish-status">抛竿，等待鱼儿上钩…</p>
+      <div class="fish-bar"><div id="fishZone" class="fish-zone"></div><div id="fishMarker" class="fish-marker"></div></div>
+      <p class="fish-tip">浮标进入绿色区域时按下 <b>E</b> / 左键提竿</p>
+      <p class="fish-catch" id="fishCatch"></p>
+    </div>
+  </div>
+
+  <!-- 工坊 -->
+  <div id="craft" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-head"><h2>老周工坊</h2><button id="craftClose" class="x">✕</button></div>
+      <p class="craft-tip">消耗 2 份作物 + 2 体力，加工品售价接近翻倍 · 数字键 1/2/3 快速加工</p>
+      <div id="craftList" class="shop-list"></div>
+      <div class="shop-foot">当前金币：<b id="craftGold">120</b></div>
+    </div>
+  </div>
+
+  <div id="fade"></div>
+
+  <!-- 开始界面 -->
+  <div id="start" class="screen">
+    <div class="start-inner">
+      <h1>Farm Ville</h1>
+      <p class="start-desc">第一阵春风吹过山谷，你来到了 Farm Ville。<br/>翻好的一小块田，正等着第一颗种子。</p>
+      <button id="startBtn">开 始 游 戏</button>
+      <p class="start-tip">WASD 移动 · E 互动 · 拖动转视角 · V 切换 VR 视角</p>
+    </div>
+  </div>
+
+</div>
+
+<script type="module" src="game.js?v=13"></script>
+</body>
+</html>

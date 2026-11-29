@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>云境 · 三维资产虚拟展厅 | 虚拟现实技术大作业</title>
+<link rel="stylesheet" href="./css/style.css" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b1220'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%2338e1ff' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%2338e1ff'/%3E%3C/svg%3E" />
+<script type="importmap">
+{
+  "imports": {
+    "three": "./libs/three.module.js",
+    "three/addons/": "./libs/addons/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="stage"></div>
+
+<!-- 加载界面 -->
+<div id="loading">
+  <div class="ld-inner">
+    <div class="ld-logo">云境 <span>CLOUD REALM</span></div>
+    <div class="ld-bar"><i id="ld-fill"></i></div>
+    <div class="ld-text" id="ld-text">正在构建虚拟展厅…</div>
+  </div>
+</div>
+
+<!-- 顶部 HUD -->
+<header id="hud">
+  <div class="hud-left">
+    <div class="brand">云境 · 三维资产虚拟展厅</div>
+    <div class="zone-name" id="zone-name">中央主展台</div>
+  </div>
+  <nav class="hud-right">
+    <button class="btn" id="btn-walk" title="第一人称漫游（WASD 行走 / 鼠标视角）">漫游模式</button>
+    <button class="btn" id="btn-map" title="展区导航图（M）">导航图</button>
+    <button class="btn" id="btn-panel" title="控制面板">控制台</button>
+    <button class="btn" id="btn-voice" title="语音指令（V）">语音</button>
+    <button class="btn" id="btn-help" title="帮助（H）">帮助</button>
+    <div id="xr-slot"></div>
+  </nav>
+</header>
+
+<!-- 准星 / 凝视进度 -->
+<div id="crosshair"><svg viewBox="0 0 40 40"><circle class="ring-bg" cx="20" cy="20" r="16"/><circle id="gaze-arc" class="ring-fg" cx="20" cy="20" r="16"/></svg></div>
+
+<!-- 悬浮提示 -->
+<div id="tooltip"></div>
+
+<!-- 展品信息卡 -->
+<aside id="card">
+  <div class="card-head">
+    <div>
+      <div class="card-zone" id="card-zone">中央主展台</div>
+      <h2 id="card-title">展品名称</h2>
+    </div>
+    <button class="icon-btn" id="card-close">✕</button>
+  </div>
+  <div class="card-thumb" id="card-thumb"></div>
+  <p class="card-desc" id="card-desc"></p>
+  <div class="card-stats" id="card-stats"></div>
+  <div class="card-anim" id="card-anim"></div>
+  <div class="card-actions">
+    <button class="btn primary" id="card-inspect">进入特写</button>
+    <button class="btn" id="card-fav">☆ 收藏</button>
+    <button class="btn" id="card-audio">♪ 试听空间音频</button>
+  </div>
+  <div class="card-tip">提示：双击展品可直接进入特写；拖动展品可 360° 旋转查看</div>
+</aside>
+
+<!-- 控制台 -->
+<aside id="panel">
+  <div class="panel-head">
+    <span>控制台</span>
+    <button class="icon-btn" id="panel-close">✕</button>
+  </div>
+  <div class="panel-tabs">
+    <button class="tab active" data-tab="light">光照</button>
+    <button class="tab" data-tab="fav">收藏</button>
+    <button class="tab" data-tab="perf">性能</button>
+  </div>
+  <div class="tab-body" data-body="light">
+    <label class="row"><span>曝光强度</span><input type="range" id="s-exposure" min="0.3" max="2.2" step="0.05" value="1.05"><b id="v-exposure">1.05</b></label>
+    <label class="row"><span>环境光</span><input type="range" id="s-ambient" min="0" max="2" step="0.05" value="0.6"><b id="v-ambient">0.60</b></label>
+    <label class="row"><span>聚光灯</span><input type="checkbox" id="c-spot" checked></label>
+    <label class="row"><span>泛光特效</span><input type="checkbox" id="c-bloom" checked></label>
+    <label class="row"><span>空间音频</span><input type="checkbox" id="c-audio" checked></label>
+    <label class="row"><span>自动旋转</span><input type="checkbox" id="c-auto"></label>
+    <div class="hint">调节后立即生效，用于观察 PBR 材质在不同光照下的表现。</div>
+  </div>
+  <div class="tab-body hidden" data-body="fav">
+    <ul id="fav-list"><li class="empty">还没有收藏的展品</li></ul>
+    <div class="hint">收藏记录保存在浏览器 localStorage，刷新后仍然保留。</div>
+  </div>
+  <div class="tab-body hidden" data-body="perf">
+    <div class="perf-row"><span>帧率 FPS</span><b id="p-fps">--</b></div>
+    <div class="perf-row"><span>三角面数</span><b id="p-tris">--</b></div>
+    <div class="perf-row"><span>绘制调用</span><b id="p-calls">--</b></div>
+    <div class="perf-row"><span>已加载模型</span><b id="p-models">0 / 0</b></div>
+    <div class="perf-row"><span>渲染模式</span><b id="p-mode">自由环视</b></div>
+  </div>
+</aside>
+
+<!-- 导航图 -->
+<div id="navmap">
+  <div class="map-title">展区导航 · 点击跳转</div>
+  <svg viewBox="0 0 240 240" id="map-svg">
+    <circle cx="120" cy="120" r="104" class="map-hall"/>
+    <circle cx="120" cy="120" r="62" class="map-ring"/>
+    <circle cx="120" cy="120" r="18" class="map-dot center" data-zone="center"/>
+    <circle cx="72" cy="72" r="14" class="map-dot" data-zone="A"/>
+    <circle cx="168" cy="72" r="14" class="map-dot" data-zone="B"/>
+    <circle cx="72" cy="168" r="14" class="map-dot" data-zone="C"/>
+    <circle cx="168" cy="168" r="14" class="map-dot" data-zone="D"/>
+    <text x="120" y="124" class="map-label" text-anchor="middle">中央</text>
+    <text x="72" y="76" class="map-label" text-anchor="middle">A</text>
+    <text x="168" y="76" class="map-label" text-anchor="middle">B</text>
+    <text x="72" y="172" class="map-label" text-anchor="middle">C</text>
+    <text x="168" y="172" class="map-label" text-anchor="middle">D</text>
+    <text x="120" y="238" class="map-note" text-anchor="middle">A 材质 / B 角色 / C 生物 / D 场景</text>
+  </svg>
+</div>
+
+<!-- 帮助 -->
+<div id="help">
+  <div class="help-box">
+    <h3>交互说明</h3>
+    <table>
+      <tr><td>W A S D</td><td>第一人称行走（漫游模式）</td></tr>
+      <tr><td>鼠标 / 触摸拖动</td><td>环视场景；在展品上拖动可 360° 旋转展品</td></tr>
+      <tr><td>滚轮 / 双指</td><td>缩放视角，特写模式下可拉近观察细节</td></tr>
+      <tr><td>单击展品</td><td>弹出展品信息卡</td></tr>
+      <tr><td>双击展品</td><td>进入轨道特写模式</td></tr>
+      <tr><td>T</td><td>开启传送：点击地面瞬移</td></tr>
+      <tr><td>G</td><td>开启凝视触发：注视展品 1.5 秒自动打开</td></tr>
+      <tr><td>V</td><td>语音指令，如“去角色区”“打开讲解”</td></tr>
+      <tr><td>M / H / F / R</td><td>导航图 / 帮助 / 全屏 / 复位</td></tr>
+      <tr><td>Esc</td><td>退出漫游或特写，回到自由环视</td></tr>
+    </table>
+    <div class="help-tip">手机端：左下虚拟摇杆移动，右侧滑动转向；连接 VR 头显后点击右上角 VR 按钮进入沉浸模式。</div>
+    <button class="btn primary" id="help-close">知道了</button>
+  </div>
+</div>
+
+<!-- 移动端摇杆 -->
+<div id="joy"><div id="joy-knob"></div></div>
+
+<!-- 提示条 -->
+<div id="toast"></div>
+
+<!-- 传送落点提示 -->
+<div id="tele-tip">传送模式：点击地面任意位置瞬移（Esc 取消）</div>
+
+<script type="module" src="./js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0a0c" />
+  <title>VR 中华历史虚拟博物馆</title>
+  <link
+    rel="icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23161109'/%3E%3Crect x='8' y='8' width='48' height='48' rx='8' fill='none' stroke='%23c9a86a' stroke-width='3'/%3E%3Cpath d='M20 44V24l12-8 12 8v20' fill='none' stroke='%23e8cf98' stroke-width='3'/%3E%3C/svg%3E"
+  />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div class="vignette"></div>
+
+  <!-- ============================ 开始界面 ============================ -->
+  <div id="start-screen">
+    <div class="start-inner">
+      <div class="eyebrow">VR · 虚拟现实课程大作业</div>
+      <h1>中华历史<em>虚拟博物馆</em></h1>
+      <p class="lead">
+        以沉浸式第一人称漫游走进虚拟展厅，手柄射线、抓取与触碰触发
+        15 项文物交互：观察罗盘、翻阅古籍、旋转古镜、敲击编钟、钤印留念，
+        在光影与讲解中完成一次跨越千年的参观。
+      </p>
+
+      <div class="feature-grid">
+        <div class="feature">
+          <span class="num">01</span>
+          <b>自由漫游</b>
+          <small>摇杆行走 / 传送点跳转两馆</small>
+        </div>
+        <div class="feature">
+          <span class="num">02</span>
+          <b>文物交互</b>
+          <small>抓取 · 射线点击 · 手柄触碰</small>
+        </div>
+        <div class="feature">
+          <span class="num">03</span>
+          <b>沉浸反馈</b>
+          <small>动画 · 悬浮信息 · 音效讲解</small>
+        </div>
+        <div class="feature">
+          <span class="num">04</span>
+          <b>双端预览</b>
+          <small>VR 头显与桌面键鼠均可体验</small>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="enter-museum" class="btn primary">进入博物馆</button>
+        <button id="enter-vr" class="btn ghost" disabled>检测 VR 设备…</button>
+      </div>
+      <div id="vr-note" class="note">WebXR 需要 Chrome / Edge 或 Meta Quest 浏览器，并建议使用 localhost 或 HTTPS 访问</div>
+
+      <div class="controls-line">
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动</span>
+        <span><kbd>鼠标拖拽</kbd> 转视角</span>
+        <span><kbd>点击</kbd> 交互</span>
+        <span><kbd>Shift</kbd> 加速</span>
+      </div>
+    </div>
+    <div class="start-footer">Chinese History Virtual Museum · WebXR Experience</div>
+  </div>
+
+  <!-- ============================== HUD ============================== -->
+  <div id="hud" class="hidden">
+    <div class="hud-left">
+      <div class="brand">
+        <span class="dot"></span>
+        <div>
+          <b>中华历史虚拟博物馆</b>
+          <small id="mode-tag">桌面漫游模式</small>
+        </div>
+      </div>
+      <div class="progress-card">
+        <div class="progress-head">
+          <span>交互体验进度</span>
+          <strong id="progress-num">0 / 15</strong>
+        </div>
+        <div class="bar"><i id="progress-bar"></i></div>
+        <ul id="task-list"></ul>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="hint">
+        <span class="k">桌面</span>
+        WASD 移动 · 拖拽转视角 · 点击交互 · Shift 加速
+        <span class="k">VR</span>
+        扳机抓取 / 点击 · 左摇杆移动 · 右摇杆转向
+      </div>
+    </div>
+
+    <div id="toast"></div>
+  </div>
+
+  <!-- ============================ 结束界面 ============================ -->
+  <div id="end-screen" class="hidden">
+    <div class="end-card">
+      <div class="end-seal">藏</div>
+      <div class="eyebrow">Thank you for visiting</div>
+      <h2>参观结束</h2>
+      <p id="end-stats">本次共体验 0 / 15 项虚拟现实交互</p>
+      <p class="end-sub">
+        青铜、玉器、彩釉、书画与编钟，在虚拟展厅中与您完成了一次跨越千年的相遇。
+      </p>
+      <button id="restart-btn" class="btn primary">再次参观</button>
+      <button id="quit-btn" class="btn ghost">退出 · 返回首页</button>
+    </div>
+  </div>
+
+  <noscript>请开启 JavaScript 以运行本 WebXR 体验。</noscript>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

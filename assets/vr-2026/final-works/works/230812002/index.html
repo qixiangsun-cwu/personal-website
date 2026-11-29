@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>樱色之境 · SHINING NIKKI — 暖暖主题画展</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23FBE7EC'/%3E%3Ctext x='16' y='23' font-size='18' text-anchor='middle' fill='%23D96C8C'%3E%E6%A8%B1%3C/text%3E%3C/svg%3E" />
+<link rel="stylesheet" href="styles.css" />
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.js",
+    "three/addons/": "./vendor/addons/"
+  }
+}
+</script>
+</head>
+<body>
+
+<canvas id="scene"></canvas>
+<div id="vignette"></div>
+
+<!-- ============ 顶部 HUD ============ -->
+<header class="hud-top" id="hudTop">
+  <div class="brand">
+    <div class="brand-cn">樱色之境</div>
+    <div class="brand-en">SHINING&nbsp;NIKKI</div>
+  </div>
+
+  <div class="hud-tools">
+    <div class="chip" id="modeChip" title="当前运行模式">桌面漫游</div>
+    <div class="chip mono" id="perfChip" title="帧率 / 绘制调用 / 三角形">—</div>
+    <div class="chip mono" id="eyeChip" title="眼高读数（站立合理区间 1.5–1.8 m）">眼高 1.62 m</div>
+    <button class="btn-mini" id="btnQuality" title="切换画质档位（Q）">画质 高</button>
+    <button class="btn-mini" id="btnAudio" title="环境音开关（M）">声音 开</button>
+    <button class="btn-mini" id="btnGuide" title="开始导览（G）">导览</button>
+    <button class="btn-mini" id="btnHelp" title="操作说明（H）">?</button>
+    <button class="btn-mini primary" id="btnVR" title="进入沉浸式 VR">进入 VR</button>
+  </div>
+</header>
+
+<!-- ============ 作品目录 ============ -->
+<aside class="hud-list" id="hudList">
+  <div class="list-head">
+    <span>作品目录</span>
+    <span class="list-count" id="listCount">0 / 23</span>
+  </div>
+  <ul id="artList"></ul>
+  <div class="list-foot">
+    <span id="favCount">收藏 0</span>
+    <button class="btn-link" id="btnTelemetry">导出体验数据</button>
+  </div>
+</aside>
+
+<!-- ============ 平面导览 ============ -->
+<div class="minimap" id="minimapWrap">
+  <canvas id="minimap" width="360" height="260"></canvas>
+  <div class="mini-cap"><span>平面导览</span><span class="mono" id="miniCoord">0.0, 0.0</span></div>
+</div>
+
+<!-- ============ 十字准星 ============ -->
+<div class="crosshair" id="crosshair"><i></i></div>
+
+<!-- ============ 情境提示 ============ -->
+<div class="hint" id="hint">
+  <span class="hint-keys" id="hintKeys"></span>
+  <span class="hint-text" id="hintText">走近任意作品</span>
+</div>
+
+<!-- ============ 轻提示 ============ -->
+<div class="toast" id="toast"></div>
+
+<!-- ============ 信息卡显隐（仅聚焦时出现） ============ -->
+<button class="card-toggle" id="btnCard" type="button" aria-pressed="false" aria-label="收起信息卡">
+  <span class="card-toggle-x" aria-hidden="true">✕</span>
+  <span id="btnCardText">收起信息卡（I）</span>
+</button>
+
+<!-- ============ 屏幕阅读器播报 ============ -->
+<div id="live" class="sr-only" role="status" aria-live="polite"></div>
+
+<!-- ============ 帮助 / 交互清单 ============ -->
+<div class="modal" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div>
+        <h2 id="helpTitle">操作与交互</h2>
+        <p class="sheet-sub">24 项交互 · 桌面键鼠与 VR 手柄一一对应</p>
+      </div>
+      <button class="btn-mini" id="btnCloseHelp" aria-label="关闭">✕</button>
+    </div>
+
+    <div class="sheet-body">
+      <section>
+        <h3>移动</h3>
+        <dl>
+          <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / 方向键</dt><dd>行走（VR：左摇杆平滑移动）</dd>
+          <dt>鼠标左键拖拽</dt><dd>转动视角（VR：自然转头）</dd>
+          <dt><kbd>←</kbd><kbd>→</kbd></dt><dd>键盘转身（信息卡打开时改为切换作品）；VR 用右摇杆 45° 快速转向</dd>
+          <dt>点击地面 / <kbd>T</kbd></dt><dd>瞬移传送；VR 扳机指地画弧线并确认落点</dd>
+          <dt><kbd>1</kbd>–<kbd>9</kbd></dt><dd>直达第 N 幅作品的观展位</dd>
+          <dt>点击长椅</dt><dd>坐下 / 起身，视角降低至 0.78 m</dd>
+          <dt><kbd>R</kbd></dt><dd>回到入口并重置视角</dd>
+        </dl>
+      </section>
+
+      <section>
+        <h3>观展</h3>
+        <dl>
+          <dt>靠近作品（&lt; 2.4 m）</dt><dd>画框描边 + 背后粉色柔光呼吸，提示可交互</dd>
+          <dt>鼠标悬停 / 手柄射线</dt><dd>描边加强 + 展签提亮 + 十字准星变为"查看"</dd>
+          <dt>点击画作 / <kbd>E</kbd> / 扳机</dt><dd>进入聚焦模式：画面居中放大、环境变暗、弹出信息卡</dd>
+          <dt>信息卡右上角 <kbd>✕</kbd> / <kbd>I</kbd></dt><dd>叉掉信息卡但<u>保持聚焦机位</u>：环境回亮、暗角消失，可无遮挡观看完整画作；再按 <kbd>I</kbd>、点画作或点屏幕下方按钮即可重新展开</dd>
+          <dt><kbd>←</kbd><kbd>→</kbd> 或卡片按钮</dt><dd>在信息卡里切换上一幅 / 下一幅（收起状态下继续纯净观画）</dd>
+          <dt><kbd>F</kbd> 或 ♡ 按钮</dt><dd>收藏标记，目录与平面图同步高亮</dd>
+          <dt><kbd>Esc</kbd> / 「↩ 退出聚焦」</dt><dd>退出聚焦，回到刚才的位置</dd>
+        </dl>
+      </section>
+
+      <section>
+        <h3>辅助</h3>
+        <dl>
+          <dt>左下角播放器</dt><dd>点击封面展开播放页：黑胶、歌词、歌单（<kbd>Esc</kbd> 收起）</dd>
+          <dt><kbd>G</kbd></dt><dd>开始 / 结束导览，按顺序高亮下一幅未看作品</dd>
+          <dt><kbd>M</kbd></dt><dd>环境音开关（不含背景音乐）</dd>
+          <dt><kbd>Q</kbd></dt><dd>切换画质（高 / 中 / 低），实时观察 FPS 与绘制调用</dd>
+          <dt><kbd>L</kbd> / 点击吊灯</dt><dd>开关水晶吊灯：灯泡、光晕、水晶自发光与环境光一起变化</dd>
+          <dt><kbd>H</kbd></dt><dd>打开 / 关闭本说明</dd>
+          <dt><kbd>Tab</kbd></dt><dd>纯键盘焦点环：目录 → 作品条目 → <kbd>Enter</kbd> 直达</dd>
+        </dl>
+      </section>
+
+      <section>
+        <h3>无障碍与舒适度（验收项）</h3>
+        <dl>
+          <dt><kbd>Shift</kbd>+<kbd>P</kbd></dt><dd>坐姿模式：视角下沉 0.45 m，仍可用 WASD / 传送走完主流程（再按恢复站立）</dd>
+          <dt><kbd>Shift</kbd>+<kbd>H</kbd></dt><dd>单手模式：停用左手手柄的射线与按键，只留右手</dd>
+          <dt><kbd>Shift</kbd>+<kbd>G</kbd></dt><dd>注视停留：准星在目标上停 1.2 秒即触发，不用按键；准星外圈会填满作反馈</dd>
+          <dt><kbd>R</kbd></dt><dd>一键重置：回到入口并恢复视角</dd>
+          <dt>默认舒适策略</dt><dd>VR 默认传送（左摇杆平滑移动关闭）、45° 快照转向、移动时隧道视野、眼高实时读数、每 10 分钟休息提示</dd>
+          <dt>VR 内 3D 面板</dt><dd>低头可见 FPS / DrawCall / 三角面 / 眼高 / 进度；注视或扳机点「退出 VR」「重置位置」</dd>
+          <dt>长按握把 2 秒</dt><dd>手柄握把按住 2 秒直接退出 VR（三条退出路之二）</dd>
+        </dl>
+      </section>
+    </div>
+
+    <div class="sheet-foot">
+      <div class="legend">
+        <span class="dot"></span> 无障碍双通路：<b>键鼠</b>（拖拽 + 点击）与 <b>纯键盘</b>（Tab 焦点环 + 数字键），
+        屏幕阅读器通过 aria-live 播报作品信息；VR 端另有手柄射线通路。
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 开场 ============ -->
+<div class="boot" id="boot">
+  <div class="boot-bg"></div>
+  <div class="boot-inner">
+    <div class="boot-eyebrow">FAN ART EXHIBITION · 2026</div>
+    <h1 class="boot-title">樱色之境</h1>
+    <div class="boot-en">SHINING&nbsp;&nbsp;NIKKI</div>
+    <div class="boot-rule"></div>
+    <p class="boot-lead">二十三幅画稿，一间粉色的房间。<br />走近一点，你会看见她走过的所有世界。</p>
+
+    <div class="boot-cols">
+      <div>
+        <h4>移动</h4>
+        <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 行走<br />拖拽鼠标转身<br />点击地面瞬移</p>
+      </div>
+      <div>
+        <h4>观展</h4>
+        <p>靠近作品自动高亮<br />点击进入聚焦<br />弹出信息卡</p>
+      </div>
+      <div>
+        <h4>辅助</h4>
+        <p><kbd>G</kbd> 导览 · <kbd>H</kbd> 帮助<br /><kbd>M</kbd> 声音 · <kbd>Q</kbd> 画质</p>
+      </div>
+    </div>
+
+    <div class="boot-actions">
+      <button id="btnEnter" class="btn-enter">进入展厅<span class="arrow">→</span></button>
+      <button id="btnEnterVR" class="btn-ghost">直接进入 VR</button>
+    </div>
+
+    <div class="boot-status" id="bootStatus">
+      <div class="bar"><i id="bootBar"></i></div>
+      <span id="bootStatusText">正在搭建展厅…</span>
+    </div>
+  </div>
+  <div class="boot-foot">
+    <span>建议佩戴耳机 · 背景音乐为闪耀暖暖原声 · 支持 WebXR（Quest / PICO / Index）</span>
+    <span class="mono">Three.js r160 · 23 件画稿 · 可离线运行</span>
+  </div>
+</div>
+
+<!-- ============ 网易云风播放器 ============ -->
+<aside class="nm-player" id="nmPlayer" aria-label="背景音乐播放器">
+  <section class="nm-panel" id="nmPanel" aria-hidden="true">
+    <div class="nm-panel-glow"></div>
+    <header class="nm-ph">
+      <span class="nm-ph-label">NOW&nbsp;PLAYING</span>
+      <button id="nmClose" class="nm-close" title="收起">✕</button>
+    </header>
+
+    <div class="nm-disc" id="nmDisc">
+      <div class="nm-disc-groove"></div>
+      <img id="nmDiscCover" src="assets/artworks/A01.jpg" alt="专辑封面" />
+      <div class="nm-arm"></div>
+    </div>
+
+    <div class="nm-pm">
+      <div class="nm-ptitle" id="nmPTitle">—</div>
+      <div class="nm-partist" id="nmPArtist">—</div>
+    </div>
+
+    <div class="nm-lyrics" id="nmLyrics"></div>
+
+    <div class="nm-ptime"><span id="nmPTime">00:00</span><span id="nmPDur">00:00</span></div>
+    <div class="nm-pbar" id="nmPanelBar"><i id="nmPFill"></i></div>
+
+    <div class="nm-pc">
+      <button id="nmMode" class="nm-mode" title="列表循环">⟳</button>
+      <button id="nmPPrev" title="上一首">⏮</button>
+      <button id="nmPPlay" class="nm-pbtn" title="播放 / 暂停">▶</button>
+      <button id="nmPNext" title="下一首">⏭</button>
+    </div>
+
+    <ul class="nm-playlist" id="nmPlaylist"></ul>
+  </section>
+
+  <div class="nm-bar" id="nmBar">
+    <button class="nm-cover-btn" id="nmExpand" title="展开播放页">
+      <img class="nm-cover" id="nmCover" src="assets/artworks/A01.jpg" alt="" />
+      <span class="nm-cover-shade"></span>
+    </button>
+    <div class="nm-meta">
+      <div class="nm-title" id="nmTitle">—</div>
+      <div class="nm-artist" id="nmArtist">—</div>
+    </div>
+    <div class="nm-progress">
+      <div class="nm-progress-track"><i id="nmBarFill"></i></div>
+      <span class="nm-time" id="nmTime">00:00</span>
+    </div>
+    <div class="nm-ctrls">
+      <button id="nmPrev" title="上一首">⏮</button>
+      <button id="nmPlay" class="nm-play" title="播放 / 暂停">▶</button>
+      <button id="nmNext" title="下一首">⏭</button>
+      <div class="nm-vol" id="nmVol" title="音量（点击调节）"><i id="nmVolFill"></i></div>
+    </div>
+  </div>
+</aside>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

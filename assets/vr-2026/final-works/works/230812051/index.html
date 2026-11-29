@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<title>森境 · 星语森境</title>
+<style>
+  :root{
+    --ink:#e8f3ff;
+    --dim:#9db6d4;
+    --glow:#7fe6ff;
+    --violet:#b79cff;
+    --panel:rgba(10,20,36,.55);
+    --line:rgba(140,200,255,.22);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;height:100%;overflow:hidden;background:#04070d;color:var(--ink);
+    font-family:"Microsoft YaHei","PingFang SC","Hiragino Sans GB",sans-serif;}
+  #scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+
+  #vignette{position:fixed;inset:0;pointer-events:none;
+    background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 62%,rgba(30,24,10,.16) 100%);
+    mix-blend-mode:multiply;}
+
+  /* ---------- start screen ---------- */
+  #start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:14px;text-align:center;z-index:30;
+    background:radial-gradient(ellipse at 50% 35%,rgba(26,48,82,.55),rgba(3,7,14,.94) 68%);
+    backdrop-filter:blur(3px);transition:opacity .9s ease;}
+  #start.hide{opacity:0;pointer-events:none}
+  #start .deco{width:1px;height:52px;background:linear-gradient(to bottom,transparent,var(--glow));opacity:.7}
+  #start h1{font-family:"STSong","Songti SC",serif;font-size:clamp(52px,9vw,108px);font-weight:400;
+    letter-spacing:.28em;text-indent:.28em;
+    background:linear-gradient(180deg,#f2fbff,#9fd8ff 55%,#a58cff);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    text-shadow:0 0 60px rgba(120,210,255,.25);}
+  #start h2{font-size:13px;font-weight:400;letter-spacing:.42em;text-indent:.42em;color:var(--dim);text-transform:uppercase}
+  #start .desc{max-width:560px;font-size:14px;line-height:2;color:#b8cbe2;padding:10px 20px}
+  #start .btns{display:flex;gap:14px;margin-top:8px;flex-wrap:wrap;justify-content:center}
+  button{font-family:inherit;font-size:15px;letter-spacing:.12em;color:#eaf7ff;cursor:pointer;
+    padding:14px 34px;border-radius:2px;border:1px solid rgba(127,230,255,.45);
+    background:linear-gradient(180deg,rgba(30,70,110,.55),rgba(12,28,48,.65));
+    transition:.25s;backdrop-filter:blur(6px)}
+  button:hover{border-color:var(--glow);box-shadow:0 0 28px rgba(90,210,255,.28);transform:translateY(-1px)}
+  button.ghost{background:transparent;border-color:rgba(180,160,255,.35);color:#cfc2ff}
+  button.ghost:hover{border-color:var(--violet);box-shadow:0 0 28px rgba(160,140,255,.25)}
+  #start .keys{margin-top:18px;font-size:12px;color:#7b93b0;letter-spacing:.08em;line-height:1.9}
+  #start .keys b{color:#a9c8e8;font-weight:500}
+
+  /* ---------- loading ---------- */
+  #loading{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:18px;background:#04070d;transition:opacity .7s;letter-spacing:.3em;font-size:12px;color:#8fb3d6}
+  #loading.hide{opacity:0;pointer-events:none}
+  #loading .bar{width:220px;height:1px;background:rgba(120,180,240,.18);overflow:hidden}
+  #loading .bar i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#4a7fb5,#9fe8ff);transition:width .25s}
+
+  /* ---------- hud ---------- */
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:10;opacity:0;transition:opacity .8s}
+  #hud.on{opacity:1}
+  #brand{position:absolute;top:26px;left:30px;font-family:"STSong",serif;letter-spacing:.3em;
+    font-size:17px;color:#fff6e2;text-shadow:0 1px 8px rgba(30,40,25,.7),0 0 24px rgba(255,220,150,.35)}
+  #brand small{display:block;margin-top:6px;font-family:inherit;font-size:10px;letter-spacing:.32em;color:#f4e6c8;text-shadow:0 1px 6px rgba(30,40,25,.7)}
+  #progress{position:absolute;top:30px;right:32px;text-align:right;font-size:12px;color:#f2f8ff;letter-spacing:.16em;line-height:1.9;
+    text-shadow:0 1px 6px rgba(20,30,20,.75),0 0 18px rgba(20,30,20,.5);
+    background:rgba(24,34,26,.28);padding:8px 12px;border-radius:4px;backdrop-filter:blur(6px)}
+  #progress b{color:#ffe9b8;font-weight:500}
+
+  #inventory{position:absolute;left:30px;bottom:28px;display:flex;gap:10px}
+  .chip{min-width:92px;padding:10px 14px;border:1px solid var(--line);background:var(--panel);
+    backdrop-filter:blur(8px);border-radius:3px}
+  .chip .k{font-size:10px;letter-spacing:.2em;color:#86a4c4}
+  .chip .v{font-size:20px;margin-top:2px;color:#eaf8ff;font-variant-numeric:tabular-nums}
+  .chip .v i{font-size:11px;font-style:normal;color:#6f8aa8;margin-left:4px}
+  .chip.highlight{border-color:rgba(127,230,255,.6);box-shadow:0 0 18px rgba(90,210,255,.18)}
+
+  #hintbar{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);
+    font-size:12.5px;letter-spacing:.14em;color:#a9c6e4;padding:9px 22px;
+    border:1px solid rgba(140,200,255,.14);border-radius:20px;background:rgba(8,16,28,.42);
+    backdrop-filter:blur(6px);white-space:nowrap;transition:opacity .4s;opacity:0}
+  #hintbar.on{opacity:1}
+
+  /* 十字准星（Minecraft 风格）：白线 + 深色描边，任何背景下都看得见 */
+  #crosshair{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;z-index:11;
+    opacity:0;transition:opacity .3s,transform .12s;pointer-events:none}
+  #crosshair.on{opacity:.95}
+  #crosshair::before,#crosshair::after{content:"";position:absolute;left:50%;top:50%;
+    transform:translate(-50%,-50%);background:#fff;border-radius:1px;
+    box-shadow:0 0 0 1px rgba(20,26,20,.7),0 0 6px rgba(0,0,0,.35)}
+  #crosshair::before{width:2px;height:22px}
+  #crosshair::after{width:22px;height:2px}
+  #crosshair.hot{transform:scale(1.35)}
+  #crosshair.hot::before,#crosshair.hot::after{background:#b8f6d6;box-shadow:0 0 0 1px rgba(10,40,24,.85),0 0 10px rgba(140,255,200,.75)}
+
+  #toast{position:absolute;left:50%;bottom:13%;transform:translateX(-50%);z-index:12;
+    font-size:14px;letter-spacing:.16em;color:#dff6ff;opacity:0;transition:opacity .45s,transform .45s;
+    text-shadow:0 0 22px rgba(90,220,255,.65);white-space:nowrap;pointer-events:none}
+  #toast.on{opacity:1;transform:translateX(-50%) translateY(-6px)}
+
+  #message{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);z-index:13;max-width:620px;
+    padding:34px 46px;text-align:center;opacity:0;transition:opacity 1s;pointer-events:none;
+    border-top:1px solid rgba(160,220,255,.25);border-bottom:1px solid rgba(160,220,255,.25);
+    background:linear-gradient(90deg,rgba(10,22,40,0),rgba(10,22,40,.75) 20%,rgba(10,22,40,.75) 80%,rgba(10,22,40,0))}
+  #message.on{opacity:1}
+  #message .tag{font-size:10px;letter-spacing:.4em;color:#7fbde0;margin-bottom:14px}
+  #message .txt{font-family:"STSong","Songti SC",serif;font-size:23px;line-height:2;color:#eaf8ff;letter-spacing:.08em}
+  #message .sub{margin-top:16px;font-size:11px;letter-spacing:.22em;color:#86a6c6}
+
+  #endcard{position:fixed;inset:0;z-index:35;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:16px;background:radial-gradient(ellipse at 50% 40%,rgba(20,38,66,.86),rgba(2,5,10,.97));
+    opacity:0;pointer-events:none;transition:opacity 2s}
+  #endcard.on{opacity:1;pointer-events:auto}
+  #endcard h2{font-family:"STSong",serif;font-weight:400;font-size:38px;letter-spacing:.4em;text-indent:.4em;color:#e8f6ff}
+  #endcard p{font-size:13px;color:#93b1cf;letter-spacing:.2em;line-height:2.2}
+  #endcard button{margin-top:16px;padding:11px 28px;font-size:13px}
+
+  #err{position:fixed;left:16px;bottom:16px;z-index:50;max-width:60vw;padding:10px 14px;font-size:12px;
+    color:#ffb4b4;background:rgba(60,10,10,.8);border:1px solid rgba(255,120,120,.4);display:none;white-space:pre-wrap}
+
+  @media (max-width:640px){
+    #inventory{left:16px;bottom:16px;gap:6px}
+    .chip{min-width:70px;padding:8px 10px}
+    #brand{left:18px;top:18px}
+    #progress{right:18px;top:20px}
+    #start .desc{padding:0 18px;font-size:13px}
+  }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="vignette"></div>
+
+<div id="hud">
+  <div id="brand">森境<small>STAR WHISPER FOREST</small></div>
+  <div id="progress">采集 <b id="p-collect">0</b> / 5<br/>星屑 <b id="p-star">0</b></div>
+  <div id="inventory">
+    <div class="chip" data-c="mushroom"><div class="k">发光蘑菇</div><div class="v"><span id="c-mushroom">0</span><i>个</i></div></div>
+    <div class="chip" data-c="flower"><div class="k">星语花</div><div class="v"><span id="c-flower">0</span><i>朵</i></div></div>
+    <div class="chip" data-c="leaf"><div class="k">古树叶</div><div class="v"><span id="c-leaf">0</span><i>片</i></div></div>
+    <div class="chip" data-c="star"><div class="k">星屑</div><div class="v"><span id="c-star">0</span><i>枚</i></div></div>
+  </div>
+  <div id="hintbar"></div>
+</div>
+
+<div id="crosshair"></div>
+<div id="toast"></div>
+<div id="message"><div class="tag">星语</div><div class="txt"></div><div class="sub"></div></div>
+
+<div id="start">
+  <div class="deco"></div>
+  <h1>森境</h1>
+  <h2>Star Whisper Forest</h2>
+  <div class="desc">一片落在星空下的森林。循着微光小径前行，采下发光的植物，摇落古树的叶子，在星之湖垂钓星光，转动星盘推开石门，最后把森林的馈赠放上祭坛，让星光落满整片森林。</div>
+  <div class="btns">
+    <button id="btn-start">进入森林</button>
+    <button id="btn-vr" class="ghost">进入 VR</button>
+  </div>
+  <div class="keys">
+    <b>WASD</b> 缓慢行走 · <b>鼠标</b> 环顾 · <b>左键</b> 特效交互 / 投石 · <b>右键</b> 拾取 / 垂钓 / 放竿 · <b>中键</b> 瞬移 · <b>Q / E</b> 原地转身<br/>
+    VR：<b>摇杆</b> 瞬移 / 转向 · <b>扳机</b> 特效交互 / 摇树 / 投石 · <b>侧键</b> 拾取与使用（采摘、拿钓竿、献祭）
+  </div>
+  <div class="deco"></div>
+</div>
+
+<div id="loading">
+  <div style="letter-spacing:.5em">正在编织森林</div>
+  <div class="bar"><i id="loadfill"></i></div>
+  <div id="loadpct" style="letter-spacing:.2em;color:#5d7f9f">0%</div>
+</div>
+
+<div id="endcard">
+  <h2>星光已落满森林</h2>
+  <p>你听见了森林的呼吸。<br/>《森境 · 星语森境》 VR 交互体验 · 完</p>
+  <button id="btn-restart">再走一次</button>
+</div>
+
+<div id="err"></div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.js",
+    "three/addons/": "./vendor/addons/"
+  }
+}
+</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

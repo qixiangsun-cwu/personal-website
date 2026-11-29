@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>星际遗物修复师 · VR 交互体验</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #05080d; }
+  body { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif; color: #cfe6ff; }
+  canvas { display: block; }
+
+  #app { position: fixed; inset: 0; }
+
+  #boot {
+    position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 18px; text-align: center;
+    background: radial-gradient(circle at 50% 40%, #101c2c 0%, #05080d 70%);
+    transition: opacity .6s ease;
+  }
+  #boot.hidden { opacity: 0; pointer-events: none; }
+  #boot h1 { margin: 0; font-size: 34px; letter-spacing: 6px; color: #ffd79a; font-weight: 600; }
+  #boot h2 { margin: 0; font-size: 15px; letter-spacing: 2px; color: #7fb4e8; font-weight: 400; }
+  #boot .desc { max-width: 620px; font-size: 13px; line-height: 1.9; color: #8ba7c4; padding: 0 24px; }
+  .btnrow { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+  button.big {
+    padding: 13px 30px; font-size: 15px; letter-spacing: 2px; cursor: pointer;
+    color: #06202e; background: linear-gradient(180deg, #7fe7ff, #35a8d8);
+    border: 0; border-radius: 4px; font-family: inherit; font-weight: 700;
+  }
+  button.big:hover { filter: brightness(1.12); }
+  button.ghost {
+    padding: 13px 26px; font-size: 14px; letter-spacing: 2px; cursor: pointer;
+    color: #9fd4f5; background: transparent; border: 1px solid #2c567c;
+    border-radius: 4px; font-family: inherit;
+  }
+  button.ghost:hover { border-color: #6fc6ef; color: #d6f1ff; }
+  #boot .warn { font-size: 12px; color: #6d8299; }
+
+  #deskhelp {
+    position: fixed; right: 16px; bottom: 16px; z-index: 20; font-size: 12px; line-height: 1.8;
+    color: #8fb6d6; background: rgba(6, 16, 26, .6); border: 1px solid #1d3b56; border-radius: 6px;
+    padding: 10px 14px; pointer-events: none; backdrop-filter: blur(4px);
+  }
+  #deskhelp b { color: #ffd79a; font-weight: 600; }
+  #deskhelp.hidden { display: none; }
+
+  #xrbtn {
+    position: fixed; right: 18px; top: 18px; z-index: 25; display: none;
+  }
+  #xrbtn.show { display: block; }
+
+  #toast {
+    position: fixed; left: 50%; top: 12%; transform: translateX(-50%); z-index: 22;
+    padding: 10px 22px; border-radius: 4px; font-size: 14px; letter-spacing: 1px;
+    background: rgba(8, 24, 38, .78); border: 1px solid #2f6f9c; color: #d8f0ff;
+    opacity: 0; transition: opacity .3s ease; pointer-events: none;
+  }
+  #toast.show { opacity: 1; }
+
+  #loading { position: fixed; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center; background: #05080d; font-size: 14px; letter-spacing: 3px; color: #7fb4e8; }
+  #loading.show { display: flex; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.js"
+  }
+}
+</script>
+</head>
+<body>
+  <div id="app"></div>
+
+  <div id="boot">
+    <h1>星 际 遗 物 修 复 师</h1>
+    <h2>INTERSTELLAR RELIC RESTORER</h2>
+    <p class="desc">
+      你是星际修复局的实习修复师。废弃飞船的零件舱里散落着可用的核心零件，<br />
+      深处的引擎舱里躺着损坏的星际引擎。穿过走廊，修复它，然后启动。
+    </p>
+    <div class="btnrow">
+      <button id="startVR" class="big">进入 VR 头显</button>
+      <button id="startDesk" class="ghost">电脑模式游玩</button>
+    </div>
+    <p class="warn" id="xrwarn">正在检测头显支持…</p>
+  </div>
+
+  <div id="loading">正在构建修复舱…</div>
+
+  <div id="deskhelp" class="hidden">
+    <b>W A S D</b> 行走 &nbsp; <b>鼠标</b> 转向 &nbsp; <b>Shift</b> 快走 &nbsp; <b>Tab</b> 隐藏/显示任务面板<br />
+    <b>鼠标左键 / 空格</b> 抓取·投掷·操作 &nbsp; <b>鼠标右键</b> 另一只手<br />
+    <b>Q / R</b> 切换左右手 &nbsp; 拿起扫描仪对准零件即识别 &nbsp; <b>Esc</b> 释放鼠标<br />
+    握住能量开关后<b>向下拉到底</b>才会切换
+  </div>
+
+  <button id="xrbtn" class="big">切回 VR</button>
+  <div id="toast"></div>
+
+  <script>
+    // 直接双击 index.html（file://）时浏览器会以 CORS 拦截 ES 模块，
+    // 这里给出明确指引，避免只看到空白页和一堆报错。
+    if (location.protocol === 'file:') {
+      window.addEventListener('DOMContentLoaded', function () {
+        var row = document.querySelector('#boot .btnrow');
+        if (row) row.style.display = 'none';
+        var warn = document.getElementById('xrwarn');
+        if (warn) {
+          warn.style.color = '#ff9a6a';
+          warn.style.lineHeight = '1.9';
+          warn.innerHTML = '不能直接双击 index.html<br>' +
+            '请先双击「启动VR.bat」启动本地服务器，<br>' +
+            '再在浏览器打开 http://127.0.0.1:8080/';
+        }
+      });
+    }
+  </script>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:," />
+    <title>星月夜村庄 · Three.js 漫游</title>
+    <script type="module" crossorigin src="./assets/index-325U8DR1.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DAByfntC.css">
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="crosshair" aria-hidden="true"></div>
+
+    <div id="loading" class="overlay">
+      <div class="panel">
+        <div class="tag">THREE.JS SCENE</div>
+        <h1>星月夜村庄</h1>
+        <p class="subtitle">正在加载场景与天空贴图…</p>
+        <div class="progress"><div id="progress-bar"></div></div>
+        <p id="loading-error" class="error hidden"></p>
+      </div>
+    </div>
+
+    <div id="intro" class="overlay hidden">
+      <div class="panel">
+        <div class="tag">FIRST PERSON VIEW</div>
+        <h1>星月夜村庄</h1>
+        <p class="subtitle">第一人称漫游</p>
+        <ul class="tips">
+          <li><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> 电脑端移动，或点击地面移动</li>
+          <li><span class="keys"><kbd>拖拽</kbd></span> 转动视角</li>
+          <li><span class="keys"><kbd>凝视</kbd></span> 对准物体 3 秒查看介绍</li>
+        </ul>
+
+        <div class="controls-guide">
+          <div class="guide-title"><span class="guide-dot"></span>VR 手柄操作</div>
+          <div class="guide-grid">
+            <div class="guide-item"><span class="guide-badge badge-l">L</span><span><b>左摇杆</b>移动</span></div>
+            <div class="guide-item"><span class="guide-badge badge-r">R</span><span><b>右摇杆</b>左右转视角</span></div>
+            <div class="guide-item"><span class="guide-badge badge-t">T</span><span><b>扳机</b>确认选项 / 点击物体</span></div>
+            <div class="guide-item"><span class="guide-badge badge-m">M</span><span><b>握键 / 菜单键</b>调出面板</span></div>
+          </div>
+          <div class="guide-foot">面板默认显示 3 秒；摇杆选项、扳机确认。共 3 页：场景开关 / 粒子效果 / 音频设置，握键或菜单键随时调出</div>
+        </div>
+
+        <button id="enter-btn" type="button">点击进入漫游</button>
+        <button id="intro-vr-btn" class="secondary" type="button">进入 VR</button>
+        <p id="camera-info" class="camera-info"></p>
+      </div>
+    </div>
+
+    <div id="hud" class="hud hidden">
+      <div class="hud-row top">
+        <div class="brand">星月夜村庄 · 漫游</div>
+        <div class="hud-actions">
+          <button id="vr-btn" type="button">进入 VR</button>
+          <button id="reset-btn" type="button">重置视角</button>
+          <button id="exit-btn" class="ghost" type="button">退出 VR / 返回首页</button>
+        </div>
+      </div>
+      <div class="hud-row bottom">
+        <button id="sky-btn" type="button">天空：原画氛围</button>
+        <button id="vortex-btn" type="button">旋涡：开</button>
+        <button id="audio-btn" type="button">环境音：关</button>
+        <button id="settings-btn" type="button">参数面板</button>
+      </div>
+      <div class="hint">拖拽左键转视角 · 凝视或点击树木/房屋查看介绍</div>
+    </div>
+
+    <div id="settings-panel" class="settings-panel hidden">
+      <div class="settings-head">
+        <span>场景参数</span>
+        <button id="settings-close" type="button" aria-label="收起">×</button>
+      </div>
+      <label>粒子数量 <span id="particle-count-value">260</span>
+        <input id="particle-count" type="range" min="0" max="600" step="10" value="260" />
+      </label>
+      <label>粒子速度 <span id="particle-speed-value">0.8</span>
+        <input id="particle-speed" type="range" min="0" max="3" step="0.1" value="0.8" />
+      </label>
+      <label>粒子大小 <span id="particle-size-value">3.5</span>
+        <input id="particle-size" type="range" min="0.5" max="6" step="0.1" value="3.5" />
+      </label>
+      <label>粒子透明度 <span id="particle-opacity-value">0.85</span>
+        <input id="particle-opacity" type="range" min="0.05" max="1" step="0.05" value="0.85" />
+      </label>
+      <div class="settings-divider"></div>
+      <label>环境音音量 <span id="ambient-volume-value">45</span>
+        <input id="ambient-volume" type="range" min="0" max="100" step="5" value="45" />
+      </label>
+      <label>脚步声音量 <span id="foot-volume-value">55</span>
+        <input id="foot-volume" type="range" min="0" max="100" step="5" value="55" />
+      </label>
+    </div>
+
+    <div id="info-card" class="info-card hidden">
+      <button id="info-close" type="button" aria-label="关闭">×</button>
+      <h2 id="info-title"></h2>
+      <p id="info-body"></p>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+  </body>
+</html>

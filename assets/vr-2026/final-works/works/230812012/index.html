@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>守灯人 · 四境归灯</title>
+<link rel="stylesheet" href="./styles.css?v=20261120m">
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="hud">
+  <div id="vignette"></div>
+  <div id="topscrim"></div>
+  <div id="bottomscrim"></div>
+  <div id="title" class="panel">
+    <h1>守灯人</h1>
+    <p>四境归灯 · 村庄复苏</p>
+  </div>
+  <div id="objective" class="panel">
+    <div class="label">巡灯指引</div>
+    <div class="main" id="objective-text">把四枚元素放回对应灯座　0 / 4</div>
+    <div id="elements">
+      <div class="el" id="el-fire"><i></i>火</div>
+      <div class="el" id="el-earth"><i></i>地</div>
+      <div class="el" id="el-thunder"><i></i>雷</div>
+      <div class="el" id="el-wind"><i></i>风</div>
+    </div>
+    <div id="layout">西北：火　东北：地<br>西南：雷　东南：风</div>
+    <div id="charge"><span id="charge-label">灯座充能</span><span class="bar"><span id="charge-fill"></span></span></div>
+  </div>
+  <div id="trial-title" class="panel">
+    <h2>火之试炼 · 薪火相传</h2>
+    <p>拿起火柴点燃火灯，再完成神鸟光影并进入内室</p>
+  </div>
+  <div id="trial-steps" class="panel">
+    <div class="step" data-step="0"><i></i><span>拿起点燃的火柴</span></div>
+    <div class="step" data-step="1"><i></i><span>用火柴点燃火灯</span></div>
+    <div class="step" data-step="2"><i></i><span>提起火灯完成光影迷阵</span></div>
+    <div class="step" data-step="3"><i></i><span>进入内室取回火元素</span></div>
+    <div class="step" data-step="4"><i></i><span>把火元素带回火之灯</span></div>
+    <div id="trial-status"></div>
+  </div>
+  <button id="help-btn" type="button" aria-label="操作说明" title="操作说明 (F1)">?</button>
+  <div id="controls" class="panel">
+    <b>W A S D</b> 移动　<b>鼠标</b> 环视　<b>左键</b> 拾取 / 放置<br>
+    <b>Q</b> 放下手持物　<b>H</b> 火灯提示　<b>1 - 4</b> 传送　<b>5</b> 灯心　<b>R</b> 重置<br>
+    <span class="help-layout"><b>试炼方位</b> 西北火 · 东北地 · 西南雷 · 东南风</span><br>
+    <span id="vr-control-hint"><b>VR</b> 左摇杆移动　<b>右摇杆</b>转向　<b>右扳机</b>交互　<b>握把</b>放下</span>
+  </div>
+  <div id="crosshair"></div>
+  <div id="hitlabel"></div>
+  <div id="toast"></div>
+</div>
+
+<button id="vr-btn" class="vr-entry" type="button">进入VR</button>
+
+<div id="fade"></div>
+<div id="cinematic-caption">
+  <div class="kicker" id="cinematic-kicker">村庄复苏</div>
+  <div id="cinematic-text"></div>
+</div>
+
+<div id="start" class="veil">
+  <div class="veil-inner">
+    <div class="kicker">灯火将熄 · 守灯人启程</div>
+    <h2>守灯人</h2>
+    <p>长夜降临，村庄的灯火逐盏熄灭。作为最后的守灯人，你需要穿越四座试炼，取回失落的元素，让灯火重新照亮归途。</p>
+    <p>第一站是西侧的火之试炼。拿起火柴，点燃沉睡的火灯；再前往东北侧，用掌中石盘引导石球穿过迷宫。</p>
+    <button class="btn" id="start-btn">开始旅程</button>
+    <div class="note">戴上头显，也可以亲身走进这段旅程。</div>
+  </div>
+</div>
+
+<div id="ending" class="veil hidden">
+  <div class="veil-inner">
+    <div class="kicker">结局</div>
+    <h2>村庄复苏</h2>
+    <p id="ending-text"></p>
+    <div id="ending-meta">四灯同明 · 一村重燃</div>
+    <button class="btn" id="continue-btn">漫步村庄</button>
+    <button class="btn" id="restart-btn">重新开始</button>
+  </div>
+</div>
+
+<script src="./three.min.js?v=20261120m"></script>
+<script src="./js/vendor/GLTFLoader.js?v=20261120m"></script>
+<script src="./js/world/models.js?v=20261120m"></script>
+<script src="./js/world/terrain.js?v=20261120m"></script>
+<script src="./js/world/plaza.js?v=20261120m"></script>
+<script src="./js/world/village.js?v=20261120m"></script>
+<script src="./js/trials/fire.js?v=20261120m"></script>
+<script src="./js/trials/earth.js?v=20261120m"></script>
+<script src="./js/trials/thunder.js?v=20261120m"></script>
+<script src="./js/trials/wind.js?v=20261120m"></script>
+<script src="./js/main.js?v=20261120m"></script>
+<script src="./js/editor.js?v=20261120m"></script>
+<script src="./js/vr.js?v=20261120m"></script>
+</body>
+</html>
+
