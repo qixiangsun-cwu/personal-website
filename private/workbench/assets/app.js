@@ -118,14 +118,15 @@ async function boot() {
 function renderSidebar(active = "") {
   const nav = [
     { href: "#/home", icon: "home", text: "工作台" },
+    { href: "#/manual/apply", icon: "clock", text: "全流程时间轴" },
     { href: "#/projects", icon: "list", text: "全部班级" },
-    { href: "#/manual", icon: "book", text: "流程手册" },
     { href: "#/budget", icon: "money", text: "预算测算" },
-    { href: "#/guide", icon: "clock", text: "班级流程指引" },
+    { href: "#/guide", icon: "book", text: "五阶段指引" },
     { href: "#/standards", icon: "check", text: "费用标准" },
   ];
-  $("#nav").innerHTML = `<div class="nav-label">财务工作</div>` + nav.map((n) =>
-    `<a href="${n.href}" class="${active === n.href ? "active" : ""}">${icon(n.icon)}<span>${n.text}</span></a>`).join("");
+  const on = (h) => (h === "#/manual/apply" ? active.startsWith("#/manual") : active === h);
+  $("#nav").innerHTML = `<div class="nav-label">Finance</div>` + nav.map((n) =>
+    `<a href="${n.href}" class="${on(n.href) ? "active" : ""}">${icon(n.icon)}<span>${n.text}</span></a>`).join("");
 }
 
 function setCrumb(html) { $("#crumb").innerHTML = html; }
@@ -135,57 +136,112 @@ async function route() {
   const parts = h.split("/").filter(Boolean);
   if (parts[0] === "class" && parts[1]) return openClass(parts[1], parts[2] || "overview");
   if (parts[0] === "projects") { renderSidebar("#/projects"); return viewProjects(); }
-  if (parts[0] === "manual") { renderSidebar("#/manual"); return viewManual(parts[1] || "process"); }
+  if (parts[0] === "manual") { renderSidebar("#/manual"); return viewManual(parts[1] || "apply"); }
   if (parts[0] === "budget") { renderSidebar("#/budget"); return viewBudget(); }
-  if (parts[0] === "guide") { renderSidebar("#/guide"); return viewGuide(); }
+  if (parts[0] === "guide") { renderSidebar("#/guide"); return viewGuide(parts[1]); }
   if (parts[0] === "standards") { renderSidebar("#/standards"); return viewStandards(); }
   renderSidebar("#/home");
   return viewHome();
 }
 
 /* ---------------- 首页 ---------------- */
+const PROC = () => (META?.manual?.process || []);
+const PROC_STAGE = { plan: "budget", approve: "budget", procure: "prepare", prepare: "prepare", execute: "execute", settle: "settle", archive: "archive" };
+
+function tlNav(nodes, activeKey) {
+  return `<div class="tl-h">${nodes.map((n, i) => `
+    <a class="tn ${activeKey === n.key ? "active" : ""} ${n.progress >= 100 ? "done" : ""}" href="${n.href}" title="${esc((n.title || "") + " " + (n.window || ""))}">
+      <span class="dot"></span>
+      <div class="no">${n.no || String(i + 1).padStart(2, "0")}</div>
+      <div class="tt">${esc(n.title)}</div>
+      <div class="tw">${esc(n.window || "")}</div>
+      ${n.progress != null ? `<div class="tp">${n.progress}%</div>` : ""}
+    </a>`).join("")}</div>`;
+}
+
+/* 阶段进度条（比通用条形图更直白：左侧名称、中间进度、右侧计数） */
+
 async function viewHome() {
   setCrumb("财务工作台 / <b>总览</b>");
-  $("#view").innerHTML = `<div class="grid g4">${[1, 2, 3, 4].map(() => `<div class="card kpi"><div class="skeleton" style="height:74px"></div></div>`).join("")}</div>`;
+  $("#view").innerHTML = `
+    <div class="hero"><div class="hero-txt">
+      <div class="skeleton" style="height:12px;width:160px"></div>
+      <div class="skeleton mt12" style="height:36px;width:62%"></div>
+      <div class="skeleton mt12" style="height:14px;width:46%"></div>
+    </div></div>
+    <div class="grid g4 mt16">${[1, 2, 3, 4].map(() => `<div class="card kpi"><div class="skeleton" style="height:84px"></div></div>`).join("")}</div>`;
   const stats = await api("/api/stats");
   state.projects = stats.projects;
   const monthCount = stats.months.find((m) => m.month === META.today.slice(0, 7))?.count || 0;
   const archived = stats.status_count["已归档"] || 0;
   const running = (stats.status_count["办班中"] || 0) + (stats.status_count["结算中"] || 0) + (stats.status_count["待结算"] || 0);
+  const stageP = Object.fromEntries(stats.stage_stat.map((s) => [s.key, s.progress]));
+  const procNodes = PROC().map((p) => ({
+    key: p.key, title: p.name, window: p.time, href: `#/manual/${p.key}`,
+    progress: PROC_STAGE[p.key] ? stageP[PROC_STAGE[p.key]] : null,
+  }));
   const kpis = [
-    { label: "2026 年项目", value: stats.project_total, unit: "期", foot: `已归档 ${archived} 期`, icon: "grid", color: "#2f6fed" },
-    { label: "需跟进班级", value: running, unit: "期", foot: `本月开班 ${monthCount} 期`, icon: "clock", color: "#c9821a" },
-    { label: "必备材料缺口", value: stats.missing_total, unit: "项", foot: "含未开始与需补正", icon: "alert", color: "#d24d4d" },
-    { label: "结算合计（已录入）", value: money0(stats.total_settle), unit: "元", foot: `预算合计 ${money0(stats.total_budget)} 元`, icon: "money", color: "#1f9d74" },
+    { label: "2026 年项目", value: stats.project_total, unit: "期", foot: `已归档 ${archived} 期 · 待报送 ${stats.status_count["待报送"] || 0} 期`, icon: "grid", color: "#2e5c93" },
+    { label: "需跟进班级", value: running, unit: "期", foot: `本月开班 ${monthCount} 期`, icon: "clock", color: "#a8834a" },
+    { label: "必备材料缺口", value: stats.missing_total, unit: "项", foot: "含未开始与需补正", icon: "alert", color: "#b8433a" },
+    { label: "结算合计（已录入）", value: money0(stats.total_settle), unit: "元", foot: `预算合计 ${money0(stats.total_budget)} 元`, icon: "money", color: "#24795d" },
   ];
+
   $("#view").innerHTML = `
-    <div class="page-head">
-      <div><h2>财务工作台</h2><p>商务部短期援外培训项目 · 全流程财务指引与材料报送</p></div>
-      <div class="right"><a class="btn btn-gold" href="#/projects">${icon("list")}进入班级</a></div>
+    <div class="hero">
+      <div class="hero-txt">
+        <div class="eyebrow">2026 年度 · 商务部短期援外培训</div>
+        <h2>财务工作台</h2>
+        <p>从项目批复到财务卷归档，一条时间轴看清每个节点该做什么、谁负责、交什么。班级落地进度与材料缺口实时同步。</p>
+        <div class="hero-meta">
+          <div><span>项目总期</span><b>${stats.project_total} 期</b></div>
+          <div><span>本月开班</span><b>${monthCount} 期</b></div>
+          <div><span>已录入预算</span><b>¥ ${money0(stats.total_budget)}</b></div>
+          <div><span>已录入结算</span><b>¥ ${money0(stats.total_settle)}</b></div>
+        </div>
+      </div>
+      <div class="hero-act">
+        <a class="btn btn-gold" href="#/manual/apply">${icon("clock")}看全流程</a>
+        <a class="btn" href="#/projects">${icon("list")}进入班级</a>
+      </div>
     </div>
-    <div class="grid g4">${kpis.map((k) => `
+
+    <div class="grid g4 mt16">${kpis.map((k) => `
       <div class="card kpi">
-        <div class="label">${icon(k.icon, "")}${k.label}</div>
+        <div class="label">${k.label}</div>
         <div class="value">${k.value}<small>${k.unit}</small></div>
         <div class="foot">${k.foot}</div>
         <div class="accent" style="background:${k.color}14;color:${k.color}">${icon(k.icon, "")}</div>
       </div>`).join("")}
     </div>
+
+    <div class="card mt20">
+      <div class="card-head">
+        <h3>全流程时间轴</h3>
+        <span class="sub">8 个节点 · 点击任一节点，查看动作、责任方与交付物</span>
+        <div class="right"><a class="btn btn-sm" href="#/manual/apply">展开完整版</a></div>
+      </div>
+      <div class="card-body" style="padding-top:10px">
+        ${tlNav(procNodes, "")}
+      </div>
+    </div>
+
     <div class="grid g-2-1 mt20">
       <div class="card">
-        <div class="card-head"><h3>阶段完成度</h3><span class="sub">全部 44 期必备材料平均进度</span></div>
+        <div class="card-head"><h3>五阶段完成度</h3><span class="sub">全部 ${stats.project_total} 期必备材料平均进度</span></div>
         <div class="card-body"><div id="stageBars"></div></div>
       </div>
       <div class="card">
-        <div class="card-head"><h3>材料状态分布</h3></div>
+        <div class="card-head"><h3>材料状态</h3></div>
         <div class="card-body"><div id="matDonut"></div></div>
       </div>
     </div>
+
     <div class="grid g-2-1 mt20">
       <div class="card">
-        <div class="card-head"><h3>优先处理</h3><span class="sub">按班级分期排序的必备材料缺口</span>
+        <div class="card-head"><h3>优先处理</h3><span class="sub">按结算—归档顺序排出的缺口</span>
           <div class="right"><a class="btn btn-sm" href="#/projects">全部班级</a></div></div>
-        <div class="card-body" style="padding:0">
+        <div class="card-body" style="padding:0 0 4px">
           <div class="tbl-wrap"><table class="tbl">
             <thead><tr><th>班级</th><th>缺件</th><th>阶段</th><th></th></tr></thead>
             <tbody>${buildTodoRows(stats.missing)}</tbody>
@@ -193,11 +249,11 @@ async function viewHome() {
         </div>
       </div>
       <div class="card">
-        <div class="card-head"><h3>近期班级</h3></div>
-        <div class="card-body" style="padding:0">
+        <div class="card-head"><h3>近期班级</h3><span class="sub">按开班时间</span></div>
+        <div class="card-body" style="padding:8px 0">
           ${stats.projects.slice(-6).reverse().map((p) => `
-            <a href="#/class/${p.code}/overview" style="display:flex;align-items:center;gap:10px;padding:11px 18px;border-bottom:1px solid var(--line-2)">
-              <b style="font-size:12px;color:var(--ink-3)">${p.code.replace("YY26-", "")}期</b>
+            <a href="#/class/${p.code}/overview" style="display:flex;align-items:center;gap:10px;padding:10px 20px">
+              <b style="font-size:11.5px;color:var(--ink-3);letter-spacing:.06em">${p.code.replace("YY26-", "")} 期</b>
               <span style="font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">${esc(p.name)}</span>
               ${badge(p.status)}
             </a>`).join("")}
@@ -205,14 +261,14 @@ async function viewHome() {
       </div>
     </div>`;
 
-  hbars($("#stageBars"), stats.stage_stat.map((s) => ({ label: s.name, value: s.progress })));
+  barRows($("#stageBars"), stats.stage_stat.map((s) => ({ label: s.name, pct: s.progress })));
   const ms = stats.material_status;
   donut($("#matDonut"), [
-    { label: "已通过", value: ms["已通过"] || 0, color: "#1f9d74" },
-    { label: "已提交", value: ms["已提交"] || 0, color: "#2f6fed" },
-    { label: "填报中", value: ms["填报中"] || 0, color: "#c9821a" },
-    { label: "需补正", value: ms["需补正"] || 0, color: "#d24d4d" },
-    { label: "未开始", value: ms["未开始"] || 0, color: "#c3cbd8" },
+    { label: "已通过", value: ms["已通过"] || 0, color: "#24795d" },
+    { label: "已提交", value: ms["已提交"] || 0, color: "#2e5c93" },
+    { label: "填报中", value: ms["填报中"] || 0, color: "#a8834a" },
+    { label: "需补正", value: ms["需补正"] || 0, color: "#b8433a" },
+    { label: "未开始", value: ms["未开始"] || 0, color: "#c9c2b4" },
   ], { center: stats.missing_total, centerLabel: "缺口项", unit: " 项" });
 }
 
@@ -289,42 +345,42 @@ async function openClass(code, tab) {
   state.tab = tab;
   renderSidebar();
   const tabs = [{ k: "overview", n: "概览", w: "" }].concat(
-    META.stages.map((s, i) => ({ k: s.key, n: s.name, w: s.window, p: p.stages.find((x) => x.key === s.key) })),
+    META.stages.map((s, i) => {
+      const st = p.stages.find((x) => x.key === s.key);
+      const mats = p.materials.filter((m) => m.stage === s.key && m.required);
+      const pend = mats.filter((m) => ["已提交", "填报中", "需补正"].includes(m.status)).length;
+      return { k: s.key, n: s.name, w: s.window, p: st, pend };
+    }),
     [{ k: "settlement", n: "结算表", w: "附件18/19" }]);
   $("#view").innerHTML = `
-    <div class="page-head">
-      <div>
-        <div class="flex" style="gap:10px;margin-bottom:4px">
+    <div class="hero" style="align-items:flex-start;padding:26px 28px">
+      <div class="hero-txt">
+        <div class="flex wrap" style="gap:10px">
           <span class="badge b-navy">${p.code}</span>${badge(p.status)}
-          <span class="muted" style="font-size:12px">${p.start_date} ~ ${p.end_date} · ${p.days} 天 · ${p.actual_ppl || p.plan_ppl} 人 · ${p.level}</span>
+          <span class="muted" style="font-size:11.5px;letter-spacing:.04em">${p.start_date} — ${p.end_date} · ${p.days} 天 · ${p.actual_ppl || p.plan_ppl} 人 · ${p.level}</span>
         </div>
-        <h2>${esc(p.name)}</h2>
+        <h2 style="font-size:26px;margin-top:14px">${esc(p.name)}</h2>
+        ${p.name_en ? `<p style="font-size:11.5px;letter-spacing:.02em">${esc(p.name_en)}</p>` : ""}
+        <div class="hero-meta">
+          <div><span>项目编号</span><b>${p.mofcom_no || "待填"}</b></div>
+          <div><span>培训班编码</span><b>${p.training_no || "待填"}</b></div>
+          <div><span>预算编码</span><b>${p.budget_code || "待填"}</b></div>
+          <div><span>京外考察</span><b>${p.province || "—"}</b></div>
+          <div><span>结算合计</span><b>¥ ${money(p.settlement.total)}</b></div>
+        </div>
       </div>
-      <div class="right">
+      <div class="hero-act" style="flex-direction:column;align-items:stretch;gap:8px">
+        ${ring(p.progress, 76, "材料进度")}
         <button class="btn" onclick="WBX.packClass('${p.code}')">${icon("down")}导出本班材料包</button>
         <a class="btn btn-primary" href="#/class/${p.code}/settle">${icon("money")}去结算</a>
       </div>
     </div>
-    <div class="card" style="margin-bottom:16px">
-      <div class="card-body flex" style="gap:22px">
-        ${ring(p.progress, 78, "材料进度")}
-        <div style="flex:1;min-width:220px">
-          <div class="flex wrap" style="gap:18px;font-size:12.5px">
-            <div><span class="muted">商务部项目编号</span><br><b>${p.mofcom_no || "待填"}</b></div>
-            <div><span class="muted">培训班编码</span><br><b>${p.training_no || "待填"}</b></div>
-            <div><span class="muted">预算编码</span><br><b>${p.budget_code || "待填"}</b></div>
-            <div><span class="muted">京外考察地</span><br><b>${p.province || "—"}</b></div>
-            <div><span class="muted">结算合计</span><br><b style="color:var(--navy-700)">¥ ${money(p.settlement.total)}</b></div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="steps" id="steps">
+    <div class="steps mt16">
       ${tabs.map((t) => `<a class="step ${t.k === tab ? "active" : ""}" href="#/class/${p.code}/${t.k}">
-        <div class="n">${t.k === "overview" ? "OVERVIEW" : t.k === "settlement" ? "STATEMENT" : "0" + (META.stages.findIndex((s) => s.key === t.k) + 1)}</div>
+        <div class="n">${t.k === "overview" ? "Overview" : t.k === "settlement" ? "Statement" : "0" + (META.stages.findIndex((s) => s.key === t.k) + 1)}</div>
         <div class="t">${t.n}</div>
         <div class="w">${t.w}</div>
-        ${t.p ? `<div class="p">${t.p.progress}% · ${t.p.done}/${t.p.total}</div>` : ""}
+        ${t.p ? `<div class="p"><span class="bar"><i style="width:${t.p.progress}%"></i></span>${t.p.done}/${t.p.total} 已通过${t.pend ? ` · ${t.pend} 待审` : ""}</div>` : ""}
       </a>`).join("")}
     </div>
     <div id="panel" class="mt16"></div>`;
@@ -337,18 +393,23 @@ function renderOverview(p) {
   const todo = p.materials.filter((m) => m.required && ["未开始", "需补正"].includes(m.status));
   const stage = META.stages.find((s) => s.key === p.stages.find((x) => x.progress < 100)?.key) || META.stages[0];
   $("#panel").innerHTML = `
-    <div class="grid g-2-1">
+    <div class="grid g-2-1" style="align-items:start">
       <div class="card">
         <div class="card-head"><h3>本期待办</h3><span class="sub">${todo.length} 项必备材料待处理</span>
-          <div class="right"><a class="btn btn-sm btn-primary" href="#/class/${p.code}/${stage.key}">开始处理</a></div></div>
-        <div class="card-body" style="padding:0">
-          <div class="tbl-wrap"><table class="tbl">
+          <div class="right">${todo.length
+            ? `<a class="btn btn-sm btn-soft" href="#/class/${p.code}/${stage.key}">开始处理</a>`
+            : `<span class="badge b-green">已全部完成</span>`}</div></div>
+        <div class="card-body" style="padding:${todo.length ? "0" : "0"}">
+          ${todo.length ? `<div class="tbl-wrap"><table class="tbl">
             <thead><tr><th>编号</th><th>材料</th><th>阶段</th><th>状态</th><th></th></tr></thead>
             <tbody>${todo.slice(0, 10).map((m) => `<tr>
               <td><b>${m.def_code}</b></td><td>${esc(m.name)}</td><td class="muted">${stageName(m.stage)}</td>
               <td>${badge(m.status)}</td>
-              <td class="right"><a class="btn btn-sm" href="#/class/${p.code}/${m.stage}">填报</a></td></tr>`).join("")
-      || `<tr><td colspan="5"><div class="empty">必备材料已全部提交，进入报送归档环节</div></td></tr>`}</tbody></table></div>
+              <td class="right"><a class="btn btn-sm" href="#/class/${p.code}/${m.stage}">填报</a></td></tr>`).join("")}</tbody></table></div>`
+            : `<div class="empty">${icon("check")}
+                本期必备材料已全部提交，材料进度 ${p.progress}%。
+                <div class="mt12"><a class="btn btn-sm btn-soft" href="#/class/${p.code}/archive">去报送与归档 →</a></div>
+              </div>`}
         </div>
       </div>
       <div class="card">
@@ -361,11 +422,11 @@ function renderOverview(p) {
                 <span class="muted">${k}</span><b class="mono" style="margin-left:auto">${money(v)}</b></div>`).join("")}
             <div class="flex" style="padding:12px 0 4px">
               <span style="font-weight:700">结算合计</span>
-              <b class="mono" style="margin-left:auto;font-size:18px;color:var(--navy-700)">¥ ${money(p.settlement.total)}</b>
+              <b class="mono" style="margin-left:auto;font-size:18px;color:var(--ink)">¥ ${money(p.settlement.total)}</b>
             </div>
             <div class="muted" style="font-size:11.5px">${p.settlement.upper}</div>
           </div>
-          <a class="btn btn-primary mt12" style="width:100%" href="#/class/${p.code}/settlement">编辑结算数据</a>
+          <a class="btn btn-soft mt12" style="width:100%" href="#/class/${p.code}/settlement">编辑结算数据</a>
         </div>
       </div>
     </div>
@@ -376,7 +437,7 @@ function renderOverview(p) {
     ${p.budget.length ? `<div class="card mt16"><div class="card-head"><h3>预算对照</h3><span class="sub">校内预算表（含测算说明）</span>
       <div class="right"><button class="btn btn-sm" onclick="WBX.budgetClass('${p.code}')">${icon("down")}导出预算表</button></div></div>
       <div class="card-body" style="padding:0"><div class="tbl-wrap"><table class="tbl">
-      <thead><tr><th>预算科目</th><th>金额（元）</th><th>测算说明</th></tr></thead><tbody>
+      <thead><tr><th style="width:34%">预算科目</th><th style="width:16%;text-align:right">金额（元）</th><th>测算说明</th></tr></thead><tbody>
       ${p.budget.map((b) => `<tr><td>${esc(b.grp)} · ${esc(b.item)}</td><td class="num">${money(b.amount)}</td><td class="muted">${esc(b.note)}</td></tr>`).join("")}
       <tr><td><b>预算合计</b></td><td class="num"><b>${money(p.budget.reduce((s, b) => s + (b.amount || 0), 0))}</b></td><td></td></tr>
       </tbody></table></div></div></div>` : ""}
@@ -389,7 +450,10 @@ function renderOverview(p) {
           <td class="muted">${esc(t.level)}</td><td class="mono" style="font-size:11.5px">${esc(t.passport)}</td>
           <td class="muted">${t.arrival?.slice(5)}</td><td class="muted">${t.departure?.slice(5)}</td>
           <td class="num">${t.days}</td></tr>`).join("")}</tbody></table></div></div></div>` : ""}`;
-  hbars($("#ovStages"), p.stages.map((s) => ({ label: `${s.name}（${s.done}/${s.total}）`, value: s.progress })));
+  barRows($("#ovStages"), p.stages.map((s) => {
+    const pend = p.materials.filter((m) => m.stage === s.key && m.required && ["已提交", "填报中", "需补正"].includes(m.status)).length;
+    return { label: s.name, pct: s.progress, note: `${s.done}/${s.total} 已通过${pend ? ` · ${pend} 待审` : ""}` };
+  }));
 }
 
 /* ---------------- 阶段材料 ---------------- */
@@ -545,7 +609,7 @@ function renderSettlement(p) {
           `).join("")}
           <div class="flex" style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line)">
             <div><div class="muted" style="font-size:12px">结算合计</div>
-              <b id="f-total" class="mono" style="font-size:22px;color:var(--navy-700)">¥ 0.00</b>
+              <b id="f-total" class="mono" style="font-size:22px;color:var(--ink)">¥ 0.00</b>
               <div id="f-upper" class="muted" style="font-size:12px"></div></div>
             <button class="btn btn-primary right" style="margin-left:auto" id="saveFin">${icon("check")}保存结算数据</button>
           </div>
@@ -630,39 +694,52 @@ function renderSettlement(p) {
 }
 
 /* ---------------- 指引 / 标准 ---------------- */
-function viewGuide() {
-  setCrumb("财务工作台 / <b>全流程指引</b>");
+function viewGuide(key) {
+  const active = META.stages.some((s) => s.key === key) ? key : META.stages[0].key;
+  const idx = META.stages.findIndex((x) => x.key === active);
+  const s = META.stages[idx];
+  const g = META.guide[active];
+  const defs = META.defs.filter((d) => d.stage === active);
+  setCrumb("财务工作台 / <b>五阶段指引</b>");
+  const nodes = META.stages.map((x, i) => ({
+    key: x.key, no: String(i + 1).padStart(2, "0"), title: x.name, window: x.window,
+    href: `#/guide/${x.key}`,
+  }));
   $("#view").innerHTML = `
-    <div class="page-head"><div><h2>财务全流程指引</h2>
-      <p>依据财行〔2021〕16号、商财字〔2021〕2号、商培训字〔2023〕77号及学校财务管理规定整理</p></div></div>
-    <div class="grid g2">
-      <div class="card"><div class="card-body"><div class="timeline">
-        ${META.stages.map((s, i) => {
-          const g = META.guide[s.key];
-          return `<div class="tl-item">
-            <h4>${String(i + 1).padStart(2, "0")}　${s.name}</h4>
-            <div class="when">${s.window}</div>
-            <div style="font-size:13px;color:var(--ink-2)">${g.goal}</div>
-            <ul>${g.steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
-            <div class="muted" style="font-size:11.5px;margin-top:8px">依据：${esc(g.basis)}</div>
-            <div class="risk"><h5>易错点</h5><ul style="padding-left:16px;margin:0">${g.risks.map((r) => `<li>${esc(r)}</li>`).join("")}</ul></div>
-          </div>`;
-        }).join("")}
-      </div></div></div>
-      <div>
-        <div class="card" style="position:sticky;top:80px">
-          <div class="card-head"><h3>材料全景</h3><span class="sub">${META.defs.length} 项</span></div>
-          <div class="card-body" style="max-height:70vh;overflow:auto">
-            ${META.stages.map((s) => `<div style="margin-bottom:16px">
-              <div class="flex" style="margin-bottom:6px"><b style="font-size:12.5px">${s.name}</b>
-                <span class="muted" style="font-size:11px">${META.defs.filter((d) => d.stage === s.key).length} 项</span></div>
-              ${META.defs.filter((d) => d.stage === s.key).map((d) => `
-                <div class="flex" style="font-size:12px;padding:4px 0;border-bottom:1px dashed var(--line-2)">
-                  <span style="width:30px;color:var(--ink-3)">${d.code}</span>
-                  <span style="flex:1">${esc(d.name)}</span>
-                  ${d.required ? `<span class="badge b-gold">必备</span>` : `<span class="badge b-gray">条件</span>`}
-                </div>`).join("")}
-            </div>`).join("")}
+    <div class="page-head">
+      <div><div class="eyebrow">Financial Process</div>
+        <h2>五个阶段，一条主线</h2>
+        <p>${esc(g.goal)}</p></div>
+      <div class="right"><a class="btn" href="#/manual/apply">八节点全流程 →</a></div>
+    </div>
+    <div class="card">
+      <div class="card-body" style="padding:16px 24px 6px">${tlNav(nodes, active)}</div>
+      <div class="tl-detail">
+        <div class="tl-main">
+          <div class="tl-title"><span class="no">STAGE ${String(META.stages.findIndex((x) => x.key === active) + 1).padStart(2, "0")}</span><span class="big">${esc(s.name)}</span></div>
+          <div class="tl-meta"><span>时间窗口 <b>${esc(s.window)}</b></span><span>本阶段材料 <b>${defs.length} 项</b></span><span>必备 <b>${defs.filter((d) => d.required).length} 项</b></span></div>
+          <div class="tl-goal"><b>目标</b><br>${esc(g.goal)}</div>
+          <div class="step-flow">
+            ${g.steps.map((x, i) => `<div class="step-row simple">
+              <div class="tm">${String(i + 1).padStart(2, "0")}</div>
+              <div class="tx">${esc(x)}</div></div>`).join("")}
+          </div>
+          <div class="tl-foot">
+            ${idx > 0 ? `<a class="btn btn-sm" href="#/guide/${META.stages[idx - 1].key}">← 上一阶段</a>` : ""}
+            <span class="sp"></span>
+            ${idx < META.stages.length - 1
+              ? `<a class="btn btn-sm btn-soft" href="#/guide/${META.stages[idx + 1].key}">下一阶段：${esc(META.stages[idx + 1].name)} →</a>`
+              : `<a class="btn btn-sm btn-soft" href="#/manual/apply">对照八节点全流程 →</a>`}
+          </div>
+        </div>
+        <div class="tl-side">
+          <div class="side-block"><h4>本阶段交付材料</h4>
+            ${defs.map((d) => `<span class="chip ${d.required ? "gold" : ""}">${esc(d.code)} · ${esc(d.name)}</span>`).join("")}
+          </div>
+          <div class="side-block"><h4>依据</h4><div class="basis">${esc(g.basis)}</div></div>
+          <div class="side-block"><h4>易错点</h4>
+            <ul class="risk-list" style="margin:0;padding-left:16px;color:#7c6236;font-size:12px;line-height:1.85">
+              ${g.risks.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
           </div>
         </div>
       </div>
@@ -683,30 +760,38 @@ function viewStandards() {
         </tbody></table></div></div>`).join("")}`;
 }
 
-/* ---------------- 流程手册 ---------------- */
-const MANUAL_TABS = [
-  { k: "process", n: "八阶段全流程" },
+/* ---------------- 全流程时间轴 ---------------- */
+const MANUAL_SUB = [
   { k: "budget", n: "预算怎么做" },
   { k: "declare", n: "预算怎么报" },
   { k: "forms", n: "表单与勾稽" },
   { k: "calibers", n: "口径对照" },
   { k: "timeline", n: "时间节点" },
   { k: "rejects", n: "退回原因" },
+  { k: "policies", n: "制度依据" },
 ];
 
 function viewManual(tab) {
   const M = META.manual;
-  setCrumb("财务工作台 / <b>流程手册</b>");
+  const procs = M.process;
+  const isProc = !tab || procs.some((p) => p.key === tab);
+  const active = procs.some((p) => p.key === tab) ? tab : procs[0].key;
+  setCrumb("财务工作台 / <b>全流程时间轴</b>");
+  const nodes = procs.map((p, i) => ({
+    key: p.key, no: String(i + 1).padStart(2, "0"), title: p.name, window: p.time, href: `#/manual/${p.key}`,
+  }));
   $("#view").innerHTML = `
     <div class="page-head">
-      <div><h2>援外培训财务全流程手册</h2>
-        <p>从项目申报到归档评估的 8 个阶段 · 预算编制口径 · 申报链路 · 表单勾稽</p></div>
+      <div><div class="eyebrow">Annual Cycle</div>
+        <h2>从项目批复到财务卷归档</h2>
+        <p>8 个节点 · 点任一节点看：什么时候做、谁主责、按什么步骤做、交什么、哪里容易错</p></div>
       <div class="right"><a class="btn btn-gold" href="#/budget">${icon("money")}预算测算</a></div>
     </div>
-    <div class="flex wrap" style="gap:8px;margin-bottom:16px">
-      ${MANUAL_TABS.map((t) => `<a class="btn btn-sm ${t.k === tab ? "btn-primary" : ""}" href="#/manual/${t.k}">${t.n}</a>`).join("")}
+    <div class="flex wrap" style="gap:7px;margin-bottom:18px">
+      <a class="btn btn-sm ${isProc ? "btn-soft" : ""}" href="#/manual/apply">八节点全流程</a>
+      ${MANUAL_SUB.map((t) => `<a class="btn btn-sm ${t.k === tab ? "btn-soft" : ""}" href="#/manual/${t.k}">${t.n}</a>`).join("")}
     </div>
-    <div id="mbody">${renderManualBody(tab, M)}</div>`;
+    ${isProc ? manualProcCard(active) : `<div id="mbody">${renderManualBody(tab, M)}</div>`}`;
 }
 
 function renderManualBody(tab, M) {
@@ -716,62 +801,91 @@ function renderManualBody(tab, M) {
   if (tab === "calibers") return manualCalibers(M);
   if (tab === "timeline") return manualTimeline(M);
   if (tab === "rejects") return manualRejects(M);
-  return manualProcess(M);
+  if (tab === "policies") return manualPolicies(M);
+  return manualProcCard(M.process[0].key);
 }
 
-function manualProcess(M) {
-  const head = `<div class="card" style="margin-bottom:16px"><div class="card-body">
-    <div class="flex wrap" style="gap:10px;align-items:flex-start">
-      <b style="font-size:13px;white-space:nowrap">政策依据</b>
-      <div style="flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px">
-        ${M.policies.map((p) => `<div style="font-size:12px;color:var(--ink-2)">
-          <b style="color:var(--navy-700)">${esc(p[0])}</b> ${esc(p[1])}
-          <div class="muted" style="font-size:11.5px">${esc(p[2])}</div></div>`).join("")}
-      </div>
-    </div></div></div>`;
-  return head + M.process.map((p, i) => `
-    <div class="card" style="margin-bottom:14px">
-      <div class="card-head">
-        <div class="mat-code">${String(i + 1).padStart(2, "0")}</div>
-        <div><h3>${esc(p.name)}</h3><div class="sub">${esc(p.time)}</div></div>
-        <div class="right"><span class="badge b-navy">${esc(p.owner.split("｜")[0])}</span></div>
-      </div>
-      <div class="card-body">
-        <div style="background:#f8fafd;border-radius:9px;padding:10px 12px;font-size:12.5px;color:var(--ink-2)">
-          <b>目标：</b>${esc(p.goal)}<br><b>主责：</b>${esc(p.owner)}
-        </div>
-        <div class="mt12" style="font-size:12.5px"><b>前置输入：</b>
-          ${p.inputs.map((x) => `<span class="badge b-gray" style="margin:2px 4px 2px 0">${esc(x)}</span>`).join("")}</div>
-        <ol style="padding-left:20px;margin:14px 0 0">
-          ${p.steps.map((s) => `<li style="margin-bottom:8px;font-size:13px;color:var(--ink-2)">
-            <b style="color:var(--ink)">${esc(s.t)}</b>　${esc(s.d)}</li>`).join("")}
-        </ol>
-        <div class="divider"></div>
-        <div class="grid g2" style="gap:12px">
-          <div><b style="font-size:12.5px">输出物</b>
-            <div style="font-size:12.5px;color:var(--ink-2);margin-top:4px">${p.outputs.map((x) => `<span class="badge b-blue" style="margin:2px 4px 2px 0">${esc(x)}</span>`).join("")}</div>
-            <div class="muted" style="font-size:11.5px;margin-top:8px">依据：${esc(p.basis)}</div>
+function manualProcCard(activeKey) {
+  const M = META.manual;
+  const idx = Math.max(0, M.process.findIndex((p) => p.key === activeKey));
+  const p = M.process[idx];
+  const nodes = M.process.map((x, i) => ({
+    key: x.key, no: String(i + 1).padStart(2, "0"), title: x.name, window: x.time, href: `#/manual/${x.key}`,
+  }));
+  return `
+    <div class="card">
+      <div class="card-body" style="padding:16px 24px 4px">${tlNav(nodes, p.key)}</div>
+      <div class="tl-detail">
+        <div class="tl-main">
+          <div class="tl-title"><span class="no">STEP ${String(idx + 1).padStart(2, "0")} / ${String(M.process.length).padStart(2, "0")}</span><span class="big">${esc(p.name)}</span></div>
+          <div class="tl-meta"><span>时间窗口 <b>${esc(p.time)}</b></span></div>
+          <div class="flex wrap" style="gap:6px;margin-top:10px;font-size:11.5px;color:var(--ink-3)">
+            <span style="letter-spacing:.06em">责任分工</span>
+            ${p.owner.split("｜").map((o) => `<span class="chip" style="margin:0">${esc(o)}</span>`).join("")}
           </div>
-          <div class="risk" style="margin:0"><h5>易错点</h5>
-            <ul style="padding-left:16px;margin:0">${p.risks.map((r) => `<li>${esc(r)}</li>`).join("")}</ul></div>
+          <div class="tl-goal"><b>目标</b><br>${esc(p.goal)}</div>
+          <div class="step-flow">
+            ${p.steps.map((s, i) => `<div class="step-row">
+              <div class="tm">${String(i + 1).padStart(2, "0")}</div>
+              <div class="tx"><b>${esc(s.t)}</b>${esc(s.d)}</div></div>`).join("")}
+          </div>
+          <div class="tl-foot">
+            ${idx > 0 ? `<a class="btn btn-sm" href="#/manual/${M.process[idx - 1].key}">← ${esc(M.process[idx - 1].name)}</a>` : ""}
+            <span class="sp"></span>
+            ${idx < M.process.length - 1
+              ? `<a class="btn btn-sm btn-soft" href="#/manual/${M.process[idx + 1].key}">下一步：${esc(M.process[idx + 1].name)} →</a>`
+              : `<a class="btn btn-sm btn-soft" href="#/manual/apply">回到第 1 个节点</a>`}
+          </div>
+        </div>
+        <div class="tl-side">
+          <div class="side-block"><h4>节点速览</h4>
+            <div class="stat-line">
+              <div><span>关键动作</span><b>${p.steps.length} 步</b></div>
+              <div><span>前置输入</span><b>${p.inputs.length} 项</b></div>
+              <div><span>交付物</span><b>${p.outputs.length} 项</b></div>
+            </div>
+          </div>
+          <div class="side-block"><h4>前置输入</h4>
+            ${p.inputs.map((x) => `<span class="chip">${esc(x)}</span>`).join("")}</div>
+          <div class="side-block"><h4>交付物</h4>
+            ${p.outputs.map((x) => `<span class="chip blue">${esc(x)}</span>`).join("")}</div>
+          <div class="side-block"><h4>依据</h4><div class="basis">${esc(p.basis)}</div></div>
+          <div class="side-block"><h4>易错点</h4>
+            <ul style="margin:0;padding-left:16px;color:#7c6236;font-size:12px;line-height:1.85">
+              ${p.risks.map((r) => `<li>${esc(r)}</li>`).join("")}</ul></div>
         </div>
       </div>
-    </div>`).join("") + `
-    <div class="card"><div class="card-head"><h3>按班建档目录（建议）</h3>
+    </div>
+    ${idx === M.process.length - 1 ? archiveCard() : ""}`;
+}
+
+function archiveCard() {
+  return `<div class="card mt16"><div class="card-head"><h3>按班建档目录</h3>
       <span class="sub">与本地“预算表 / 信息表-保险、酒店、接送机 / 报销 / 套表”实际结构一致</span></div>
-      <div class="card-body"><div class="grid g3">
-        ${[
-          ["01_预算", "预算表（含测算过程）、四签页、平行班分摊说明"],
-          ["02_合同采购", "京内酒店、京外酒店、用车、翻译、摄像、物资合同与比价"],
-          ["03_学员信息", "学员信息表、护照页、保险保单与投保清单、住宿名单、接送机表"],
-          ["04_执行记录", "签收单、记账明细、用车表、日程、变更单与批复"],
-          ["05_报销票据", "机票行程单、住宿发票、租车发票、礼品发票、宴请菜单与发票"],
-          ["06_结算套表", "附件1/3/4/5/6/9/10/13/17/18/19、费用核定表、校内决算表"],
-          ["07_报送归档", "盖章扫描件、报送回执、系统截图、财务卷目录"],
-        ].map(([n, d]) => `<div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px">
-          <b style="font-size:12.5px;color:var(--navy-700)">${n}</b>
-          <div class="muted" style="font-size:11.5px;margin-top:3px">${d}</div></div>`).join("")}
-      </div></div></div>`;
+    <div class="card-body"><div class="grid g3">
+      ${[
+        ["01_预算", "预算表（含测算过程）、四签页、平行班分摊说明"],
+        ["02_合同采购", "京内酒店、京外酒店、用车、翻译、摄像、物资合同与比价"],
+        ["03_学员信息", "学员信息表、护照页、保险保单与投保清单、住宿名单、接送机表"],
+        ["04_执行记录", "签收单、记账明细、用车表、日程、变更单与批复"],
+        ["05_报销票据", "机票行程单、住宿发票、租车发票、礼品发票、宴请菜单与发票"],
+        ["06_结算套表", "附件1/3/4/5/6/9/10/13/17/18/19、费用核定表、校内决算表"],
+        ["07_报送归档", "盖章扫描件、报送回执、系统截图、财务卷目录"],
+      ].map(([n, d]) => `<div style="border:1px solid var(--line);border-radius:12px;padding:12px 14px">
+        <b style="font-size:12px;color:var(--brass);letter-spacing:.06em">${n}</b>
+        <div class="muted" style="font-size:11.5px;margin-top:4px;line-height:1.7">${d}</div></div>`).join("")}
+    </div></div></div>`;
+}
+
+function manualPolicies(M) {
+  return `<div class="grid g2">
+    ${M.policies.map((p) => `<div class="card"><div class="card-body">
+      <div class="eyebrow">Basis</div>
+      <h3 style="margin:8px 0 4px;font-size:16px;letter-spacing:-.01em">${esc(p[0])}</h3>
+      <div style="font-size:12.5px;color:var(--ink-2)">${esc(p[1])}</div>
+      <p class="muted" style="font-size:11.5px;margin:10px 0 0;line-height:1.8">${esc(p[2])}</p>
+    </div></div>`).join("")}
+  </div>`;
 }
 
 function manualBudget(M) {
@@ -784,7 +898,7 @@ function manualBudget(M) {
         ["② 再按科目测算", "每行必须有“单价×数量×天数”的测算过程，不能只写金额"],
         ["③ 最后校验公式", "管理费=(培训费+接待费)×6%；税费=（培训费+接待费+国际旅费+管理费+中方人员费）×3%"],
       ].map(([t, d]) => `<div class="card"><div class="card-body">
-        <b style="font-size:13px;color:var(--navy-700)">${t}</b>
+        <b style="font-size:13px;color:var(--ink)">${t}</b>
         <p class="muted" style="font-size:12.5px;margin:6px 0 0">${d}</p></div></div>`).join("")}
     </div>
     ${groups.map((g) => `<div class="card" style="margin-bottom:14px">
@@ -918,7 +1032,7 @@ function viewBudget() {
         <div class="card-head"><h3>测算结果</h3></div>
         <div class="card-body">
           <div class="muted" style="font-size:12px">预算合计</div>
-          <b id="bt" class="mono" style="font-size:26px;color:var(--navy-700)">¥ 0.00</b>
+          <b id="bt" class="mono" style="font-size:26px;color:var(--ink)">¥ 0.00</b>
           <div id="bper" class="muted" style="font-size:12px;margin-top:2px"></div>
           <div class="divider"></div>
           <div class="field"><label>写入班级</label>
@@ -996,7 +1110,7 @@ function viewBudget() {
       <td class="muted" style="font-size:12px">${esc(r.formula)}</td>
       <td class="num"><b>${money(r.amount)}</b></td></tr>`).join("") +
       `<tr><td></td><td><b>预算合计</b></td><td class="muted">管理费 ${money(last.mgmt)} · 税费 ${money(last.tax)}</td>
-        <td class="num"><b style="color:var(--navy-700);font-size:15px">${money(last.total)}</b></td></tr>`;
+        <td class="num"><b style="color:var(--ink);font-size:15px">${money(last.total)}</b></td></tr>`;
   };
 
   $$(".bf").forEach((el) => el.addEventListener("input", update));

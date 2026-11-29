@@ -91,7 +91,7 @@ function viewOverview() {
     { label: "办班中", value: st["办班中"] || 0, color: "#2f6fed" },
     { label: "待启动", value: (st["待启动"] || 0) + (st["预算中"] || 0), color: "#c3cbd8" },
   ], { center: d.project_total, centerLabel: "期", unit: " 期" });
-  hbars($("#cStage"), d.stage_stat.map((s) => ({ label: s.name, value: s.progress })), { gold: true });
+  barRows($("#cStage"), d.stage_stat.map((s) => ({ label: s.name, pct: s.progress })));
   gantt($("#cGantt"), d.projects);
 }
 
