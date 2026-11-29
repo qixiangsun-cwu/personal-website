@@ -60,7 +60,7 @@
 
   function newBook(sheet, widths) {
     const wb = new ExcelJS.Workbook();
-    wb.creator = "中华女子学院 · 国际教育学院";
+    wb.creator = "中华女子学院";
     const ws = wb.addWorksheet(sheet);
     widths.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
     return { wb, ws };
@@ -422,7 +422,7 @@
     ws.getCell(3, 6).value = "11000926 短期援外项目"; ws.getCell(3, 6).font = F(10.5); ws.getCell(3, 6).alignment = AL("left");
 
     merged(ws, 4, 1, 4, 2, "举办部门", { font: F(10.5), align: AL("left"), border: false });
-    ws.getCell(4, 3).value = "国际教育学院"; ws.getCell(4, 3).font = F(10.5); ws.getCell(4, 3).alignment = AL("left");
+    ws.getCell(4, 3).value = "中华女子学院"; ws.getCell(4, 3).font = F(10.5); ws.getCell(4, 3).alignment = AL("left");
     ws.getCell(4, 5).value = "计划参会人数"; ws.getCell(4, 5).font = F(10.5); ws.getCell(4, 5).alignment = AL("left");
     ws.getCell(4, 6).value = p.plan_ppl || p.actual_ppl; ws.getCell(4, 6).font = F(10.5); ws.getCell(4, 6).alignment = AL("left");
 
@@ -550,7 +550,7 @@
     title(ws, payload.title || "举办会议（培训）预算表", 4, 1, 16);
     const meta = payload.meta || {};
     const rowsMeta = [
-      ["会议（培训）名称", meta.name || "", "举办部门", meta.dept || "国际教育学院"],
+      ["会议（培训）名称", meta.name || "", "举办部门", meta.dept || "中华女子学院"],
       ["经费名称及编号", meta.fund || "11000926 短期援外项目", "计划人数", meta.headcount ?? ""],
       ["会议（培训）时间", meta.dates || "", "会议地点", meta.place || "北京"],
     ];

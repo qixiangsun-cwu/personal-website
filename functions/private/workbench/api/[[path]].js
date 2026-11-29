@@ -250,6 +250,28 @@ async function handle(request, env, path) {
     return json(await buildStats(db));
   }
 
+  /* 报销口径：wb_meta 中存一份覆盖值，未维护时回落到 _meta.js 默认 */
+  if (seg[0] === 'policy' && seg.length === 1) {
+    if (method === 'GET') return json(await loadPolicy(db));
+    if (method === 'PUT') {
+      const body = await request.json().catch(() => null);
+      if (!body || !Array.isArray(body.standards)) return fail('口径数据格式不正确');
+      const list = body.standards.map((s) => ({
+        group: String(s && s.group || '').slice(0, 40),
+        item: String(s && s.item || '').slice(0, 80),
+        standard: String(s && s.standard || '').slice(0, 120),
+        note: String(s && s.note || '').slice(0, 240),
+      })).filter((s) => s.item && s.standard);
+      if (!list.length || list.length > 60) return fail('口径条目数量异常');
+      const payload = { standards: list, updated_at: new Date().toISOString(), updated_by: '财务老师' };
+      await db.prepare('INSERT OR REPLACE INTO wb_meta(k, v) VALUES(?, ?)').bind('policy', JSON.stringify(payload)).run();
+      await db.prepare('INSERT INTO wb_logs(project_code,actor,action,detail,created_at) VALUES(?,?,?,?,?)')
+        .bind('', '财务老师', '报销口径更新', `更新 ${list.length} 条费用口径`, payload.updated_at).run();
+      return json({ ...payload, source: 'custom' });
+    }
+    return fail('不支持的接口', 404);
+  }
+
   if (method === 'GET' && seg[0] === 'projects' && seg.length === 1) {
     const q = url.searchParams.get('q') || '';
     const type = url.searchParams.get('type') || '';
@@ -368,6 +390,19 @@ async function getProject(db, code) {
     finance: fin || null, budget, trainees, logs,
     settlement: { ...lines, upper: rmbUpper(lines.total) },
   };
+}
+
+async function loadPolicy(db) {
+  const row = await db.prepare("SELECT v FROM wb_meta WHERE k = 'policy'").first();
+  if (row && row.v) {
+    try {
+      const parsed = JSON.parse(row.v);
+      if (Array.isArray(parsed.standards) && parsed.standards.length) {
+        return { ...parsed, source: 'custom' };
+      }
+    } catch (e) { /* 损坏则回落 */ }
+  }
+  return { standards: META.standards, updated_at: null, updated_by: null, source: 'default' };
 }
 
 async function buildStats(db) {

@@ -32,23 +32,124 @@ function route() {
   return viewOverview();
 }
 
-/* ---------------- 总览 ---------------- */
+/* ---------------- 总览：班级运行大屏 ---------------- */
+const ST_TONE = {
+  "办班中": ["#6fa8ff", "rgba(111,168,255,.16)"],
+  "结算中": ["#e0b25c", "rgba(224,178,92,.16)"],
+  "待结算": ["#c9a66b", "rgba(201,166,107,.16)"],
+  "待报送": ["#5ecfa2", "rgba(94,207,162,.16)"],
+  "已归档": ["#a99be8", "rgba(169,155,232,.16)"],
+  "预算中": ["#78a7e8", "rgba(120,167,232,.15)"],
+  "待启动": ["#8ea1b8", "rgba(142,161,184,.14)"],
+};
+const toneOf = (s) => ST_TONE[s] || ST_TONE["待启动"];
+const RANK = { "待结算": 0, "办班中": 1, "结算中": 2, "待报送": 3, "预算中": 4, "待启动": 5, "已归档": 6 };
+const dayGap = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / 86400000);
+
+function classAlert(p) {
+  const end = p.end_date || "";
+  if (p.status === "待结算") {
+    const d = dayGap(META.today, end);
+    return d > 0 ? `结算超期 ${d} 天` : "";
+  }
+  if (p.status === "结算中") {
+    const d = dayGap(META.today, end) - 15;
+    return d > 0 ? `结算超期 ${d} 天` : "";
+  }
+  if (p.status === "待报送") {
+    const d = dayGap(META.today, end) - 21;
+    return d > 0 ? `报送超期 ${d} 天` : "";
+  }
+  return "";
+}
+
 function viewOverview() {
   const d = DATA;
   const st = d.status_count;
   const avg = Math.round(d.projects.reduce((s, p) => s + p.progress, 0) / (d.projects.length || 1));
   const settled = (d.total_settle / (d.total_budget || 1) * 100).toFixed(1);
+  const missMap = {};
+  d.missing.forEach((m) => { missMap[m.project] = (missMap[m.project] || 0) + 1; });
+  const inSettle = (st["待结算"] || 0) + (st["结算中"] || 0) + (st["待报送"] || 0);
+  const wall = [...d.projects].sort((a, b) => {
+    const ra = RANK[a.status] ?? 9, rb = RANK[b.status] ?? 9;
+    if (ra !== rb) return ra - rb;
+    return String(a.end_date || "").localeCompare(String(b.end_date || ""));
+  });
+  const lateList = wall.map((p) => {
+    const msg = classAlert(p);
+    return { p, msg, n: Number((msg.match(/\d+/) || [0])[0]) };
+  }).filter((x) => x.msg);
+  const maxLate = lateList.reduce((m, x) => Math.max(m, x.n), 0);
+
   $("#view").innerHTML = `
-    <div class="page-head">
-      <div><h2>全部班级动态</h2><p>2026 年短期援外培训项目 · ${d.project_total} 期 · 数据截至 ${META.today}</p></div>
+    <div class="page-head" style="margin-bottom:14px">
+      <div><h2>班级运行大屏</h2><p>${d.project_total} 期短期援外培训 · 一屏看全班级所处阶段、材料缺口与结算进度</p></div>
       <div class="right"><a class="btn btn-gold" href="#/export">${icon("down")}导出中心</a></div>
     </div>
+
+    <div class="screen">
+      <div class="screen-head">
+        <div>
+          <div class="screen-kicker">2026 CWU · MOFCOM Training</div>
+          <div class="screen-title">班级运行状态</div>
+        </div>
+        <div class="screen-live"><i></i>数据实时</div>
+        <div class="screen-date">截至 ${META.today} · 共 ${d.project_total} 期</div>
+      </div>
+      <div class="screen-sum">
+        <div class="ss"><b>${d.project_total}</b><span>在管班级</span></div>
+        <div class="ss"><b>${st["办班中"] || 0}</b><span>办班中</span></div>
+        <div class="ss"><b>${inSettle}</b><span>结算 / 报送阶段</span></div>
+        <div class="ss"><b>${lateList.length}</b><span>超期未结算</span></div>
+        <div class="ss"><b>${maxLate}</b><span>最长逾期</span><em>天</em></div>
+        <div class="ss"><b>${d.missing_total}</b><span>必备材料缺口</span><em>项</em></div>
+        <div class="ss"><b>${avg}</b><span>平均完成度</span><em>%</em></div>
+      </div>
+      <div class="wall-legend">
+        ${["办班中", "结算中", "待结算", "待报送", "已归档", "预算中", "待启动"].map((s) =>
+          `<span><i style="background:${toneOf(s)[0]}"></i>${s} ${st[s] || 0}</span>`).join("")}
+      </div>
+      <div class="wall">
+        ${wall.map((p) => {
+          const [tone, bg] = toneOf(p.status);
+          const miss = missMap[p.code] || 0;
+          const alert = classAlert(p);
+          const state = p.status;
+          return `<a class="tile ${alert ? "hot" : ""}" style="--tone:${tone};--tone-bg:${bg}"
+            href="index.html#/class/${p.code}/overview" target="_blank"
+            title="${esc(p.code)} ${esc(p.name)}｜${p.status}｜完成 ${p.progress}%｜缺 ${miss} 项${alert ? "｜" + alert : ""}">
+            <div class="t-head">
+              <span class="t-code">${p.code.replace("YY26-", "")}<small>期</small></span>
+              <span class="t-state">${esc(state)}</span>
+            </div>
+            <div class="t-name">${esc(p.name)}</div>
+            <div class="t-prog"><div class="bar"><i style="width:${p.progress}%"></i></div><span>${p.progress}%</span></div>
+            <div class="t-foot">
+              <span>${(p.start_date || "").slice(5)} – ${(p.end_date || "").slice(5)}</span>
+              <span class="${miss ? "warn" : ""}">${miss ? `缺 ${miss} 项` : "材料齐"}</span>
+            </div>
+          </a>`;
+        }).join("") || `<div class="screen-empty">暂无班级数据</div>`}
+        ${[
+          { h: "#/missing", k: "材料缺口", v: `${d.missing_total} 项`, s: "按班级查看缺件" },
+          { h: "#/classes", k: "超期未结算", v: `${lateList.length} 期`, s: `最久 ${maxLate} 天` },
+          { h: "#/export", k: "导出中心", v: "班级材料包", s: "Excel / ZIP" },
+          { h: "index.html", k: "财务端", v: "流程与口径", s: "返回工作台", blank: true },
+        ].map((a) => `<a class="tile action" href="${a.h}" ${a.blank ? 'target="_blank"' : ""}>
+          <div class="a-kicker">${a.k}</div>
+          <div class="a-main">${a.v}</div>
+          <div class="a-sub">${a.s} →</div>
+        </a>`).join("")}
+      </div>
+    </div>
+
     <div class="grid g4">
       ${[
-        ["项目总数", d.project_total, "期", `已归档 ${st["已归档"] || 0} 期`, "#2f6fed", "grid"],
-        ["待结算 / 结算中", (st["待结算"] || 0) + (st["结算中"] || 0), "期", `待报送 ${st["待报送"] || 0} 期 · 已归档 ${st["已归档"] || 0} 期`, "#c9821a", "clock"],
+        ["项目总数", d.project_total, "期", `已归档 ${st["已归档"] || 0} 期`, "#2e5c93", "grid"],
+        ["待结算 / 结算中", (st["待结算"] || 0) + (st["结算中"] || 0), "期", `待报送 ${st["待报送"] || 0} 期 · 已归档 ${st["已归档"] || 0} 期`, "#a8834a", "clock"],
         ["平均材料完成度", avg, "%", `必备缺口 ${d.missing_total} 项`, "#6b5bd2", "check"],
-        ["结算合计", money0(d.total_settle), "元", `预算合计 ${money0(d.total_budget)} 元（${settled}%）`, "#1f9d74", "money"],
+        ["结算合计", money0(d.total_settle), "元", `预算合计 ${money0(d.total_budget)} 元（${settled}%）`, "#24795d", "money"],
       ].map(([l, v, u, f, c, ic]) => `<div class="card kpi">
         <div class="label">${icon(ic, "")}${l}</div>
         <div class="value">${v}<small>${u}</small></div>
@@ -64,7 +165,7 @@ function viewOverview() {
     <div class="grid g-2-1 mt20">
       <div class="card"><div class="card-head"><h3>全年开班甘特</h3><span class="sub">颜色表示财务阶段</span>
         <div class="right legend" style="margin:0;font-size:11px">
-          ${[["办班中", "#2f6fed"], ["结算中", "#c19a3d"], ["待结算", "#c9821a"], ["待报送", "#1f9d74"], ["已归档", "#6b5bd2"], ["待启动", "#b9c4d4"]]
+          ${[["办班中", "#6fa8ff"], ["结算中", "#e0b25c"], ["待结算", "#c9a66b"], ["待报送", "#5ecfa2"], ["已归档", "#a99be8"], ["待启动", "#8ea1b8"]]
             .map(([t, c]) => `<span><i style="background:${c}"></i>${t}</span>`).join("")}
         </div></div>
         <div class="card-body" style="max-height:560px;overflow:auto"><div id="cGantt"></div></div></div>
@@ -84,12 +185,12 @@ function viewOverview() {
   const mmap = Object.fromEntries(d.months.map((m) => [m.month, m.count]));
   bars($("#cMonth"), months.map((m) => ({ label: m.slice(5) + "月", value: mmap[m] || 0 })), { gold: true });
   donut($("#cStatus"), [
-    { label: "已归档", value: st["已归档"] || 0, color: "#6b5bd2" },
-    { label: "待报送", value: st["待报送"] || 0, color: "#1f9d74" },
-    { label: "结算中", value: st["结算中"] || 0, color: "#c19a3d" },
-    { label: "待结算", value: st["待结算"] || 0, color: "#c9821a" },
-    { label: "办班中", value: st["办班中"] || 0, color: "#2f6fed" },
-    { label: "待启动", value: (st["待启动"] || 0) + (st["预算中"] || 0), color: "#c3cbd8" },
+    { label: "已归档", value: st["已归档"] || 0, color: "#a99be8" },
+    { label: "待报送", value: st["待报送"] || 0, color: "#5ecfa2" },
+    { label: "结算中", value: st["结算中"] || 0, color: "#e0b25c" },
+    { label: "待结算", value: st["待结算"] || 0, color: "#c9a66b" },
+    { label: "办班中", value: st["办班中"] || 0, color: "#6fa8ff" },
+    { label: "待启动", value: (st["待启动"] || 0) + (st["预算中"] || 0), color: "#8ea1b8" },
   ], { center: d.project_total, centerLabel: "期", unit: " 期" });
   barRows($("#cStage"), d.stage_stat.map((s) => ({ label: s.name, pct: s.progress })));
   gantt($("#cGantt"), d.projects);

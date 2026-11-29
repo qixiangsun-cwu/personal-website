@@ -1,5 +1,6 @@
 /* 财务老师端 */
 let META = null;
+let POLICY = null;
 const state = { projects: [], current: null, tab: "overview", filter: { q: "", status: "" } };
 
 const FIN_GROUPS = [
@@ -95,7 +96,7 @@ function calcLines(f) {
   const reception = g("meal") + g("lodging") + g("intercity_student") + g("banquet") + g("pocket") +
     g("gift") + g("insurance") + g("medical") + g("vip");
   const intl = g("intl_travel") + g("transit_overseas") + g("transit_domestic") + g("baggage");
-  const mrate = g("management_rate") || 0.06, trate = g("tax_rate") || 0.03;
+  const mrate = g("management_rate") || policyRate("承办管理费", 0.06), trate = g("tax_rate") || policyRate("税费", 0.03);
   const mgmt = round2((training + reception) * mrate);
   const base = training + reception + intl + mgmt + g("staff_lodging") + g("staff_intercity") + g("other");
   const tax = round2(base * trate, true);
@@ -106,7 +107,7 @@ function calcLines(f) {
 /* ---------------- 启动 ---------------- */
 async function boot() {
   try {
-    META = await api("/api/meta");
+    [META, POLICY] = await Promise.all([api("/api/meta"), api("/api/policy")]);
     renderSidebar();
     window.addEventListener("hashchange", route);
     route();
@@ -122,7 +123,7 @@ function renderSidebar(active = "") {
     { href: "#/projects", icon: "list", text: "全部班级" },
     { href: "#/budget", icon: "money", text: "预算测算" },
     { href: "#/guide", icon: "book", text: "五阶段指引" },
-    { href: "#/standards", icon: "check", text: "费用标准" },
+    { href: "#/standards", icon: "check", text: "报销口径" },
   ];
   const on = (h) => (h === "#/manual/apply" ? active.startsWith("#/manual") : active === h);
   $("#nav").innerHTML = `<div class="nav-label">Finance</div>` + nav.map((n) =>
@@ -140,6 +141,7 @@ async function route() {
   if (parts[0] === "budget") { renderSidebar("#/budget"); return viewBudget(); }
   if (parts[0] === "guide") { renderSidebar("#/guide"); return viewGuide(parts[1]); }
   if (parts[0] === "standards") { renderSidebar("#/standards"); return viewStandards(); }
+  if (parts[0] === "policy") { POLICY_DRAFT = []; renderSidebar("#/standards"); return viewPolicy(); }
   renderSidebar("#/home");
   return viewHome();
 }
@@ -147,6 +149,24 @@ async function route() {
 /* ---------------- 首页 ---------------- */
 const PROC = () => (META?.manual?.process || []);
 const PROC_STAGE = { plan: "budget", approve: "budget", procure: "prepare", prepare: "prepare", execute: "execute", settle: "settle", archive: "archive" };
+
+/* 报销口径：用户维护值优先，未维护时回落到 META 默认 */
+const policyList = () => (POLICY?.standards?.length ? POLICY.standards : (META?.standards || []));
+function policyFind(name) {
+  return policyList().find((s) => s.item === name) || policyList().find((s) => s.item.includes(name));
+}
+function policyRate(name, fallback) {
+  const s = policyFind(name);
+  const m = String(s?.standard || "").match(/(\d+(?:\.\d+)?)\s*%/);
+  return m ? Number(m[1]) / 100 : fallback;
+}
+const policyUpdated = () => {
+  if (POLICY?.source === "custom" && POLICY.updated_at) {
+    return `${POLICY.updated_at.slice(0, 10)} ${POLICY.updated_at.slice(11, 16)}`;
+  }
+  return "";
+};
+const calNote = (s) => [s.group === s.item ? "" : s.group, s.note].filter(Boolean).join(" · ");
 
 function tlNav(nodes, activeKey) {
   return `<div class="tl-h">${nodes.map((n, i) => `
@@ -187,12 +207,20 @@ async function viewHome() {
     { label: "结算合计（已录入）", value: money0(stats.total_settle), unit: "元", foot: `预算合计 ${money0(stats.total_budget)} 元`, icon: "money", color: "#24795d" },
   ];
 
+  const calKeys = ["培训费", "正餐费", "住宿费", "零用钱", "保险费", "境外中转费", "承办管理费", "税费"];
+  const calList = [];
+  for (const k of calKeys) {
+    const hit = policyList().find((s) => s.item === k) || policyList().find((s) => s.item.includes(k) && !calList.includes(s));
+    if (hit && !calList.includes(hit)) calList.push(hit);
+  }
+  for (const s of policyList()) { if (calList.length >= 8) break; if (!calList.includes(s)) calList.push(s); }
+
   $("#view").innerHTML = `
     <div class="hero">
       <div class="hero-txt">
         <div class="eyebrow">2026 年度 · 商务部短期援外培训</div>
         <h2>财务工作台</h2>
-        <p>从项目批复到财务卷归档，一条时间轴看清每个节点该做什么、谁负责、交什么。班级落地进度与材料缺口实时同步。</p>
+        <p>预算、采购、开班准备、办班记账、结班结算——五个阶段一条主线；每一笔支出先看口径，再动手。班级进度与材料缺口实时同步。</p>
         <div class="hero-meta">
           <div><span>项目总期</span><b>${stats.project_total} 期</b></div>
           <div><span>本月开班</span><b>${monthCount} 期</b></div>
@@ -206,6 +234,17 @@ async function viewHome() {
       </div>
     </div>
 
+    <div class="flow-strip mt16">
+      ${META.stages.map((s, i) => `
+        <a class="fs-item" href="#/guide/${s.key}">
+          <div class="fs-no">STAGE ${String(i + 1).padStart(2, "0")}</div>
+          <div class="fs-name">${esc(s.name)}</div>
+          <div class="fs-win">${esc(s.window)}</div>
+          <div class="fs-bot"><div class="bar"><i style="width:${stageP[s.key] || 0}%"></i></div>
+            <span><b>${stageP[s.key] || 0}%</b></span></div>
+        </a>`).join("")}
+    </div>
+
     <div class="grid g4 mt16">${kpis.map((k) => `
       <div class="card kpi">
         <div class="label">${k.label}</div>
@@ -217,8 +256,8 @@ async function viewHome() {
 
     <div class="card mt20">
       <div class="card-head">
-        <h3>全流程时间轴</h3>
-        <span class="sub">8 个节点 · 点击任一节点，查看动作、责任方与交付物</span>
+        <h3>八节点全流程</h3>
+        <span class="sub">从项目申报到财务卷归档 · 点击任一节点，查看动作、责任方与交付物</span>
         <div class="right"><a class="btn btn-sm" href="#/manual/apply">展开完整版</a></div>
       </div>
       <div class="card-body" style="padding-top:10px">
@@ -226,14 +265,24 @@ async function viewHome() {
       </div>
     </div>
 
-    <div class="grid g-2-1 mt20">
-      <div class="card">
-        <div class="card-head"><h3>五阶段完成度</h3><span class="sub">全部 ${stats.project_total} 期必备材料平均进度</span></div>
-        <div class="card-body"><div id="stageBars"></div></div>
+    <div class="card caliber-card mt20">
+      <div class="caliber-head">
+        <div>
+          <h3>报销口径速查</h3>
+          <span class="sub">8 项核心标准 · 预算编制、签收发放、结算审核共用一套口径</span>
+        </div>
+        <div class="right">
+          <span class="src">${POLICY?.source === "custom" ? `已维护 · ${policyUpdated()}` : "默认口径 · 财行〔2021〕16号"}</span>
+          <a class="btn btn-sm btn-soft" href="#/policy">${icon("edit")}维护口径</a>
+        </div>
       </div>
-      <div class="card">
-        <div class="card-head"><h3>材料状态</h3></div>
-        <div class="card-body"><div id="matDonut"></div></div>
+      <div class="caliber-grid">
+        ${calList.map((s) => `
+          <div class="cal-tile">
+            <div class="cal-label">${esc(s.item)}</div>
+            <div class="cal-main">${esc(s.standard)}</div>
+            <div class="cal-note">${esc(calNote(s))}</div>
+          </div>`).join("")}
       </div>
     </div>
 
@@ -249,19 +298,27 @@ async function viewHome() {
         </div>
       </div>
       <div class="card">
-        <div class="card-head"><h3>近期班级</h3><span class="sub">按开班时间</span></div>
-        <div class="card-body" style="padding:8px 0">
-          ${stats.projects.slice(-6).reverse().map((p) => `
-            <a href="#/class/${p.code}/overview" style="display:flex;align-items:center;gap:10px;padding:10px 20px">
-              <b style="font-size:11.5px;color:var(--ink-3);letter-spacing:.06em">${p.code.replace("YY26-", "")} 期</b>
-              <span style="font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">${esc(p.name)}</span>
-              ${badge(p.status)}
+        <div class="card-head"><h3>材料状态</h3><span class="sub">全部 ${stats.project_total} 期</span></div>
+        <div class="card-body"><div id="matDonut"></div></div>
+      </div>
+    </div>
+
+    <div class="card mt20">
+      <div class="card-head"><h3>近期班级</h3><span class="sub">按开班时间排列 · 点击进入班级</span>
+        <div class="right"><a class="btn btn-sm" href="#/projects">全部班级</a></div></div>
+      <div class="card-body" style="padding:12px 16px 16px">
+        <div class="recent-grid">
+          ${stats.projects.slice(-9).reverse().map((p) => `
+            <a class="recent-item" href="#/class/${p.code}/overview">
+              <div class="ri-top"><b>${p.code.replace("YY26-", "")}<small> 期</small></b>${badge(p.status)}</div>
+              <div class="ri-name">${esc(p.name)}</div>
+              <div class="ri-bot"><span>${p.start_date.slice(5)} ~ ${p.end_date.slice(5)}</span><span>${p.progress}%</span></div>
+              <div class="bar"><i style="width:${p.progress}%"></i></div>
             </a>`).join("")}
         </div>
       </div>
     </div>`;
 
-  barRows($("#stageBars"), stats.stage_stat.map((s) => ({ label: s.name, pct: s.progress })));
   const ms = stats.material_status;
   donut($("#matDonut"), [
     { label: "已通过", value: ms["已通过"] || 0, color: "#24795d" },
@@ -579,7 +636,9 @@ async function loadFiles(id, box) {
 
 /* ---------------- 结算表 ---------------- */
 function renderSettlement(p) {
-  const f = p.finance || { participants: p.actual_ppl || p.plan_ppl, staff: 2, days: p.days, management_rate: 0.06, tax_rate: 0.03 };
+  const defMgmt = policyRate("承办管理费", 0.06);
+  const defTax = policyRate("税费", 0.03);
+  const f = p.finance || { participants: p.actual_ppl || p.plan_ppl, staff: 2, days: p.days, management_rate: defMgmt, tax_rate: defTax };
   $("#panel").innerHTML = `
     <div class="grid g-2-1">
       <div class="card">
@@ -589,7 +648,7 @@ function renderSettlement(p) {
             <div class="field"><label>实际人数</label><input id="f-participants" type="number" value="${f.participants ?? ""}"></div>
             <div class="field"><label>中方管理人员</label><input id="f-staff" type="number" value="${f.staff ?? ""}"></div>
             <div class="field"><label>培训天数</label><input id="f-days" type="number" value="${f.days ?? ""}"></div>
-            <div class="field"><label>管理费率</label><input id="f-management_rate" type="number" step="0.01" value="${f.management_rate ?? 0.06}"></div>
+            <div class="field"><label>管理费率</label><input id="f-management_rate" type="number" step="0.01" value="${f.management_rate ?? defMgmt}"></div>
           </div>
           ${FIN_GROUPS.map((g) => `
             <div style="margin:18px 0 8px"><b style="font-size:13px">${g.title}</b>
@@ -747,17 +806,122 @@ function viewGuide(key) {
 }
 
 function viewStandards() {
-  setCrumb("财务工作台 / <b>费用标准</b>");
-  const groups = [...new Set(META.standards.map((s) => s.group))];
+  setCrumb("财务工作台 / <b>报销口径</b>");
+  const list = policyList();
+  const groups = [...new Set(list.map((s) => s.group))];
+  const src = POLICY?.source === "custom" ? `现行口径 · 最近维护 ${policyUpdated()}` : "默认口径 · 财行〔2021〕16号及学校规定";
   $("#view").innerHTML = `
-    <div class="page-head"><div><h2>2026 年费用标准</h2><p>援外培训班预算标准与结算口径（财行〔2021〕16号及学校规定）</p></div></div>
+    <div class="page-head">
+      <div><div class="eyebrow">Reimbursement Standards</div>
+        <h2>报销口径</h2>
+        <p>预算、签收、结算共用一套标准；口径改了，这里和首页速查同步更新。</p></div>
+      <div class="right">
+        <a class="btn" href="#/manual/calibers">口径对照</a>
+        <a class="btn btn-gold" href="#/policy">${icon("edit")}维护口径</a>
+      </div>
+    </div>
+    <div class="policy-bar">
+      <span class="meta">${src}</span>
+      <span class="badge ${POLICY?.source === "custom" ? "b-green" : "b-gold"}">${POLICY?.source === "custom" ? "已维护" : "系统默认"}</span>
+      <div class="right"><a class="btn btn-sm" href="#/manual/policies">制度依据 →</a></div>
+    </div>
+    <div class="point" style="margin:0 0 14px">
+      <b>修改边界</b>　口径修改会立即同步到本页与首页速查，并作为新建结算时管理费、税费的默认费率；<b>已保存的班次结算金额不会被追溯改写</b>，需要调整请到对应班级的结算表内修改。
+    </div>
     ${groups.map((g) => `<div class="card" style="margin-bottom:14px">
-      <div class="card-head"><h3>${esc(g)}</h3></div>
+      <div class="card-head"><h3>${esc(g)}</h3><span class="sub">${list.filter((s) => s.group === g).length} 项</span></div>
       <div class="card-body" style="padding:0"><table class="tbl">
-        <thead><tr><th style="width:180px">项目</th><th>标准</th><th>说明</th></tr></thead>
-        <tbody>${META.standards.filter((s) => s.group === g).map((s) => `<tr>
+        <thead><tr><th style="width:170px">项目</th><th style="width:40%">标准</th><th>说明</th></tr></thead>
+        <tbody>${list.filter((s) => s.group === g).map((s) => `<tr>
           <td><b>${esc(s.item)}</b></td><td>${esc(s.standard)}</td><td class="muted">${esc(s.note)}</td></tr>`).join("")}
         </tbody></table></div></div>`).join("")}`;
+}
+
+/* ---------------- 口径维护 ---------------- */
+let POLICY_DRAFT = [];
+
+function collectPolicyDraft() {
+  return $$(".pol-row[data-i]").map((row) => ({
+    group: row.dataset.group,
+    item: row.querySelector(".pol-input.item")?.value.trim() || "",
+    standard: row.querySelector(".pol-input.std")?.value.trim() || "",
+    note: row.querySelector(".pol-input.note")?.value.trim() || "",
+  })).filter((r) => r.item || r.standard);
+}
+
+function viewPolicy() {
+  setCrumb("财务工作台 / <b>维护报销口径</b>");
+  if (POLICY_DRAFT.length === 0) {
+    POLICY_DRAFT = policyList().map((s) => ({ group: s.group, item: s.item, standard: s.standard, note: s.note || "" }));
+  }
+  const groups = [...new Set([...POLICY_DRAFT.map((s) => s.group), ...(META.standards || []).map((s) => s.group)])];
+  $("#view").innerHTML = `
+    <div class="page-head">
+      <div><div class="eyebrow">Policy Maintenance</div>
+        <h2>维护报销口径</h2>
+        <p>点击文字即可修改，按现行文件更新标准与说明，保存后立即对全站生效。</p></div>
+      <div class="right">
+        <a class="btn" href="#/standards">取消</a>
+        <button class="btn btn-gold" id="savePolicy">${icon("check")}保存并发布</button>
+      </div>
+    </div>
+    <div class="policy-bar">
+      <span class="meta">${POLICY?.source === "custom" ? `最近维护 <b>${policyUpdated()}</b> · ${esc(POLICY.updated_by || "财务老师")}` : "当前使用系统默认口径，尚未维护"}</span>
+      <div class="right">
+        <button class="btn btn-sm" id="loadDefault">载入默认值</button>
+      </div>
+    </div>
+    <div class="point" style="margin:0 0 14px">
+      <b>发布前请核对</b>　① 金额单位与计算基数（元/人/天、元/学时、%）；② 说明栏写清适用条件；③ 修改仅影响展示与新建结算的默认费率，已保存金额不变。
+    </div>
+    ${groups.map((g) => `<div class="card pol-card">
+      <div class="card-head"><h3>${esc(g)}</h3><span class="sub">${POLICY_DRAFT.filter((s) => s.group === g).length} 条</span>
+        <div class="right"><button class="btn btn-sm" data-add="${esc(g)}">＋ 增加一条</button></div></div>
+      <div class="pol-rows">
+        <div class="pol-row head"><span>项目</span><span>标准 / 口径</span><span>说明</span><span></span></div>
+        ${POLICY_DRAFT.filter((s) => s.group === g).map((s) => {
+          const i = POLICY_DRAFT.indexOf(s);
+          return `<div class="pol-row" data-i="${i}" data-group="${esc(s.group)}">
+            <input class="pol-input item" value="${esc(s.item)}" placeholder="项目名称">
+            <input class="pol-input std" value="${esc(s.standard)}" placeholder="如 450 元/人/天">
+            <input class="pol-input note" value="${esc(s.note)}" placeholder="适用条件 / 备注">
+            <button class="pol-del" data-del="${i}" title="删除这一条">×</button>
+          </div>`;
+        }).join("")}
+      </div>
+    </div>`).join("")}`;
+
+  $$("[data-add]").forEach((b) => b.addEventListener("click", () => {
+    POLICY_DRAFT = collectPolicyDraft();
+    POLICY_DRAFT.push({ group: b.dataset.add, item: "", standard: "", note: "" });
+    viewPolicy();
+  }));
+  $$("[data-del]").forEach((b) => b.addEventListener("click", () => {
+    POLICY_DRAFT = collectPolicyDraft();
+    POLICY_DRAFT.splice(Number(b.dataset.del), 1);
+    viewPolicy();
+  }));
+  $("#loadDefault").addEventListener("click", () => {
+    POLICY_DRAFT = (META.standards || []).map((s) => ({ ...s, note: s.note || "" }));
+    viewPolicy();
+    toast("已载入默认口径，保存后生效");
+  });
+  $("#savePolicy").addEventListener("click", async () => {
+    const rows = collectPolicyDraft().filter((r) => r.item && r.standard);
+    if (!rows.length) return toast("至少保留一条有效口径", "err");
+    const btn = $("#savePolicy");
+    btn.disabled = true;
+    try {
+      const saved = await api("/api/policy", { method: "PUT", body: JSON.stringify({ standards: rows }) });
+      POLICY = saved;
+      POLICY_DRAFT = [];
+      toast("口径已发布", "ok");
+      location.hash = "#/standards";
+    } catch (e) {
+      toast("保存失败：" + e.message, "err");
+      btn.disabled = false;
+    }
+  });
 }
 
 /* ---------------- 全流程时间轴 ---------------- */
