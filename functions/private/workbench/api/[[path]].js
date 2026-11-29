@@ -1,0 +1,507 @@
+// 援外培训财务工作台 · Cloudflare Pages Function 后端
+//
+// 路径：/private/workbench/api/*
+// 鉴权：请求头 X-WB-Key（或 ?key=），服务端比对 sha256Hex(key) 与 env.WB_KEY_HASH
+// 存储：D1（复用 wrangler.toml 的 DB 绑定），表名统一 wb_ 前缀
+//   wb_meta / wb_projects / wb_materials / wb_budget / wb_finance / wb_trainees / wb_logs
+// 首次请求自动建表并从 _seed.js 导入 2026-11-29 的数据快照。
+//
+// 所有响应 Cache-Control: no-store；未配置口令哈希时一律拒绝（fail closed）。
+
+import { META } from './_meta.js';
+
+const STATUS_WEIGHT = {
+  已通过: 1.0, 已提交: 0.8, 填报中: 0.45, 需补正: 0.15, 未开始: 0.0, 不适用: null,
+};
+const STAGE_ORDER = META.stages.map((s) => s.key);
+const DEF_MAP = Object.fromEntries(META.defs.map((d) => [d.code, d]));
+
+/* ---------------- 基础工具 ---------------- */
+function json(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+  });
+}
+const fail = (error, status = 400) => json({ ok: false, error }, status);
+
+function today() {
+  return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10); // 北京时间日期
+}
+
+async function sha256Hex(text) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function num(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+}
+
+// 与 Python 版一致的两位小数：第三位为 5 时按 halfDown 决定舍或入
+function round2(v, halfDown = false) {
+  const fixed = Number(v).toFixed(6);
+  const neg = fixed.startsWith('-');
+  const [i, d = '000'] = (neg ? fixed.slice(1) : fixed).split('.');
+  let cents = Number(i) * 100 + Number(d.slice(0, 2));
+  const third = Number(d[2]);
+  if (third > 5 || (third === 5 && !halfDown)) cents += 1;
+  return (neg ? -1 : 1) * (cents / 100);
+}
+
+const CN_NUM = '零壹贰叁肆伍陆柒捌玖';
+const CN_UNIT = ['', '拾', '佰', '仟'];
+const CN_BIG = ['', '万', '亿', '万亿'];
+
+function groupStr(g) {
+  let s = '';
+  for (let i = 3; i >= 0; i--) {
+    const d = Math.floor(g / 10 ** i) % 10;
+    if (d) s += CN_NUM[d] + CN_UNIT[i];
+    else if (s && !s.endsWith('零')) s += '零';
+  }
+  return s.replace(/零+$/, '');
+}
+
+function rmbUpper(amount) {
+  let v = round2(amount);
+  if (!v) return '零元整';
+  const neg = v < 0;
+  v = Math.abs(v);
+  let integer = Math.floor(v + 1e-9);
+  let dec = Math.round((v - integer) * 100);
+  if (dec === 100) { integer += 1; dec = 0; }
+  const jiao = Math.floor(dec / 10);
+  const fen = dec % 10;
+  const groups = [];
+  let n = integer;
+  while (n > 0) { groups.push(n % 10000); n = Math.floor(n / 10000); }
+  let ip = '';
+  for (let idx = groups.length - 1; idx >= 0; idx--) {
+    const g = groups[idx];
+    const s = groupStr(g);
+    if (s) {
+      if (ip && String(g).length < 4 && !ip.endsWith('零')) ip += '零';
+      ip += s + (CN_BIG[idx] || '');
+    } else if (ip && !ip.endsWith('零')) ip += '零';
+  }
+  ip = ip.replace(/零+$/, '') || '零';
+  let res = ip + '元';
+  if (!jiao && !fen) res += '整';
+  else {
+    if (jiao) res += CN_NUM[jiao] + '角';
+    else if (integer) res += '零';
+    if (fen) res += CN_NUM[fen] + '分';
+  }
+  return (neg ? '负' : '') + res;
+}
+
+/* ---------------- 建表与种子 ---------------- */
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS wb_meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS wb_projects (
+     code TEXT PRIMARY KEY, seq INTEGER, name TEXT, name_en TEXT, mofcom_no TEXT DEFAULT '',
+     training_no TEXT DEFAULT '', budget_code TEXT DEFAULT '', type TEXT, region TEXT, level TEXT,
+     language TEXT DEFAULT '英语', days INTEGER, plan_ppl INTEGER, actual_ppl INTEGER,
+     start_date TEXT, end_date TEXT, province TEXT DEFAULT '', note TEXT DEFAULT '', updated_at TEXT)`,
+  `CREATE TABLE IF NOT EXISTS wb_materials (
+     id INTEGER PRIMARY KEY, project_code TEXT NOT NULL, def_code TEXT NOT NULL, status TEXT DEFAULT '未开始',
+     owner TEXT DEFAULT '', amount REAL, note TEXT DEFAULT '', updated_at TEXT,
+     UNIQUE(project_code, def_code))`,
+  `CREATE TABLE IF NOT EXISTS wb_budget (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, project_code TEXT NOT NULL, grp TEXT, item TEXT,
+     amount REAL, note TEXT)`,
+  `CREATE TABLE IF NOT EXISTS wb_finance (
+     project_code TEXT PRIMARY KEY, participants INTEGER, staff INTEGER, days INTEGER,
+     training_fee REAL DEFAULT 0, meal REAL DEFAULT 0, lodging REAL DEFAULT 0, intercity_student REAL DEFAULT 0,
+     banquet REAL DEFAULT 0, pocket REAL DEFAULT 0, gift REAL DEFAULT 0, insurance REAL DEFAULT 0,
+     medical REAL DEFAULT 0, vip REAL DEFAULT 0, intl_travel REAL DEFAULT 0, transit_overseas REAL DEFAULT 0,
+     transit_domestic REAL DEFAULT 0, baggage REAL DEFAULT 0, staff_lodging REAL DEFAULT 0,
+     staff_intercity REAL DEFAULT 0, other REAL DEFAULT 0, management_rate REAL DEFAULT 0.06,
+     tax_rate REAL DEFAULT 0.03, notes TEXT DEFAULT '{}', updated_at TEXT)`,
+  `CREATE TABLE IF NOT EXISTS wb_trainees (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, project_code TEXT, seq INTEGER, surname TEXT, given_name TEXT,
+     country TEXT, level TEXT, passport TEXT, arrival TEXT, departure TEXT, days INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS wb_logs (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, project_code TEXT, actor TEXT, action TEXT, detail TEXT, created_at TEXT)`,
+];
+
+let readyPromise = null;
+
+function d1(env) {
+  if (!env.DB) throw new Error('D1 未绑定');
+  return env.DB;
+}
+
+async function ensureReady(env) {
+  const db = d1(env);
+  if (readyPromise) return readyPromise;
+  readyPromise = (async () => {
+    // 只建表；业务数据由 wrangler d1 execute 单独导入，不进公开仓库
+    await db.batch(SCHEMA.map((sql) => db.prepare(sql)));
+  })();
+  try { await readyPromise; } catch (e) { readyPromise = null; throw e; }
+  return readyPromise;
+}
+
+/* ---------------- 业务计算 ---------------- */
+function parseNotes(f) {
+  let n = f.notes;
+  if (typeof n === 'string') { try { n = JSON.parse(n); } catch { n = {}; } }
+  return n || {};
+}
+
+function settleLines(f) {
+  f = f || {};
+  const g = (k) => num(f[k]);
+  const training = g('training_fee');
+  const reception = g('meal') + g('lodging') + g('intercity_student') + g('banquet') +
+    g('pocket') + g('gift') + g('insurance') + g('medical') + g('vip');
+  const intl = g('intl_travel') + g('transit_overseas') + g('transit_domestic') + g('baggage');
+  const mrate = g('management_rate') || 0;
+  const trate = g('tax_rate') || 0;
+  const mgmt = round2((training + reception) * mrate);
+  const taxBase = training + reception + intl + mgmt + g('staff_lodging') + g('staff_intercity') + g('other');
+  const tax = round2(taxBase * trate, true);
+  const total = round2(training + reception + intl + mgmt + g('staff_lodging') + g('staff_intercity') + tax + g('other'));
+  const notes = parseNotes(f);
+  const rows = [
+    { key: 'training', group: '一、培训费', item: '培训费', amount: round2(training), note: notes.training || '' },
+    { key: 'meal', group: '二、接待费', item: '1.伙食费', amount: round2(g('meal')), note: notes.meal || '' },
+    { key: 'lodging', group: '', item: '2.住宿费', amount: round2(g('lodging')), note: notes.lodging || '' },
+    { key: 'intercity', group: '', item: '3.城市间交通费', amount: round2(g('intercity_student')), note: notes.intercity || '' },
+    { key: 'banquet', group: '', item: '4.宴请费', amount: round2(g('banquet')), note: notes.banquet || '' },
+    { key: 'pocket', group: '', item: '5.零用费', amount: round2(g('pocket')), note: notes.pocket || '' },
+    { key: 'gift', group: '', item: '6.小礼品费', amount: round2(g('gift')), note: notes.gift || '' },
+    { key: 'insurance', group: '', item: '7.保险费', amount: round2(g('insurance')), note: notes.insurance || '' },
+    { key: 'medical', group: '', item: '8.医疗费', amount: round2(g('medical')), note: notes.medical || '' },
+    { key: 'vip', group: '', item: '9.贵宾室费', amount: round2(g('vip')), note: notes.vip || '' },
+    { key: 'intl_travel', group: '三、国际旅费', item: '1.国际旅费（交通费）', amount: round2(g('intl_travel')), note: notes.intl_travel || '' },
+    { key: 'transit_overseas', group: '', item: '2.境外中转费', amount: round2(g('transit_overseas')), note: notes.transit_overseas || '' },
+    { key: 'transit_domestic', group: '', item: '3.境内中转费', amount: round2(g('transit_domestic')), note: notes.transit_domestic || '' },
+    { key: 'baggage', group: '', item: '4.行李托运接续费', amount: round2(g('baggage')), note: notes.baggage || '' },
+    { key: 'mgmt', group: '四、管理费和税费', item: '1.承办管理费', amount: mgmt, note: `（培训费+接待费）×${(mrate * 100).toFixed(0)}%`, derived: true },
+    { key: 'staff_lodging', group: '', item: '2.管理人员食宿费', amount: round2(g('staff_lodging')), note: notes.staff_lodging || '' },
+    { key: 'staff_intercity', group: '', item: '3.管理人员城市间交通费', amount: round2(g('staff_intercity')), note: notes.staff_intercity || '' },
+    { key: 'tax', group: '', item: '4.税费', amount: tax, note: `按${(trate * 100).toFixed(0)}%简易征收`, derived: true },
+    { key: 'other', group: '五、其它', item: '其它', amount: round2(g('other')), note: notes.other || '' },
+  ];
+  return { rows, reception: round2(reception), intl: round2(intl), management: mgmt, tax, total };
+}
+
+function projectStatus(p, mats) {
+  const t = today();
+  const req = mats.filter((m) => DEF_MAP[m.def_code] && DEF_MAP[m.def_code].required);
+  const byStage = {};
+  for (const stage of STAGE_ORDER) {
+    const items = req.filter((m) => DEF_MAP[m.def_code].stage === stage);
+    const vals = items.map((m) => STATUS_WEIGHT[m.status]).filter((v) => v !== null && v !== undefined);
+    byStage[stage] = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+  }
+  const progress = STAGE_ORDER.length ? Object.values(byStage).reduce((a, b) => a + b, 0) / STAGE_ORDER.length : 0;
+  let label;
+  if (byStage.archive >= 1) label = '已归档';
+  else if (byStage.settle >= 0.95 || byStage.archive > 0) label = '待报送';
+  else if ((p.end_date || '') < t) label = progress > 0 ? '结算中' : '待结算';
+  else if ((p.start_date || '') <= t && t <= (p.end_date || '')) label = '办班中';
+  else if (progress > 0) label = '预算中';
+  else label = '待启动';
+  return { label, progress: Math.round(progress * 100) };
+}
+
+function withDefs(m) {
+  const d = DEF_MAP[m.def_code] || {};
+  return {
+    ...m,
+    name: d.name || m.def_code,
+    stage: d.stage || '',
+    required: d.required || 0,
+    condition: d.condition || '',
+    points: d.points || '',
+    deliverable: d.deliverable || '',
+    files: 0,
+  };
+}
+
+const NOTE_COLS = ['participants', 'staff', 'days', 'training_fee', 'meal', 'lodging', 'intercity_student',
+  'banquet', 'pocket', 'gift', 'insurance', 'medical', 'vip', 'intl_travel', 'transit_overseas',
+  'transit_domestic', 'baggage', 'staff_lodging', 'staff_intercity', 'other', 'management_rate', 'tax_rate'];
+
+/* ---------------- 路由 ---------------- */
+async function handle(request, env, path) {
+  const db = d1(env);
+  const method = request.method.toUpperCase();
+  const url = new URL(request.url);
+  const seg = path.split('/').filter(Boolean);
+
+  await ensureReady(env);
+
+  // 鉴权后的接口
+  if (method === 'GET' && (seg[0] === 'auth' || seg[0] === 'meta')) {
+    if (seg[0] === 'auth') return json({ ok: true, today: today() });
+    return json({
+      stages: META.stages, defs: META.defs, standards: META.standards, guide: META.guide,
+      manual: META.manual, today: today(), statuses: META.statuses,
+    });
+  }
+
+  if (method === 'GET' && seg[0] === 'stats') {
+    return json(await buildStats(db));
+  }
+
+  if (method === 'GET' && seg[0] === 'projects' && seg.length === 1) {
+    const q = url.searchParams.get('q') || '';
+    const type = url.searchParams.get('type') || '';
+    const status = url.searchParams.get('status') || '';
+    return json(await listProjects(db, { q, type, status }));
+  }
+
+  if (seg[0] === 'projects' && seg.length >= 2) {
+    const code = decodeURIComponent(seg[1]);
+    const sub = seg[2] || '';
+    const project = await getProject(db, code);
+    if (!project) return fail('班级不存在', 404);
+    if (method === 'GET' && !sub) return json(project);
+    if (method === 'GET' && sub === 'calc') {
+      const lines = settleLines(project.finance);
+      return json({ ...lines, upper: rmbUpper(lines.total) });
+    }
+    if (method === 'POST' && sub === 'finance') {
+      const body = await request.json().catch(() => null);
+      if (!body) return fail('请求体不是合法 JSON');
+      await saveFinance(db, code, body);
+      const p2 = await getProject(db, code);
+      const lines = settleLines(p2.finance);
+      return json({ ...lines, upper: rmbUpper(lines.total) });
+    }
+    if (method === 'POST' && sub === 'budget') {
+      const body = await request.json().catch(() => null);
+      if (!body) return fail('请求体不是合法 JSON');
+      const rows = Array.isArray(body.rows) ? body.rows : [];
+      await saveBudget(db, code, rows);
+      return json({ ok: true, count: rows.length, total: round2(rows.reduce((s, r) => s + num(r.amount), 0)) });
+    }
+    if (method === 'GET' && sub === 'files') return json([]);
+    return fail('不支持的接口', 404);
+  }
+
+  if (seg[0] === 'materials' && seg.length === 2 && method === 'PATCH') {
+    const id = Number(seg[1]);
+    const body = await request.json().catch(() => null);
+    if (!body) return fail('请求体不是合法 JSON');
+    const ok = await updateMaterial(db, id, body);
+    if (!ok) return fail('材料不存在', 404);
+    return json({ ok: true });
+  }
+  if (seg[0] === 'materials' && seg.length === 3 && seg[2] === 'files') return json([]);
+  if (seg[0] === 'materials' && seg[2] === 'upload') return fail('线上版暂不支持附件上传', 501);
+
+  return fail('不支持的接口', 404);
+}
+
+/* ---------------- 查询与写入 ---------------- */
+async function listProjects(db, { q = '', type = '', status = '' }) {
+  let sql = 'SELECT * FROM wb_projects';
+  const args = [];
+  const cond = [];
+  if (q) { cond.push('(name LIKE ? OR name_en LIKE ? OR code LIKE ?)'); args.push(`%${q}%`, `%${q}%`, `%${q}%`); }
+  if (type) { cond.push('type = ?'); args.push(type); }
+  if (cond.length) sql += ' WHERE ' + cond.join(' AND ');
+  sql += ' ORDER BY seq';
+
+  const rows = await db.prepare(sql).bind(...args).all();
+  const matsAll = await db.prepare('SELECT project_code, def_code, status FROM wb_materials').all();
+  const byProject = {};
+  for (const m of matsAll.results || []) {
+    (byProject[m.project_code] ||= []).push(m);
+  }
+
+  const out = [];
+  for (const p of rows.results || []) {
+    const mats = byProject[p.code] || [];
+    const { label, progress } = projectStatus(p, mats);
+    if (status && label !== status) continue;
+    const counts = {};
+    for (const m of mats) counts[m.status] = (counts[m.status] || 0) + 1;
+    const req = mats.filter((m) => DEF_MAP[m.def_code] && DEF_MAP[m.def_code].required);
+    out.push({
+      ...p, status: label, progress, counts,
+      done: mats.filter((m) => m.status === '已通过').length,
+      total: req.length,
+      todo: req.filter((m) => m.status === '未开始' || m.status === '需补正').length,
+    });
+  }
+  return out;
+}
+
+async function getProject(db, code) {
+  const p = await db.prepare('SELECT * FROM wb_projects WHERE code = ?').bind(code).first();
+  if (!p) return null;
+  const mats = (await db.prepare('SELECT * FROM wb_materials WHERE project_code = ?').bind(code).all()).results || [];
+  const matList = mats.filter((m) => DEF_MAP[m.def_code]).map(withDefs);
+  const { label, progress } = projectStatus(p, matList);
+
+  const stages = META.stages.map((s) => {
+    const req = matList.filter((m) => m.stage === s.key && m.required);
+    const vals = req.map((m) => STATUS_WEIGHT[m.status]).filter((v) => v !== null && v !== undefined);
+    return {
+      ...s,
+      progress: Math.round(vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length) * 100 : 0),
+      total: req.length,
+      done: req.filter((m) => m.status === '已通过').length,
+    };
+  });
+
+  const fin = await db.prepare('SELECT * FROM wb_finance WHERE project_code = ?').bind(code).first();
+  const budget = (await db.prepare('SELECT * FROM wb_budget WHERE project_code = ? ORDER BY id').bind(code).all()).results || [];
+  const trainees = (await db.prepare('SELECT * FROM wb_trainees WHERE project_code = ? ORDER BY seq').bind(code).all()).results || [];
+  const logs = (await db.prepare('SELECT * FROM wb_logs WHERE project_code = ? ORDER BY id DESC LIMIT 20').bind(code).all()).results || [];
+
+  const required = matList.filter((m) => m.required);
+  const lines = settleLines(fin);
+  return {
+    ...p, status: label, progress, stages, materials: matList,
+    total: required.length,
+    done: required.filter((m) => m.status === '已通过').length,
+    todo: required.filter((m) => m.status === '未开始' || m.status === '需补正').length,
+    finance: fin || null, budget, trainees, logs,
+    settlement: { ...lines, upper: rmbUpper(lines.total) },
+  };
+}
+
+async function buildStats(db) {
+  const projects = await listProjects(db, {});
+  const fin = (await db.prepare('SELECT * FROM wb_finance').all()).results || [];
+  const bsum = (await db.prepare('SELECT project_code, SUM(amount) s FROM wb_budget GROUP BY project_code').all()).results || [];
+  const fmap = {}, bmap = {};
+  for (const f of fin) fmap[f.project_code] = settleLines(f).total;
+  for (const b of bsum) bmap[b.project_code] = round2(num(b.s));
+
+  let totalBudget = 0, totalSettle = 0;
+  for (const p of projects) {
+    p.settle = round2(fmap[p.code] || 0);
+    p.budget = round2(bmap[p.code] || 0);
+    totalBudget += p.budget;
+    totalSettle += p.settle;
+  }
+
+  const mats = (await db.prepare('SELECT project_code, def_code, status FROM wb_materials').all()).results || [];
+  const req = mats.filter((m) => DEF_MAP[m.def_code] && DEF_MAP[m.def_code].required);
+  const byStatus = {};
+  for (const m of req) byStatus[m.status] = (byStatus[m.status] || 0) + 1;
+
+  const statusCount = {};
+  for (const p of projects) statusCount[p.status] = (statusCount[p.status] || 0) + 1;
+
+  const stageStat = META.stages.map((s) => {
+    const items = req.filter((m) => DEF_MAP[m.def_code].stage === s.key);
+    const vals = items.map((m) => STATUS_WEIGHT[m.status]).filter((v) => v !== null && v !== undefined);
+    return { key: s.key, name: s.name, progress: Math.round(vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length) * 100 : 0) };
+  });
+
+  const months = {};
+  for (const p of projects) {
+    const m = (p.start_date || '').slice(0, 7);
+    months[m] = (months[m] || 0) + 1;
+  }
+
+  const missing = [];
+  for (const p of projects) {
+    for (const m of mats.filter((x) => x.project_code === p.code)) {
+      const d = DEF_MAP[m.def_code];
+      if (d && d.required && (m.status === '未开始' || m.status === '需补正')) {
+        missing.push({ project: p.code, name: p.name, def_code: m.def_code, material: d.name, stage: d.stage, status: m.status });
+      }
+    }
+  }
+
+  return {
+    project_total: projects.length,
+    status_count: statusCount,
+    material_status: byStatus,
+    stage_stat: stageStat,
+    months: Object.keys(months).sort().map((k) => ({ month: k, count: months[k] })),
+    missing,
+    missing_total: missing.length,
+    total_budget: round2(totalBudget),
+    total_settle: round2(totalSettle),
+    projects,
+  };
+}
+
+async function saveFinance(db, code, payload) {
+  const sets = [], vals = [];
+  for (const k of NOTE_COLS) {
+    if (k in payload) { sets.push(`${k} = ?`); vals.push(num(payload[k])); }
+  }
+  if ('notes' in payload) {
+    sets.push('notes = ?');
+    vals.push(JSON.stringify(payload.notes || {}));
+  }
+  const has = await db.prepare('SELECT project_code FROM wb_finance WHERE project_code = ?').bind(code).first();
+  if (!sets.length) return;
+  if (!has) {
+    const base = { project_code: code };
+    for (let i = 0; i < sets.length; i++) base[sets[i].split(' ')[0]] = vals[i];
+    base.updated_at = new Date().toISOString();
+    const cols = Object.keys(base);
+    await db.prepare(`INSERT INTO wb_finance(${cols.join(',')}) VALUES(${cols.map(() => '?').join(',')})`)
+      .bind(...cols.map((c) => base[c])).run();
+  } else {
+    sets.push('updated_at = ?'); vals.push(new Date().toISOString());
+    await db.prepare(`UPDATE wb_finance SET ${sets.join(', ')} WHERE project_code = ?`).bind(...vals, code).run();
+  }
+  await db.prepare('INSERT INTO wb_logs(project_code,actor,action,detail,created_at) VALUES(?,?,?,?,?)')
+    .bind(code, '财务老师', '结算数据保存', '更新费用结算明细', new Date().toISOString()).run();
+}
+
+async function saveBudget(db, code, rows) {
+  await db.prepare('DELETE FROM wb_budget WHERE project_code = ?').bind(code).run();
+  const stmts = rows.map((r) => db.prepare(
+    'INSERT INTO wb_budget(project_code,grp,item,amount,note) VALUES(?,?,?,?,?)'
+  ).bind(code, r.group || r.grp || '', r.item || '', num(r.amount), r.note || r.formula || ''));
+  for (let i = 0; i < stmts.length; i += 40) await db.batch(stmts.slice(i, i + 40));
+  await db.prepare('INSERT INTO wb_logs(project_code,actor,action,detail,created_at) VALUES(?,?,?,?,?)')
+    .bind(code, '财务老师', '预算保存', `写入 ${rows.length} 个预算科目`, new Date().toISOString()).run();
+}
+
+async function updateMaterial(db, id, payload) {
+  const m = await db.prepare('SELECT * FROM wb_materials WHERE id = ?').bind(id).first();
+  if (!m) return false;
+  const sets = [], vals = [];
+  for (const k of ['status', 'owner', 'note']) if (k in payload) { sets.push(`${k} = ?`); vals.push(String(payload[k] ?? '')); }
+  if ('amount' in payload) {
+    const v = Number(payload.amount);
+    sets.push('amount = ?');
+    vals.push(Number.isFinite(v) ? v : null);
+  }
+  if (!sets.length) return true;
+  sets.push('updated_at = ?'); vals.push(new Date().toISOString());
+  await db.prepare(`UPDATE wb_materials SET ${sets.join(', ')} WHERE id = ?`).bind(...vals, id).run();
+  await db.prepare('INSERT INTO wb_logs(project_code,actor,action,detail,created_at) VALUES(?,?,?,?,?)')
+    .bind(m.project_code, '财务老师', '材料更新', `${m.def_code} → ${payload.status || m.status}`, new Date().toISOString()).run();
+  return true;
+}
+
+/* ---------------- 入口 ---------------- */
+export async function onRequest(context) {
+  const { request, env, params } = context;
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
+  }
+
+  if (!env.WB_KEY_HASH) {
+    return fail('线上版尚未配置访问口令（WB_KEY_HASH）', 503);
+  }
+  const key = request.headers.get('X-WB-Key') || new URL(request.url).searchParams.get('key') || '';
+  const ok = key && (await sha256Hex(key)) === env.WB_KEY_HASH;
+  if (!ok) return fail('口令不正确', 401);
+
+  const path = Array.isArray(params.path) ? params.path.join('/') : (params.path || '');
+  try {
+    return await handle(request, env, path);
+  } catch (e) {
+    return fail(`服务异常：${e.message}`, 500);
+  }
+}
