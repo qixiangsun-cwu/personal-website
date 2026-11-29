@@ -380,7 +380,7 @@ async function openClass(code, tab) {
         <div class="n">${t.k === "overview" ? "Overview" : t.k === "settlement" ? "Statement" : "0" + (META.stages.findIndex((s) => s.key === t.k) + 1)}</div>
         <div class="t">${t.n}</div>
         <div class="w">${t.w}</div>
-        ${t.p ? `<div class="p"><span class="bar"><i style="width:${t.p.progress}%"></i></span>${t.p.done}/${t.p.total} 已通过${t.pend ? ` · ${t.pend} 待审` : ""}</div>` : ""}
+        ${t.p ? `<div class="p"><span class="bar"><i style="width:${t.p.progress}%"></i></span>${t.p.done}/${t.p.total} ${t.pend ? `· ${t.pend} 待审` : "已通过"}</div>` : ""}
       </a>`).join("")}
     </div>
     <div id="panel" class="mt16"></div>`;
