@@ -738,7 +738,7 @@ function renderSettlement(p) {
     <div class="grid g-2-1">
       <div class="card">
         <div class="card-head"><h3>附件18 费用结算明细表</h3><span class="sub">金额可直接修改，管理费与税费按公式自动生成</span>
-          <div class="right"><a class="btn btn-sm btn-soft" href="#/class/${p.code}/settle">${icon("up")}报销凭证 / 结算附件</a></div></div>
+          <div class="right"><a class="btn btn-sm btn-soft" href="#/class/${p.code}/settle">${icon("up")}结算附件 / 上传</a></div></div>
         <div class="card-body">
           <div class="form-row" style="grid-template-columns:repeat(4,1fr)">
             <div class="field"><label>实际人数</label><input id="f-participants" type="number" value="${f.participants ?? ""}"></div>
@@ -747,7 +747,7 @@ function renderSettlement(p) {
             <div class="field"><label>管理费率</label><input id="f-management_rate" type="number" step="0.01" value="${f.management_rate ?? defMgmt}"></div>
           </div>
           <div class="claim-bar">
-            <div><b>报销勾选</b><span>逐项勾选“已报销”，只做状态记录，不改变金额与合计</span></div>
+            <div><b>报销勾选</b><span>逐项勾选“已报销”，只做状态记录，不改变金额与合计；票据与报销凭证请到 <a class="claim-link" href="#/class/${p.code}/execute">03 实施与记账 · 票据归集</a> 上传。</span></div>
             <div class="claim-right"><b id="claimCount">已报销 0/0 · ¥ 0.00</b>
               <button type="button" class="btn btn-xs" id="claimAll">全部标记已报销</button></div>
           </div>
