@@ -125,6 +125,13 @@ const SCHEMA = [
      country TEXT, level TEXT, passport TEXT, arrival TEXT, departure TEXT, days INTEGER)`,
   `CREATE TABLE IF NOT EXISTS wb_logs (
      id INTEGER PRIMARY KEY AUTOINCREMENT, project_code TEXT, actor TEXT, action TEXT, detail TEXT, created_at TEXT)`,
+  `CREATE TABLE IF NOT EXISTS wb_files (
+     id TEXT PRIMARY KEY, project_code TEXT NOT NULL, stage TEXT DEFAULT '', def_code TEXT DEFAULT '',
+     filename TEXT NOT NULL, mime TEXT DEFAULT '', size INTEGER DEFAULT 0, chunks INTEGER DEFAULT 0,
+     note TEXT DEFAULT '', uploaded_by TEXT DEFAULT '财务老师', created_at TEXT)`,
+  `CREATE TABLE IF NOT EXISTS wb_file_chunks (
+     file_id TEXT NOT NULL, idx INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(file_id, idx))`,
+  `CREATE INDEX IF NOT EXISTS idx_files_project ON wb_files(project_code, def_code)`,
 ];
 
 let readyPromise = null;
@@ -166,6 +173,7 @@ function settleLines(f) {
   const tax = round2(taxBase * trate, true);
   const total = round2(training + reception + intl + mgmt + g('staff_lodging') + g('staff_intercity') + tax + g('other'));
   const notes = parseNotes(f);
+  const paid = notes.reimbursed || {};
   const rows = [
     { key: 'training', group: '一、培训费', item: '培训费', amount: round2(training), note: notes.training || '' },
     { key: 'meal', group: '二、接待费', item: '1.伙食费', amount: round2(g('meal')), note: notes.meal || '' },
@@ -186,7 +194,7 @@ function settleLines(f) {
     { key: 'staff_intercity', group: '', item: '3.管理人员城市间交通费', amount: round2(g('staff_intercity')), note: notes.staff_intercity || '' },
     { key: 'tax', group: '', item: '4.税费', amount: tax, note: `按${(trate * 100).toFixed(0)}%简易征收`, derived: true },
     { key: 'other', group: '五、其它', item: '其它', amount: round2(g('other')), note: notes.other || '' },
-  ];
+  ].map((r) => ({ ...r, reimbursed: !!paid[r.key] }));
   return { rows, reception: round2(reception), intl: round2(intl), management: mgmt, tax, total };
 }
 
@@ -227,6 +235,110 @@ function withDefs(m) {
 const NOTE_COLS = ['participants', 'staff', 'days', 'training_fee', 'meal', 'lodging', 'intercity_student',
   'banquet', 'pocket', 'gift', 'insurance', 'medical', 'vip', 'intl_travel', 'transit_overseas',
   'transit_domestic', 'baggage', 'staff_lodging', 'staff_intercity', 'other', 'management_rate', 'tax_rate'];
+
+/* ---------------- 附件 ---------------- */
+const MAX_FILE_BYTES = 8 * 1024 * 1024;
+const CHUNK_BYTES = 150000;
+const MIME_OK = new Set([
+  'application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/gif',
+  'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/zip', 'application/x-zip-compressed', 'text/plain', 'text/csv',
+]);
+
+function bytesToBase64(u8) {
+  let bin = '';
+  const step = 8192;
+  for (let i = 0; i < u8.length; i += step) {
+    bin += String.fromCharCode.apply(null, u8.subarray(i, i + step));
+  }
+  return btoa(bin);
+}
+
+function base64ToBytes(b64) {
+  const bin = atob(b64);
+  const u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return u8;
+}
+
+function cleanFilename(name) {
+  return String(name || '附件').replace(/[\\/:*?"<>|\r\n]/g, '_').trim().slice(0, 120) || '附件';
+}
+
+function cleanMime(m) {
+  const v = String(m || '').toLowerCase().split(';')[0].trim().slice(0, 80);
+  return MIME_OK.has(v) ? v : 'application/octet-stream';
+}
+
+function fileMeta(f) {
+  return {
+    id: f.id, stage: f.stage || '', def_code: f.def_code || '', filename: f.filename,
+    mime: f.mime || '', size: f.size || 0, note: f.note || '',
+    uploaded_by: f.uploaded_by || '', created_at: f.created_at,
+  };
+}
+
+async function listFiles(db, code, defCode) {
+  const sql = defCode
+    ? 'SELECT * FROM wb_files WHERE project_code = ? AND def_code = ? ORDER BY created_at DESC'
+    : 'SELECT * FROM wb_files WHERE project_code = ? ORDER BY created_at DESC';
+  const rows = defCode
+    ? await db.prepare(sql).bind(code, defCode).all()
+    : await db.prepare(sql).bind(code).all();
+  return (rows.results || []).map(fileMeta);
+}
+
+async function storeFile(db, { projectCode, stage, defCode, file, note }) {
+  const filename = cleanFilename(file.name);
+  const size = Number(file.size) || 0;
+  if (!size) throw new Error('文件为空');
+  if (size > MAX_FILE_BYTES) throw new Error('单个文件不能超过 8MB');
+  const mime = cleanMime(file.type);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const id = crypto.randomUUID();
+  const chunkRows = [];
+  for (let i = 0; i < bytes.length; i += CHUNK_BYTES) {
+    chunkRows.push(bytesToBase64(bytes.subarray(i, i + CHUNK_BYTES)));
+  }
+  try {
+    for (let i = 0; i < chunkRows.length; i += 4) {
+      await db.batch(chunkRows.slice(i, i + 4).map((data, j) =>
+        db.prepare('INSERT INTO wb_file_chunks(file_id,idx,data) VALUES(?,?,?)').bind(id, i + j, data)));
+    }
+    const now = new Date().toISOString();
+    await db.prepare(`INSERT INTO wb_files(id,project_code,stage,def_code,filename,mime,size,chunks,note,uploaded_by,created_at)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?)`)
+      .bind(id, projectCode, stage || '', defCode || '', filename, mime, size, chunkRows.length,
+        String(note || '').slice(0, 240), '财务老师', now).run();
+    await db.prepare('INSERT INTO wb_logs(project_code,actor,action,detail,created_at) VALUES(?,?,?,?,?)')
+      .bind(projectCode, '财务老师', '附件上传', `${defCode || stage || '班级'} · ${filename}`, now).run();
+    return { id, stage: stage || '', def_code: defCode || '', filename, mime, size, note: String(note || '').slice(0, 240), uploaded_by: '财务老师', created_at: now };
+  } catch (e) {
+    try { await db.prepare('DELETE FROM wb_file_chunks WHERE file_id = ?').bind(id).run(); } catch (e2) { /* 清理失败不覆盖原错误 */ }
+    throw e;
+  }
+}
+
+async function serveFile(db, id) {
+  const meta = await db.prepare('SELECT * FROM wb_files WHERE id = ?').bind(id).first();
+  if (!meta) return null;
+  const chunks = (await db.prepare('SELECT data FROM wb_file_chunks WHERE file_id = ? ORDER BY idx').bind(id).all()).results || [];
+  const parts = chunks.map((c) => base64ToBytes(c.data));
+  const total = parts.reduce((s, p) => s + p.length, 0);
+  const bytes = new Uint8Array(total);
+  let off = 0;
+  for (const p of parts) { bytes.set(p, off); off += p.length; }
+  const ascii = meta.filename.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_') || 'file';
+  const headers = {
+    'Content-Type': cleanMime(meta.mime),
+    'Content-Length': String(bytes.length),
+    'Content-Disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(meta.filename).replace(/'/g, '%27')}`,
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'private, no-store',
+  };
+  return { meta, body: bytes, headers };
+}
 
 /* ---------------- 路由 ---------------- */
 async function handle(request, env, path) {
@@ -272,6 +384,26 @@ async function handle(request, env, path) {
     return fail('不支持的接口', 404);
   }
 
+  /* 附件下载 / 删除 */
+  if (seg[0] === 'files' && seg.length === 2) {
+    const id = decodeURIComponent(seg[1]);
+    if (method === 'GET') {
+      const out = await serveFile(db, id);
+      if (!out) return fail('文件不存在', 404);
+      return new Response(out.body, { status: 200, headers: out.headers });
+    }
+    if (method === 'DELETE') {
+      const meta = await db.prepare('SELECT * FROM wb_files WHERE id = ?').bind(id).first();
+      if (!meta) return fail('文件不存在', 404);
+      await db.prepare('DELETE FROM wb_file_chunks WHERE file_id = ?').bind(id).run();
+      await db.prepare('DELETE FROM wb_files WHERE id = ?').bind(id).run();
+      await db.prepare('INSERT INTO wb_logs(project_code,actor,action,detail,created_at) VALUES(?,?,?,?,?)')
+        .bind(meta.project_code, '财务老师', '附件删除', `${meta.def_code || meta.stage || '班级'} · ${meta.filename}`, new Date().toISOString()).run();
+      return json({ ok: true });
+    }
+    return fail('不支持的接口', 404);
+  }
+
   if (method === 'GET' && seg[0] === 'projects' && seg.length === 1) {
     const q = url.searchParams.get('q') || '';
     const type = url.searchParams.get('type') || '';
@@ -304,7 +436,17 @@ async function handle(request, env, path) {
       await saveBudget(db, code, rows);
       return json({ ok: true, count: rows.length, total: round2(rows.reduce((s, r) => s + num(r.amount), 0)) });
     }
-    if (method === 'GET' && sub === 'files') return json([]);
+    if (method === 'GET' && sub === 'files') return json(await listFiles(db, code));
+    if (method === 'POST' && sub === 'files') {
+      const form = await request.formData().catch(() => null);
+      const file = form && form.get('file');
+      if (!file || typeof file.arrayBuffer !== 'function') return fail('请选择要上传的文件');
+      const stage = String(form.get('stage') || '').slice(0, 20);
+      const defCode = String(form.get('def_code') || '').slice(0, 20);
+      const note = String(form.get('note') || '').slice(0, 240);
+      const saved = await storeFile(db, { projectCode: code, stage, defCode, file, note });
+      return json(saved, 201);
+    }
     return fail('不支持的接口', 404);
   }
 
@@ -316,8 +458,29 @@ async function handle(request, env, path) {
     if (!ok) return fail('材料不存在', 404);
     return json({ ok: true });
   }
-  if (seg[0] === 'materials' && seg.length === 3 && seg[2] === 'files') return json([]);
-  if (seg[0] === 'materials' && seg[2] === 'upload') return fail('线上版暂不支持附件上传', 501);
+  if (seg[0] === 'materials' && seg.length === 3) {
+    const id = Number(seg[1]);
+    const mat = await db.prepare('SELECT * FROM wb_materials WHERE id = ?').bind(id).first();
+    if (!mat) return fail('材料不存在', 404);
+    if (method === 'GET' && seg[2] === 'files') {
+      return json(await listFiles(db, mat.project_code, mat.def_code));
+    }
+    if (method === 'POST' && seg[2] === 'upload') {
+      const form = await request.formData().catch(() => null);
+      const file = form && form.get('file');
+      if (!file || typeof file.arrayBuffer !== 'function') return fail('请选择要上传的文件');
+      const def = DEF_MAP[mat.def_code] || {};
+      const saved = await storeFile(db, {
+        projectCode: mat.project_code,
+        stage: def.stage || '',
+        defCode: mat.def_code,
+        file,
+        note: form.get('note') || '',
+      });
+      return json(saved, 201);
+    }
+    return fail('不支持的接口', 404);
+  }
 
   return fail('不支持的接口', 404);
 }
@@ -362,6 +525,10 @@ async function getProject(db, code) {
   if (!p) return null;
   const mats = (await db.prepare('SELECT * FROM wb_materials WHERE project_code = ?').bind(code).all()).results || [];
   const matList = mats.filter((m) => DEF_MAP[m.def_code]).map(withDefs);
+  const files = await listFiles(db, code);
+  const fcount = {};
+  for (const f of files) fcount[f.def_code] = (fcount[f.def_code] || 0) + 1;
+  for (const m of matList) m.files = fcount[m.def_code] || 0;
   const { label, progress } = projectStatus(p, matList);
 
   const stages = META.stages.map((s) => {
@@ -387,7 +554,7 @@ async function getProject(db, code) {
     total: required.length,
     done: required.filter((m) => m.status === '已通过').length,
     todo: required.filter((m) => m.status === '未开始' || m.status === '需补正').length,
-    finance: fin || null, budget, trainees, logs,
+    finance: fin || null, budget, trainees, logs, files,
     settlement: { ...lines, upper: rmbUpper(lines.total) },
   };
 }

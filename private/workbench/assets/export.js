@@ -692,9 +692,10 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
 
-  function classFiles(p, meta) {
+  async function classFiles(p, meta) {
     const files = {};
     const status = {};
+    const shortStage = { budget: "01预算立项", prepare: "02开班准备", execute: "03实施记账", settle: "04结班结算", archive: "05报送归档" };
     for (const m of p.materials || []) status[m.def_code] = m.status;
     const skip = (c) => status[c] === "不适用";
     const hasFin = !!p.finance;
@@ -722,6 +723,23 @@
       files["未生成结算表的说明.txt"] =
         `${p.code} ${p.name}\n本班尚未录入费用结算数据，本次未生成附件18、19、13与校内决算表。\n请先在“结算表”页填全金额并保存，再重新导出。\n导出日期：${today()}\n`;
     }
+    const fileList = p.files || [];
+    if (fileList.length) {
+      const used = {};
+      for (const f of fileList) {
+        const stage = shortStage[f.stage] || "00其他";
+        let name = `附件材料/${stage}/${f.def_code || "材料"}_${safe(f.filename)}`;
+        if (used[name]) name = name.replace(/(\.[^.]*)?$/, `_${String(f.id).slice(0, 4)}$1`);
+        used[name] = true;
+        try {
+          const res = await api(`/api/files/${f.id}`);
+          files[name] = new Uint8Array(await res.arrayBuffer());
+        } catch (e) { /* 单个附件失败不阻断整包 */ }
+      }
+      files["附件清单.json"] = JSON.stringify(fileList.map((f) => ({
+        文件名: f.filename, 材料编号: f.def_code, 阶段: f.stage, 大小: f.size, 上传时间: f.created_at,
+      })), null, 2);
+    }
     const data = {
       班级编号: p.code, 班级名称: p.name, 英文名称: p.name_en,
       商务部项目编号: p.mofcom_no, 培训班编码: p.training_no, 预算编码: p.budget_code,
@@ -729,7 +747,8 @@
       计划人数: p.plan_ppl, 实际人数: p.actual_ppl, 京外考察地: p.province,
       阶段: p.status, 完成度: `${p.progress}%`,
       结算合计: p.settlement.total, 大写: p.settlement.upper,
-      结算明细: p.settlement.rows.map((r) => ({ 项目: r.item, 金额: r.amount, 说明: r.note })),
+      结算明细: p.settlement.rows.map((r) => ({ 项目: r.item, 金额: r.amount, 说明: r.note, 已报销: !!r.reimbursed })),
+      附件数: fileList.length,
     };
     files["班级财务数据.json"] = JSON.stringify(data, null, 2);
     return files;
@@ -757,7 +776,7 @@
         await ensureLibs();
         const p = await getProject(code);
         const root = safe(`${p.code} ${p.name}`);
-        const blob = await zipFromMap(classFiles(p), root);
+        const blob = await zipFromMap(await classFiles(p), root);
         save(blob, `${root}.zip`);
         toast("材料包已导出", "ok");
       } catch (e) { toast("导出失败：" + e.message, "bad"); }
@@ -814,10 +833,11 @@
           const p = await getProject(code);
           projects.push(p);
           const sub = root.folder(safe(`${p.code} ${p.name}`));
-          const files = classFiles(p);
+          const files = await classFiles(p);
           for (const [name, val] of Object.entries(files)) {
             if (val && val.xlsx) sub.file(name, await buf(val));
             else if (typeof val === "string") sub.file(name, val);
+            else if (val instanceof Uint8Array) sub.file(name, val);
           }
         }
         root.file("财务汇总表.xlsx", await buf(bookSummary(projects)));

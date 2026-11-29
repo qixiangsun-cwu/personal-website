@@ -423,6 +423,7 @@ async function openClass(code, tab) {
           <div><span>培训班编码</span><b>${p.training_no || "待填"}</b></div>
           <div><span>预算编码</span><b>${p.budget_code || "待填"}</b></div>
           <div><span>京外考察</span><b>${p.province || "—"}</b></div>
+          <div><span>附件</span><b>${(p.files || []).length} 份</b></div>
           <div><span>结算合计</span><b>¥ ${money(p.settlement.total)}</b></div>
         </div>
       </div>
@@ -491,6 +492,22 @@ function renderOverview(p) {
       <div class="card-head"><h3>阶段进度</h3></div>
       <div class="card-body"><div id="ovStages"></div></div>
     </div>
+    <div class="card mt16">
+      <div class="card-head"><h3>文件与凭证</h3><span class="sub">共 ${(p.files || []).length} 份附件 · 点阶段进入查看或上传</span></div>
+      <div class="card-body">
+        <div class="file-stage-grid">
+          ${META.stages.map((s, i) => {
+            const n = p.materials.filter((m) => m.stage === s.key).reduce((sum, m) => sum + (m.files || 0), 0);
+            return `<a class="fs-stage ${n ? "has-file" : ""}" href="#/class/${p.code}/${s.key}">
+              <span class="fs-no">0${i + 1}</span>
+              <b>${s.name}</b>
+              <span class="fs-count">${n ? `${n} 份附件` : "待上传"}</span>
+              <small>${n ? "查看 / 补充文件" : "上传审批或凭证"}</small>
+            </a>`;
+          }).join("")}
+        </div>
+      </div>
+    </div>
     ${p.budget.length ? `<div class="card mt16"><div class="card-head"><h3>预算对照</h3><span class="sub">校内预算表（含测算说明）</span>
       <div class="right"><button class="btn btn-sm" onclick="WBX.budgetClass('${p.code}')">${icon("down")}导出预算表</button></div></div>
       <div class="card-body" style="padding:0"><div class="tbl-wrap"><table class="tbl">
@@ -519,6 +536,7 @@ function renderStage(p, stageKey) {
   const g = META.guide[stageKey];
   const mats = p.materials.filter((m) => m.stage === stageKey);
   const req = mats.filter((m) => m.required), opt = mats.filter((m) => !m.required);
+  const stageFiles = mats.reduce((s, m) => s + (m.files || 0), 0);
   $("#panel").innerHTML = `
     <div class="grid g-2-1">
       <div>
@@ -526,8 +544,9 @@ function renderStage(p, stageKey) {
           <div class="card-body">
             <div class="flex" style="gap:10px"><b style="font-size:15px">${s.name}</b>
               <span class="badge b-gold">${s.window}</span>
+              <span class="file-tag">${stageFiles ? `${stageFiles} 份附件` : "暂无附件"}</span>
               <span class="muted" style="margin-left:auto;font-size:12px">必备 ${req.filter((m) => m.status === "已通过").length}/${req.length}</span></div>
-            <p class="muted" style="margin:6px 0 0">${s.desc}</p>
+            <p class="muted" style="margin:6px 0 0">${s.desc}　点开材料卡片可查看或上传审批、签字、盖章后的文件。</p>
           </div>
         </div>
         <div id="matList">${req.map(matCard).join("")}</div>
@@ -561,12 +580,12 @@ function matCard(m) {
       <div class="mat-code">${m.def_code}</div>
       <div style="min-width:0">
         <div class="mat-title">${esc(m.name)}
-          ${m.required ? `<span class="badge b-gold">必备</span>` : `<span class="badge b-gray">条件</span>`}
-          ${m.files ? `<span class="muted" style="font-size:11.5px">· ${m.files} 个附件</span>` : ""}</div>
+          ${m.required ? `<span class="badge b-gold">必备</span>` : `<span class="badge b-gray">条件</span>`}</div>
         <div class="mat-sub">${esc(m.condition)}　${m.owner ? "｜责任人：" + esc(m.owner) : ""}</div>
       </div>
       <div class="mat-right">
         ${m.amount ? `<b class="mono" style="font-size:12.5px">¥ ${money(m.amount)}</b>` : ""}
+        <span class="file-tag ${m.files ? "" : "is-empty"}" data-count>${m.files ? `${m.files} 份附件` : "＋ 附件"}</span>
         ${badge(m.status)}
         <svg class="chev" viewBox="0 0 24 24" width="16" height="16"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </div>
@@ -581,9 +600,22 @@ function matCard(m) {
         <div class="field"><label>金额（元）</label><input data-f="amount" type="number" step="0.01" value="${m.amount ?? ""}" placeholder="可留空"></div>
       </div>
       <div class="field"><label>备注 / 缺件说明</label><textarea data-f="note" rows="2" placeholder="记录票据编号、缺失原因、与经办沟通结果等">${esc(m.note)}</textarea></div>
+      <div class="attach-box">
+        <div class="attach-head">
+          <div>
+            <b>附件与凭证</b>
+            <div class="attach-hint">上传${esc(m.deliverable)}；审批、签字、盖章后扫描上传</div>
+          </div>
+          <label class="btn btn-sm btn-soft attach-up">${icon("up")}上传文件
+            <input type="file" multiple data-upload accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.zip,.txt,.csv">
+          </label>
+        </div>
+        <div class="file-list" data-files><span class="attach-empty">展开本卡片后加载附件</span></div>
+        <div class="attach-hint">支持 PDF、图片、Word、Excel，单个文件不超过 8MB</div>
+      </div>
       <div class="flex wrap" style="margin-top:12px">
         <button class="btn btn-sm btn-primary" data-save>保存</button>
-        <span class="muted" style="font-size:11.5px">线上版暂不支持附件上传；材料状态、责任人与金额可直接在此更新。</span>
+        <span class="muted" style="font-size:11.5px">材料状态、责任人、金额与附件均线上保存，所有操作记入日志。</span>
       </div>
     </div>
   </div>`;
@@ -596,7 +628,7 @@ function bindMaterials(p) {
     head.addEventListener("click", async () => {
       card.classList.toggle("open");
       const box = $("[data-files]", card);
-      if (box && card.classList.contains("open")) loadFiles(id, box);
+      if (box && card.classList.contains("open")) loadFiles(id, box, card);
     });
     $("[data-save]", card).addEventListener("click", async () => {
       const payload = {};
@@ -609,29 +641,88 @@ function bindMaterials(p) {
     });
     const up = $("[data-upload]", card);
     if (up) up.addEventListener("change", async () => {
-      for (const f of up.files) {
-        const fd = new FormData(); fd.append("file", f);
-        await api(`/api/materials/${id}/upload`, { method: "POST", body: fd });
+      if (!up.files || !up.files.length) return;
+      const box = $("[data-files]", card);
+      const picked = Array.from(up.files);
+      let saved = 0;
+      up.closest(".attach-up").classList.add("is-busy");
+      try {
+        for (const f of picked) {
+          if (f.size > 8 * 1024 * 1024) { toast(`「${f.name}」超过 8MB，未上传`, "err"); continue; }
+          const fd = new FormData(); fd.append("file", f);
+          await api(`/api/materials/${id}/upload`, { method: "POST", body: fd });
+          saved++;
+        }
+        if (saved) toast(`已上传 ${saved} 个附件`, "ok");
+        await loadFiles(id, box, card);
+      } catch (e) {
+        toast(`上传失败：${e.message}`, "err");
+      } finally {
+        up.closest(".attach-up").classList.remove("is-busy");
+        up.value = "";
       }
-      toast("附件已上传", "ok");
-      loadFiles(id, $("[data-files]", card));
     });
   });
 }
 
-async function loadFiles(id, box) {
+function syncFileCount(card, n) {
+  const tag = $("[data-count]", card);
+  if (!tag) return;
+  tag.textContent = n ? `${n} 份附件` : "＋ 附件";
+  tag.classList.toggle("is-empty", !n);
+}
+
+async function loadFiles(id, box, card) {
   const files = await api(`/api/materials/${id}/files`);
-  box.innerHTML = files.length ? files.map((f) => `<div class="file-item">
-      <a class="link" href="/api/files/${f.id}">${esc(f.filename)}</a>
-      <span class="meta">${fileSize(f.size)} · ${f.uploaded_at.slice(0, 16)}</span>
-      <span class="x" data-del="${f.id}">删除</span></div>`).join("")
-    : `<span class="muted" style="font-size:11.5px">暂无附件</span>`;
+  if (card) syncFileCount(card, files.length);
+  if (!files.length) {
+    box.innerHTML = `<span class="attach-empty">尚未上传附件。审批、签字或盖章后，从这里上传扫描件。</span>`;
+    return;
+  }
+  box.innerHTML = files.map((f) => `<div class="file-item">
+      <span class="file-ext">${esc(fileExt(f.filename))}</span>
+      <div class="file-name"><b>${esc(f.filename)}</b>
+        <span>${fileSize(f.size)} · ${f.created_at.slice(0, 16).replace("T", " ")} · ${esc(f.uploaded_by)}</span></div>
+      <button class="btn btn-xs file-view" data-open="${f.id}" data-name="${esc(f.filename)}" data-mime="${esc(f.mime)}">查看</button>
+      <button class="file-x" data-del="${f.id}" data-name="${esc(f.filename)}" title="删除附件">×</button>
+    </div>`).join("");
+  $$("[data-open]", box).forEach((x) => x.addEventListener("click", (e) => {
+    e.stopPropagation();
+    previewAttachment(x.dataset.open, x.dataset.name, x.dataset.mime);
+  }));
   $$("[data-del]", box).forEach((x) => x.addEventListener("click", async (e) => {
     e.stopPropagation();
+    if (!confirm(`删除附件「${x.dataset.name}」？删除后不可恢复。`)) return;
     await api(`/api/files/${x.dataset.del}`, { method: "DELETE" });
-    loadFiles(id, box);
-    toast("已删除");
+    await loadFiles(id, box, card);
+    toast("附件已删除");
   }));
+}
+
+function fileExt(name) {
+  const m = String(name).match(/\.([a-z0-9]{1,8})$/i);
+  return m ? m[1].toUpperCase() : "FILE";
+}
+
+async function previewAttachment(id, name, mime) {
+  const canPreview = mime === "application/pdf" || String(mime || "").startsWith("image/");
+  const win = canPreview ? window.open("", "_blank") : null;
+  try {
+    const res = await api(`/api/files/${id}`);
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    if (win) { win.location.href = url; } else { downloadBlob(url, name); }
+    setTimeout(() => URL.revokeObjectURL(url), 300000);
+  } catch (e) {
+    if (win) win.close();
+    toast(`无法打开附件：${e.message}`, "err");
+  }
+}
+
+function downloadBlob(url, name) {
+  const a = document.createElement("a");
+  a.href = url; a.download = name || "附件";
+  document.body.appendChild(a); a.click(); a.remove();
 }
 
 /* ---------------- 结算表 ---------------- */
@@ -639,10 +730,15 @@ function renderSettlement(p) {
   const defMgmt = policyRate("承办管理费", 0.06);
   const defTax = policyRate("税费", 0.03);
   const f = p.finance || { participants: p.actual_ppl || p.plan_ppl, staff: 2, days: p.days, management_rate: defMgmt, tax_rate: defTax };
+  const paid = {};
+  for (const r of (p.settlement.rows || [])) paid[r.key] = !!r.reimbursed;
+  const PAID_KEY = { training_fee: "training", intercity_student: "intercity" };
+  const isPaid = (k) => !!paid[PAID_KEY[k] || k];
   $("#panel").innerHTML = `
     <div class="grid g-2-1">
       <div class="card">
-        <div class="card-head"><h3>附件18 费用结算明细表</h3><span class="sub">金额可直接修改，管理费与税费按公式自动生成</span></div>
+        <div class="card-head"><h3>附件18 费用结算明细表</h3><span class="sub">金额可直接修改，管理费与税费按公式自动生成</span>
+          <div class="right"><a class="btn btn-sm btn-soft" href="#/class/${p.code}/settle">${icon("up")}报销凭证 / 结算附件</a></div></div>
         <div class="card-body">
           <div class="form-row" style="grid-template-columns:repeat(4,1fr)">
             <div class="field"><label>实际人数</label><input id="f-participants" type="number" value="${f.participants ?? ""}"></div>
@@ -650,21 +746,31 @@ function renderSettlement(p) {
             <div class="field"><label>培训天数</label><input id="f-days" type="number" value="${f.days ?? ""}"></div>
             <div class="field"><label>管理费率</label><input id="f-management_rate" type="number" step="0.01" value="${f.management_rate ?? defMgmt}"></div>
           </div>
+          <div class="claim-bar">
+            <div><b>报销勾选</b><span>逐项勾选“已报销”，只做状态记录，不改变金额与合计</span></div>
+            <div class="claim-right"><b id="claimCount">已报销 0/0 · ¥ 0.00</b>
+              <button type="button" class="btn btn-xs" id="claimAll">全部标记已报销</button></div>
+          </div>
           ${FIN_GROUPS.map((g) => `
             <div style="margin:18px 0 8px"><b style="font-size:13px">${g.title}</b>
               ${g.derived ? `<span class="muted" style="font-size:11.5px">（自动生成）</span>` : ""}</div>
-            ${(g.keys || []).map((k) => `<div class="form-row" style="grid-template-columns:1.2fr 1fr 1.6fr;align-items:center;margin-bottom:8px">
+            ${(g.keys || []).map((k) => `<div class="form-row fin-row" style="grid-template-columns:1.2fr 1fr 1.35fr 108px;align-items:center;margin-bottom:8px">
               <div style="font-size:12.5px">${k.label}</div>
               <input class="fin-input" data-k="${k.k}" type="number" step="0.01" value="${Number(f[k.k] || 0)}"
                 style="border:1px solid var(--line);border-radius:8px;padding:7px 10px;width:100%;text-align:right;font-variant-numeric:tabular-nums">
               <div class="muted" style="font-size:11.5px">${k.hint || ""}</div>
+              <label class="pay-check" title="勾选表示该科目已完成报销">
+                <input type="checkbox" data-paid="${k.k}" ${isPaid(k.k) ? "checked" : ""}><i></i><span>已报销</span>
+              </label>
             </div>`).join("")}
-            ${g.derived ? `<div class="form-row" style="grid-template-columns:1.2fr 1fr 1.6fr;align-items:center;margin-bottom:8px">
+            ${g.derived ? `<div class="form-row fin-row" style="grid-template-columns:1.2fr 1fr 1.35fr 108px;align-items:center;margin-bottom:8px">
               <div style="font-size:12.5px">1. 承办管理费</div><input id="f-mgmt" disabled style="text-align:right;background:#f7f9fc;border:1px solid var(--line);border-radius:8px;padding:7px 10px">
-              <div class="muted" style="font-size:11.5px">（培训费＋接待费）× 管理费率</div></div>
-              <div class="form-row" style="grid-template-columns:1.2fr 1fr 1.6fr;align-items:center;margin-bottom:8px">
+              <div class="muted" style="font-size:11.5px">（培训费＋接待费）× 管理费率</div>
+              <label class="pay-check" title="勾选表示该科目已完成报销"><input type="checkbox" data-paid="mgmt" ${isPaid("mgmt") ? "checked" : ""}><i></i><span>已报销</span></label></div>
+              <div class="form-row fin-row" style="grid-template-columns:1.2fr 1fr 1.35fr 108px;align-items:center;margin-bottom:8px">
               <div style="font-size:12.5px">4. 税费</div><input id="f-tax" disabled style="text-align:right;background:#f7f9fc;border:1px solid var(--line);border-radius:8px;padding:7px 10px">
-              <div class="muted" style="font-size:11.5px">按 3% 简易征收</div></div>` : ""}
+              <div class="muted" style="font-size:11.5px">按 3% 简易征收</div>
+              <label class="pay-check" title="勾选表示该科目已完成报销"><input type="checkbox" data-paid="tax" ${isPaid("tax") ? "checked" : ""}><i></i><span>已报销</span></label></div>` : ""}
           `).join("")}
           <div class="flex" style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line)">
             <div><div class="muted" style="font-size:12px">结算合计</div>
@@ -692,7 +798,19 @@ function renderSettlement(p) {
     ["participants", "staff", "days", "management_rate"].forEach((k) => {
       const el = $(`#f-${k}`); if (el) o[k] = Number(el.value || 0);
     });
+    let base = {};
+    try { base = typeof f.notes === "string" ? JSON.parse(f.notes || "{}") : (f.notes || {}); } catch (e) { base = {}; }
+    const reimbursed = {};
+    $$("[data-paid]").forEach((el) => { reimbursed[PAID_KEY[el.dataset.paid] || el.dataset.paid] = el.checked; });
+    o.notes = { ...base, reimbursed };
     return o;
+  };
+  const FIELD_OF_PAID = {
+    training: "training_fee", meal: "meal", lodging: "lodging", intercity: "intercity_student",
+    banquet: "banquet", pocket: "pocket", gift: "gift", insurance: "insurance", medical: "medical",
+    vip: "vip", intl_travel: "intl_travel", transit_overseas: "transit_overseas",
+    transit_domestic: "transit_domestic", baggage: "baggage", staff_lodging: "staff_lodging",
+    staff_intercity: "staff_intercity", other: "other", mgmt: null, tax: null,
   };
   const update = () => {
     const o = readForm();
@@ -701,6 +819,16 @@ function renderSettlement(p) {
     $("#f-tax").value = c.tax.toFixed(2);
     $("#f-total").textContent = "¥ " + money(c.total);
     $("#f-upper").textContent = rmbUpper(c.total);
+    let paidCount = 0, paidSum = 0;
+    $$("[data-paid]").forEach((el) => {
+      if (!el.checked) return;
+      const k = el.dataset.paid;
+      const amt = k === "mgmt" ? c.mgmt : k === "tax" ? c.tax : Number(o[FIELD_OF_PAID[k]] || 0);
+      paidCount++; paidSum += amt;
+    });
+    const totalRows = $$("[data-paid]").length;
+    $("#claimCount").textContent = `已报销 ${paidCount}/${totalRows} 项 · ¥ ${money(paidSum)}`;
+    $("#claimAll").textContent = paidCount === totalRows && totalRows ? "全部取消勾选" : "全部标记已报销";
     // 校验：有学员明细时按抵离日期还原人天，否则按人数×天数测算
     const ppl = o.participants || 0, days = o.days || 0;
     const tr = p.trainees || [];
@@ -741,7 +869,16 @@ function renderSettlement(p) {
       <li>培训费如扣证书费 20 元/人，四张表须统一口径。</li>
       <li>平行班共同支出须有书面分摊依据。</li></ul></div>`;
   };
-  $$(".fin-input, #f-participants, #f-staff, #f-days, #f-management_rate").forEach((el) => el.addEventListener("input", update));
+  $$(".fin-input, #f-participants, #f-staff, #f-days, #f-management_rate, [data-paid]").forEach((el) => {
+    el.addEventListener("input", update);
+    if (el.type === "checkbox") el.addEventListener("change", update);
+  });
+  $("#claimAll").addEventListener("click", () => {
+    const boxes = $$("[data-paid]");
+    const all = boxes.every((b) => b.checked);
+    boxes.forEach((b) => { b.checked = !all; });
+    update();
+  });
   update();
   $("#saveFin").addEventListener("click", async () => {
     const o = readForm();
