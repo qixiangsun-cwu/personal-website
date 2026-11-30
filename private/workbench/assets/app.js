@@ -889,7 +889,205 @@ function renderSettlement(p) {
   });
 }
 
-/* ---------------- 指引 / 标准 ---------------- */
+/* ---------------- 开票 ---------------- */
+function renderInvoice(p) {
+  const inv = p.invoice || {};
+  const st = inv.status === "已开票" ? "已开票" : "待开票";
+  const tax = Number.isFinite(Number(inv.tax_rate)) ? Number(inv.tax_rate) : policyRate("税费", 0.03);
+  const amount = inv.amount ?? p.settlement.total;
+  const a2 = (p.materials || []).find((m) => m.def_code === "A2");
+  const reported = a2 && a2.status === "已通过";
+  const invGroups = {
+    INV: (p.files || []).filter((f) => f.def_code === "INV"),
+    INV_MAIL: (p.files || []).filter((f) => f.def_code === "INV_MAIL"),
+    INV_FORM: (p.files || []).filter((f) => f.def_code === "INV_FORM"),
+  };
+  $("#panel").innerHTML = `
+    <div class="invoice-hero">
+      <div>
+        <div class="flex wrap" style="gap:9px"><span class="eyebrow">Invoice · 发票开具</span>
+          ${st === "已开票" ? `<span class="badge b-green">已开票</span>` : `<span class="badge b-amber">待开票</span>`}
+          ${reported ? `<span class="badge b-blue">报送已完成</span>` : `<span class="badge b-gray">报送未完成</span>`}</div>
+        <h2>开票与归档</h2>
+        <p>整套结算材料报送商务部后，按 3% 简易征收开具发票；在此登记发票号码、金额与开票日期，并上传发票文件。开票操作独立于结算金额，不会改动已保存的结算表。</p>
+      </div>
+      <div class="invoice-amount">
+        <span>应开票价税合计</span>
+        <b>¥ ${money(p.settlement.total)}</b>
+        <small>${p.settlement.upper}</small>
+      </div>
+    </div>
+    <div class="grid g-2-1 mt16" style="align-items:start">
+      <div class="card">
+        <div class="card-head"><h3>发票信息</h3><span class="sub">先存草稿，确认开出后再切换为“已开票”</span></div>
+        <div class="card-body">
+          <div class="inv-state">
+            <label class="inv-state-opt ${st === "待开票" ? "on" : ""}">
+              <input type="radio" name="invStatus" value="待开票" ${st === "待开票" ? "checked" : ""}>
+              <div><b>待开票</b><span>材料已报送，等待开具或录入中</span></div>
+            </label>
+            <label class="inv-state-opt ${st === "已开票" ? "on" : ""}">
+              <input type="radio" name="invStatus" value="已开票" ${st === "已开票" ? "checked" : ""}>
+              <div><b>已开票</b><span>发票已开出，号码、日期与文件齐全</span></div>
+            </label>
+          </div>
+          <div class="form-row" style="grid-template-columns:1.4fr 1fr">
+            <div class="field"><label>发票号码</label><input id="inv-no" maxlength="60" value="${esc(inv.invoice_no || "")}" placeholder="如：24442000000123456789"></div>
+            <div class="field"><label>开票日期</label><input id="inv-date" type="date" value="${esc(inv.invoice_date || "")}"></div>
+          </div>
+          <div class="form-row" style="grid-template-columns:1.2fr .7fr 1.3fr">
+            <div class="field"><label>价税合计（元）</label><input id="inv-amount" type="number" step="0.01" value="${Number(amount) || 0}"></div>
+            <div class="field"><label>税率</label><input id="inv-tax" type="text" value="${(tax * 100).toFixed(2).replace(/\.00$/, "")}%" readonly></div>
+            <div class="field"><label>发票类型</label><select id="inv-type">
+              ${["电子发票（普通发票）", "电子发票（专用发票）", "纸质发票（普通发票）", "纸质发票（专用发票）"].map((x) => `<option ${x === (inv.invoice_type || "电子发票（普通发票）") ? "selected" : ""}>${x}</option>`).join("")}
+            </select></div>
+          </div>
+          <div class="form-row" style="grid-template-columns:1.4fr 1fr">
+            <div class="field"><label>购方名称</label><input id="inv-buyer" value="${esc(inv.buyer || "商务部国际商务官员研修学院")}"></div>
+            <div class="field"><label>销方名称</label><input id="inv-seller" value="${esc(inv.seller || "中华女子学院")}" readonly></div>
+          </div>
+          <div class="form-row" style="grid-template-columns:1fr 1.6fr">
+            <div class="field"><label>开票人</label><input id="inv-by" maxlength="40" value="${esc(inv.issued_by || "财务老师")}"></div>
+            <div class="field"><label>备注</label><input id="inv-note" maxlength="240" value="${esc(inv.note || "")}" placeholder="如：合同编号、项目名称、收款说明"></div>
+          </div>
+          <div id="invCheck" class="inv-check"></div>
+          <div class="flex" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
+            <span class="muted" style="font-size:11.5px">保存后立即写入线上，并记入操作日志。</span>
+            <button class="btn btn-primary" id="saveInvoice" style="margin-left:auto">${icon("check")}保存开票信息</button>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-head"><h3>票据领用申请表</h3><span class="sub">财务处模板</span></div>
+          <div class="card-body">
+            <p style="margin:0;font-size:12px;line-height:1.75;color:var(--ink-2)">领取发票时填写票据领用人、电话、到账时间与到账金额。打印后经部门负责人、财务部门审批并盖章。</p>
+            <div class="form-dl">
+              <a class="btn btn-primary btn-sm" href="assets/forms/票据领用申请表.docx" download>${icon("down")}下载 Word 模板</a>
+              <a class="btn btn-sm" href="assets/forms/票据领用申请表.pdf" target="_blank" rel="noopener">打印 / 查看 PDF</a>
+            </div>
+            <div class="attach-hint" style="margin-top:8px">模板为空白表，不含填写内容；下载后手写或打印填写。</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>开票前置</h3></div>
+          <div class="card-body">
+            <div class="inv-step ${reported ? "done" : ""}"><span>1</span><div><b>报送材料</b><p>${reported ? "盖章报送已完成" : "先在“05 报送与归档”完成 A2 盖章报送"}</p></div></div>
+            <div class="inv-step"><span>2</span><div><b>核对结算</b><p>价税合计应与附件18 结算合计一致，当前 ¥ ${money(p.settlement.total)}</p></div></div>
+            <div class="inv-step ${st === "已开票" ? "done" : ""}"><span>3</span><div><b>开具并归档</b><p>登记发票号、日期，下载并填写领用申请表，审批盖章后上传</p></div></div>
+            ${reported ? "" : `<div class="risk" style="margin-top:12px"><h5>提醒</h5><ul style="padding-left:16px;margin:0"><li>A2“盖章报送”尚未标记为已通过。可以先保存发票草稿，但建议在确认已开票前完成报送。</li></ul></div>`}
+          </div>
+        </div>
+        <div class="card mt16">
+          <div class="card-head"><h3>领用与盖章材料</h3><span class="sub" data-inv-total>0 / 3 已上传</span></div>
+          <div class="card-body">
+            <div class="inv-doc-group">
+              <div class="inv-doc-head"><div><b>发票文件</b><span>发票 PDF / OFD / XML 或扫描件</span></div>
+                <label class="btn btn-xs btn-soft attach-up">上传<input type="file" multiple data-invup="INV" accept=".pdf,.ofd,.xml,.jpg,.jpeg,.png,.webp,.zip"></label></div>
+              <div class="file-list" data-invf="INV"></div>
+            </div>
+            <div class="inv-doc-group">
+              <div class="inv-doc-head"><div><b>邮件审核结果（盖章）</b><span>审核通过邮件截图或 PDF，需加盖公章</span></div>
+                <label class="btn btn-xs btn-soft attach-up">上传<input type="file" multiple data-invup="INV_MAIL" accept=".pdf,.jpg,.jpeg,.png,.webp,.eml,.zip"></label></div>
+              <div class="file-list" data-invf="INV_MAIL"></div>
+            </div>
+            <div class="inv-doc-group">
+              <div class="inv-doc-head"><div><b>票据领用申请表（盖章）</b><span>审批签字并盖章后的扫描件</span></div>
+                <label class="btn btn-xs btn-soft attach-up">上传<input type="file" multiple data-invup="INV_FORM" accept=".pdf,.jpg,.jpeg,.png,.webp,.zip"></label></div>
+              <div class="file-list" data-invf="INV_FORM"></div>
+            </div>
+            <div class="attach-hint">三类材料分别归档，随本班材料包导出；单个文件不超过 8MB。</div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  const sel = () => $("input[name=invStatus]:checked")?.value || "待开票";
+  const updateInvCheck = () => {
+    const amt = Number($("#inv-amount").value || 0);
+    const diff = round2(amt - p.settlement.total);
+    const no = $("#inv-no").value.trim(), date = $("#inv-date").value;
+    $("#invCheck").innerHTML = `
+      <div class="inv-check-row"><span>价税合计与结算合计</span>${Math.abs(diff) < 0.01
+        ? `<b class="ok">一致 · ¥ ${money(amt)}</b>`
+        : `<b class="warn">差 ¥ ${money(Math.abs(diff))}</b>`}</div>
+      <div class="inv-check-row"><span>金额大写</span><b>${rmbUpper(amt)}</b></div>
+      <div class="inv-check-row"><span>开票要素</span>${no && date ? `<b class="ok">发票号、日期已填</b>` : `<b class="warn">发票号或日期未填</b>`}</div>`;
+  };
+  $$("input[name=invStatus]").forEach((el) => el.addEventListener("change", () => {
+    $$(".inv-state-opt").forEach((x) => x.classList.toggle("on", x.querySelector("input").checked));
+  }));
+  ["#inv-amount", "#inv-no", "#inv-date"].forEach((s) => $(s).addEventListener("input", updateInvCheck));
+  updateInvCheck();
+  $("#saveInvoice").addEventListener("click", async () => {
+    const status = sel();
+    const no = $("#inv-no").value.trim(), date = $("#inv-date").value;
+    if (status === "已开票" && (!no || !date)) return toast("已开票必须填写发票号码与开票日期", "err");
+    const payload = {
+      status, invoice_no: no, invoice_date: date,
+      amount: Number($("#inv-amount").value || 0),
+      buyer: $("#inv-buyer").value.trim(), seller: $("#inv-seller").value.trim(),
+      tax_rate: Number(String($("#inv-tax").value).replace("%", "")) / 100,
+      invoice_type: $("#inv-type").value, issued_by: $("#inv-by").value.trim(),
+      note: $("#inv-note").value.trim(),
+    };
+    try {
+      await api(`/api/projects/${p.code}/invoice`, { method: "POST", body: JSON.stringify(payload) });
+      toast(status === "已开票" ? "已确认开票" : "开票信息已保存", "ok");
+      const p2 = await api(`/api/projects/${p.code}`);
+      state.current = p2; route();
+    } catch (e) { toast(`保存失败：${e.message}`, "err"); }
+  });
+  const invGroupName = { INV: "发票文件", INV_MAIL: "邮件审核结果", INV_FORM: "票据领用申请表" };
+  const drawInvGroup = (code) => {
+    const box = $(`[data-invf="${code}"]`);
+    if (!box) return;
+    const files = invGroups[code] || [];
+    box.innerHTML = files.length ? files.map((f) => `<div class="file-item">
+        <span class="file-ext">${esc(fileExt(f.filename))}</span>
+        <div class="file-name"><b>${esc(f.filename)}</b><span>${fileSize(f.size)} · ${f.created_at.slice(0, 16).replace("T", " ")}</span></div>
+        <button class="btn btn-xs file-view" data-invopen="${f.id}" data-name="${esc(f.filename)}" data-mime="${esc(f.mime)}">查看</button>
+        <button class="file-x" data-invdel="${f.id}" data-name="${esc(f.filename)}">×</button>
+      </div>`).join("") : `<span class="attach-empty">尚未上传。</span>`;
+    $$("[data-invopen]", box).forEach((x) => x.addEventListener("click", () => previewAttachment(x.dataset.invopen, x.dataset.name, x.dataset.mime)));
+    $$("[data-invdel]", box).forEach((x) => x.addEventListener("click", async () => {
+      if (!confirm(`删除「${x.dataset.name}」？`)) return;
+      await api(`/api/files/${x.dataset.invdel}`, { method: "DELETE" });
+      invGroups[code] = invGroups[code].filter((f) => f.id !== x.dataset.invdel);
+      drawAllInv();
+      toast(`${invGroupName[code]}已删除`);
+    }));
+  };
+  const drawAllInv = () => {
+    Object.keys(invGroups).forEach(drawInvGroup);
+    const ready = Object.values(invGroups).filter((list) => list.length).length;
+    const tag = $("[data-inv-total]");
+    if (tag) tag.textContent = `${ready} / 3 类已上传`;
+  };
+  drawAllInv();
+  $$("[data-invup]").forEach((up) => {
+    up.addEventListener("change", async () => {
+      if (!up.files || !up.files.length) return;
+      const code = up.dataset.invup;
+      const picked = Array.from(up.files);
+      let saved = 0;
+      up.closest(".attach-up").classList.add("is-busy");
+      try {
+        for (const f of picked) {
+          if (f.size > 8 * 1024 * 1024) { toast(`「${f.name}」超过 8MB`, "err"); continue; }
+          const fd = new FormData();
+          fd.append("file", f); fd.append("stage", "invoice"); fd.append("def_code", code);
+          const meta = await api(`/api/projects/${p.code}/files`, { method: "POST", body: fd });
+          invGroups[code].unshift(meta); saved++;
+        }
+        if (saved) toast(`已上传 ${saved} 个${invGroupName[code]}`, "ok");
+        drawAllInv();
+      } catch (e) { toast(`上传失败：${e.message}`, "err"); }
+      finally { up.closest(".attach-up").classList.remove("is-busy"); up.value = ""; }
+    });
+  });
+}
+
+
 function viewGuide(key) {
   const active = META.stages.some((s) => s.key === key) ? key : META.stages[0].key;
   const idx = META.stages.findIndex((x) => x.key === active);

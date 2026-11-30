@@ -482,6 +482,92 @@ table.tbl .num { font-variant-numeric: tabular-nums; text-align: right; }
   .claim-right { margin-left: 0; width: 100%; justify-content: space-between; }
 }
 
+/* ---------------- 开票 ---------------- */
+.invoice-cta {
+  display: flex; align-items: center; justify-content: space-between; gap: 18px;
+  margin: 0 0 14px; padding: 16px 20px; border: 1px solid #dfcda9; border-radius: 12px;
+  background: linear-gradient(115deg, #fbf7ee, #fdfaf4 58%, #f7f0e2);
+}
+.invoice-cta .eyebrow { display: block; color: var(--brass); font-size: 9.5px; letter-spacing: .18em; margin-bottom: 3px; }
+.invoice-cta b { display: block; font-size: 14px; color: var(--ink); }
+.invoice-cta p { margin: 4px 0 0; font-size: 11.8px; line-height: 1.65; color: var(--ink-3); max-width: 560px; }
+.invoice-cta .btn { flex: 0 0 auto; }
+@media (max-width: 720px) { .invoice-cta { flex-direction: column; align-items: flex-start; } }
+.invoice-hero {
+  position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between;
+  gap: 28px; padding: 26px 30px; border-radius: 14px; color: #f3ecdf;
+  background:
+    radial-gradient(620px 260px at 92% -20%, rgba(201,166,107,.28), transparent 60%),
+    linear-gradient(118deg, #0e1726, #1b2d47 62%, #223a59);
+}
+.invoice-hero::after {
+  content: ""; position: absolute; right: 28px; bottom: 20px; width: 92px; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(201,166,107,.7));
+}
+.invoice-hero h2 { color: #fff; font-size: 26px; margin: 10px 0 8px; letter-spacing: .01em; }
+.invoice-hero p { color: rgba(255,255,255,.66); max-width: 660px; font-size: 12.5px; line-height: 1.85; margin: 0; }
+.invoice-hero .eyebrow { color: #d9bd8c; }
+.invoice-hero .badge.b-green { background: rgba(36,121,93,.22); color: #9fe0c8; border-color: rgba(159,224,200,.28); }
+.invoice-hero .badge.b-amber { background: rgba(201,166,107,.16); color: #e7c98f; border-color: rgba(231,201,143,.26); }
+.invoice-hero .badge.b-blue { background: rgba(120,170,235,.14); color: #b7d3f5; border-color: rgba(183,211,245,.24); }
+.invoice-hero .badge.b-gray { background: rgba(255,255,255,.08); color: #b9c2ce; border-color: rgba(255,255,255,.16); }
+.invoice-amount {
+  flex: 0 0 260px; display: flex; flex-direction: column; gap: 5px; padding-left: 24px;
+  border-left: 1px solid rgba(255,255,255,.14);
+}
+.invoice-amount span { font-size: 10px; letter-spacing: .18em; color: #c9b48e; text-transform: uppercase; }
+.invoice-amount b { font-size: 27px; color: #fff; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.invoice-amount small { font-size: 10.5px; color: rgba(255,255,255,.52); line-height: 1.6; }
+.inv-state { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px; }
+.inv-state-opt {
+  position: relative; display: flex; align-items: flex-start; gap: 10px; padding: 12px 13px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--paper-2); cursor: pointer;
+  transition: border-color .15s, background .15s, box-shadow .15s;
+}
+.inv-state-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.inv-state-opt::before {
+  content: ""; flex: 0 0 15px; width: 15px; height: 15px; margin-top: 2px; border-radius: 50%;
+  border: 1.5px solid #c9b48e; background: #fff;
+}
+.inv-state-opt.on { border-color: #d5bc8c; background: linear-gradient(180deg, #fdfaf3, #fff); box-shadow: 0 0 0 3px rgba(168,131,74,.08); }
+.inv-state-opt.on::before { background: var(--brass); border-color: var(--brass); box-shadow: inset 0 0 0 3px #fff; }
+.inv-state-opt b { display: block; font-size: 12.5px; color: var(--ink); }
+.inv-state-opt span { display: block; margin-top: 3px; font-size: 10.5px; color: var(--ink-3); line-height: 1.5; }
+.inv-check {
+  border: 1px solid var(--line); border-radius: 10px; background: var(--paper-2);
+  padding: 4px 13px; margin-top: 4px;
+}
+.inv-check-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 7px 0; border-bottom: 1px solid var(--line-2); font-size: 11.5px; }
+.inv-check-row:last-child { border-bottom: 0; }
+.inv-check-row span { color: var(--ink-3); }
+.inv-check-row b { text-align: right; font-variant-numeric: tabular-nums; }
+.inv-check-row b.ok { color: var(--green); }
+.inv-check-row b.warn { color: var(--amber); }
+.inv-step { display: flex; gap: 11px; padding: 9px 0; border-bottom: 1px solid var(--line-2); }
+.inv-step:last-child { border-bottom: 0; }
+.inv-step > span {
+  flex: 0 0 24px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  background: #f1ece3; color: #8b7350; font-size: 11px; font-weight: 700;
+}
+.inv-step.done > span { background: var(--green-soft); color: var(--green); }
+.inv-step b { display: block; font-size: 12px; color: var(--ink); }
+.inv-step p { margin: 2px 0 0; font-size: 10.8px; line-height: 1.6; color: var(--ink-3); }
+.form-dl { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.inv-doc-group { padding: 10px 0 12px; border-bottom: 1px solid var(--line-2); }
+.inv-doc-group:first-child { padding-top: 0; }
+.inv-doc-group:last-of-type { border-bottom: 0; }
+.inv-doc-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 7px; }
+.inv-doc-head b { display: block; font-size: 11.8px; color: var(--ink); }
+.inv-doc-head span { display: block; margin-top: 2px; font-size: 10px; color: var(--ink-3); line-height: 1.5; }
+.inv-doc-head .attach-up { flex: 0 0 auto; }
+@media (max-width: 900px) {
+  .invoice-hero { flex-direction: column; align-items: flex-start; }
+  .invoice-amount { flex: none; width: 100%; border-left: 0; border-top: 1px solid rgba(255,255,255,.14); padding: 14px 0 0; }
+  .inv-state { grid-template-columns: 1fr; }
+  .inv-check-row { align-items: flex-start; flex-direction: column; gap: 3px; }
+  .inv-check-row b { text-align: left; }
+}
+
 /* ---------------- 抽屉 ---------------- */
 .mask { position: fixed; inset: 0; background: rgba(14,23,38,.38); backdrop-filter: blur(3px); z-index: 60; opacity: 0; pointer-events: none; transition: .22s; }
 .mask.show { opacity: 1; pointer-events: auto; }
