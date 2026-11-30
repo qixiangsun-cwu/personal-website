@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>书中世界：藏书阁 · WebXR</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      overflow: hidden;
+      background: #0d101b;
+      color: #eef2ff;
+      font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    #hud {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: rgba(13, 16, 27, 0.78);
+      border: 1px solid rgba(212, 175, 55, 0.45);
+      border-radius: 12px;
+      padding: 12px 14px;
+      max-width: 340px;
+      backdrop-filter: blur(6px);
+    }
+    #hud h1 { font-size: 16px; color: #ffe699; }
+    #hud p { font-size: 12px; line-height: 1.5; color: #cbd5e1; }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      cursor: pointer;
+      border: 1px solid #d4af37;
+      background: linear-gradient(135deg, #242b45, #181e33);
+      color: #ffe699;
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    #btn-exit-vr { border-color: #f87171; color: #fecaca; display: none; }
+  </style>
+  <script type="module" crossorigin src="./assets/index-CAJSCaux.js"></script>
+</head>
+<body>
+  <div id="hud">
+    <h1>书中世界 · 藏书阁（阶段一底座）</h1>
+    <p id="status-line">正在检测 WebXR 设备...</p>
+    <p id="perf-line">FPS: -- | DrawCall: -- | 三角面: --</p>
+    <p>M: 3D腕表 | 右键地面: 传送 | Q/E: 45°转向 | R: 一键重置</p>
+    <div class="btn-row">
+      <button id="btn-enter-vr" disabled>进入 VR</button>
+      <button id="btn-exit-vr">退出 VR</button>
+      <button id="btn-export-data">导出 xr-data.json</button>
+    </div>
+  </div>
+</body>
+</html>

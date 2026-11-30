@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#17100d">
+  <title>VocalTide｜VR 复古音像工作室</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='29' fill='%2317100d' stroke='%23d98238' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='15' fill='none' stroke='%23f2dfbb' stroke-width='2'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23d98238'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css?v=wall-records">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./assets/vendor/three/build/three.module.js",
+        "three/addons/": "./assets/vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="loading" class="loading-screen">
+    <div class="loading-mark" aria-hidden="true"><span></span></div>
+    <p>正在点亮工作室</p>
+  </div>
+
+  <button id="guide-open" class="guide-open glass-panel" type="button">智能导览 · 成就</button>
+  <section id="guide-panel" class="guide-panel glass-panel" aria-label="智能导览和体验记录" hidden>
+    <button class="panel-grip" type="button" data-drag-panel="#guide-panel" aria-label="拖动智能导览">⠿ 拖动</button>
+    <button id="guide-close" type="button" aria-label="关闭智能导览">×</button>
+    <h2>VocalTide 导览</h2>
+    <label>回答方式
+      <select id="guide-mode"><option value="auto">自动，优先在线</option><option value="offline">离线演示</option></select>
+    </label>
+    <p id="guide-status" role="status">可询问设备用法或下一步操作</p>
+    <form id="guide-form">
+      <label for="guide-question">你想了解什么？</label>
+      <input id="guide-question" maxlength="500" required placeholder="例如：为什么投影没声音？" autocomplete="off">
+      <button id="guide-submit" type="submit">询问导览</button>
+    </form>
+    <p id="guide-answer" role="status">我会根据当前的设备状态给你操作建议。</p>
+    <details>
+      <summary>体验成就 <span id="goal-count">0 / 8</span></summary>
+      <ul id="goal-list"></ul>
+    </details>
+    <button id="export-experience" type="button">导出体验 JSON</button>
+  </section>
+
+  <header class="brand-card glass-panel">
+    <p class="eyebrow">ARCHIVE NO. 1978</p>
+    <h1>VocalTide</h1>
+    <p>VR 复古音像工作室</p>
+  </header>
+
+  <aside class="status-card glass-panel" aria-live="polite">
+    <div class="status-head">
+      <span class="status-dot"></span>
+      <span>工作室状态</span>
+    </div>
+    <dl>
+      <div><dt>黑胶</dt><dd id="status-vinyl">待放置</dd></div>
+      <div><dt>磁带</dt><dd id="status-tape">待放置</dd></div>
+      <div><dt>胶片</dt><dd id="status-film">待放置</dd></div>
+      <div><dt>音频</dt><dd id="status-audio">空间外放</dd></div>
+    </dl>
+  </aside>
+
+  <div class="action-bar glass-panel">
+    <button id="help-button" type="button">操作说明</button>
+    <span class="rule"></span>
+    <button id="reset-button" type="button">复位物品</button>
+    <span class="rule"></span>
+    <button id="left-wall-light" class="light-toggle active" type="button" aria-pressed="true">左墙灯 · 开</button>
+    <button id="right-wall-light" class="light-toggle active" type="button" aria-pressed="true">右墙灯 · 开</button>
+    <button id="remove-headphones" type="button" hidden>摘下耳机</button>
+    <button id="stand-chair" type="button" hidden>起身</button>
+  </div>
+
+  <details class="mixer glass-panel">
+    <summary>音量</summary>
+    <div class="mixer-tracks">
+      <button class="panel-grip" type="button" data-drag-panel=".mixer" aria-label="拖动音量面板">⠿ 拖动</button>
+      <div class="mixer-row"><label>背景音乐 <input type="range" data-channel="ambience" min="0" max="100" value="24"><output>24%</output></label><button type="button" data-mute="ambience" aria-label="背景音乐静音" aria-pressed="false">静音</button></div>
+      <div class="mixer-row"><label>黑胶唱片 <input type="range" data-channel="vinyl" min="0" max="100" value="75"><output>75%</output></label><button type="button" data-mute="vinyl" aria-label="黑胶唱片静音" aria-pressed="false">静音</button></div>
+      <div class="mixer-row"><label>磁带录音 <input type="range" data-channel="tape" min="0" max="100" value="72"><output>72%</output></label><button type="button" data-mute="tape" aria-label="磁带录音静音" aria-pressed="false">静音</button></div>
+      <div class="mixer-row"><label>投影视频 <input type="range" data-channel="film" min="0" max="100" value="65"><output>65%</output></label><button type="button" data-mute="film" aria-label="投影视频静音" aria-pressed="false">静音</button></div>
+      <span id="ambience-state" class="mixer-state"></span>
+    </div>
+  </details>
+  <button id="enable-ambience" class="enable-ambience glass-panel" type="button" hidden>开启背景音乐</button>
+
+  <section id="info-panel" class="info-panel glass-panel" aria-hidden="true">
+    <button class="panel-grip" type="button" data-drag-panel="#info-panel" aria-label="拖动设备介绍">⠿ 拖动</button>
+    <button id="close-info" class="close-button" type="button" aria-label="关闭介绍">×</button>
+    <p id="info-kicker" class="eyebrow">馆藏设备</p>
+    <h2 id="info-title">VocalTide</h2>
+    <p id="info-description">靠近并点击设备，了解它的故事。</p>
+    <div id="info-action" class="info-action"></div>
+    <div id="vinyl-controls" class="media-controls" hidden>
+      <button type="button" data-vinyl-step="-1" aria-label="上一首唱片">◀</button>
+      <span id="vinyl-track"></span>
+      <button type="button" data-vinyl-step="1" aria-label="下一首唱片">▶</button>
+    </div>
+    <div id="tape-controls" class="media-controls" hidden>
+      <button type="button" data-tape-step="-1" aria-label="上一段磁带">◀</button>
+      <span id="tape-track"></span>
+      <button type="button" data-tape-step="1" aria-label="下一段磁带">▶</button>
+    </div>
+    <div id="film-controls" class="media-controls" hidden>
+      <button type="button" data-film-step="-1" aria-label="上一项放映">◀</button>
+      <span id="film-track"></span>
+      <button type="button" data-film-step="1" aria-label="下一项放映">▶</button>
+    </div>
+    <button id="move-projector" class="projector-move" type="button" aria-pressed="false" hidden>移开投影仪</button>
+    <button id="sit-chair" class="projector-move" type="button" hidden>坐下</button>
+  </section>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="record-actions" class="record-actions glass-panel" hidden>
+    <button class="panel-grip" type="button" data-drag-panel="#record-actions" aria-label="拖动唱片操作条">⠿ 拖动</button>
+    <span id="record-view-title"></span>
+    <div>
+      <button id="record-rotate" type="button">转动查看</button>
+      <button id="record-insert" type="button">装入唱片机</button>
+      <button id="record-return" type="button">放回唱片墙</button>
+    </div>
+  </div>
+  <div class="reticle" aria-hidden="true"></div>
+
+  <footer class="desktop-hint">
+    <span><kbd>WASD</kbd> 漫游</span>
+    <span><kbd>拖拽</kbd> 环视</span>
+    <span><kbd>滚轮</kbd> 前后移动</span>
+    <span><kbd>点击</kbd> 交互 / 拿放</span>
+  </footer>
+
+  <script type="module" src="./js/main.js?v=wall-records"></script>
+</body>
+</html>
