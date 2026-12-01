@@ -1,0 +1,3327 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>幕起之时 · WebXR 沉浸式音乐剧体验</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #1a1820; font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+    #info { position: fixed; top: 16px; left: 16px; z-index: 10; color: #e8e0d0; background: rgba(10,8,18,.72); backdrop-filter: blur(8px); padding: 12px 16px; border-radius: 10px; font-size: 13px; line-height: 1.7; pointer-events: none; max-width: 340px; border: 1px solid rgba(200,170,110,.25); }
+    #info b { color: #d4af6a; }
+    #status { position: fixed; bottom: 16px; left: 16px; z-index: 10; color: #c8b898; font-size: 12px; background: rgba(10,8,18,.6); padding: 8px 12px; border-radius: 8px; pointer-events: none; max-width: 70vw; }
+    #hud { position: fixed; top: 16px; right: 16px; z-index: 10; text-align: right; color: #c8b898; font-size: 12px; line-height: 1.8; pointer-events: none; }
+    #hud .step { color: #d4af6a; font-weight: 600; font-size: 14px; }
+    #blockingLabel { position: fixed; bottom: 92px; left: 50%; transform: translateX(-50%); z-index: 11; color: #f0dca0; background: rgba(10,8,18,.78); border: 1px solid rgba(212,175,106,.5); padding: 10px 22px; border-radius: 999px; font-size: 14px; letter-spacing: .5px; opacity: 0; transition: opacity .35s ease; pointer-events: none; white-space: nowrap; }
+    #legend { position: fixed; bottom: 16px; right: 16px; z-index: 10; color: #c8b898; font-size: 12px; background: rgba(10,8,18,.6); padding: 10px 14px; border-radius: 8px; line-height: 1.8; pointer-events: none; }
+    #legend .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+  </style>
+</head>
+<body>
+<div id="info">
+  <b>「幕起之时」</b> · 替补演员首演夜<br>
+  PC：<b>WASD</b> 移动 · <b>Shift</b> 奔跑 · 鼠标拖拽环视 · 点击物件推进<br>
+  头显：扳机选取/抓取 · 摇杆移动（推满摇杆奔跑） · 摇杆按下传送<br>
+  <b>P</b> 切换路径可视化
+</div>
+<div id="hud">
+  <div class="step" id="stepLabel">后台 · 候场</div>
+  <div id="hintLabel">沿指示牌走向化妆间</div>
+</div>
+<div id="status">就绪</div>
+<div id="blockingLabel"></div>
+<div id="legend">
+  <div><span class="dot" style="background:#4ecb71"></span>观众路径：入口 → 检票 → 座位</div>
+  <div><span class="dot" style="background:#d4af6a"></span>演员路径：后台 → 侧台 → 舞台</div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { VRButton } from 'three/addons/webxr/VRButton.js';
+import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
+
+/* ============================================================
+   0. 全局状态
+   ============================================================ */
+const STATE = {
+  phase: 'backstage',
+  ticketChecked: false,
+  makeupDone: false,
+  stageMarkDone: false,
+  actorsOnStage: false,
+  actorsReady: false,       // 演员全部在舞台上就位
+  actorsBackstage: false,
+  curtainStarted: false,
+  curtainReady: false,      // 场铃播完后才允许开幕
+  showStarted: false,
+  bellPlayed: false,
+  audienceSeated: false,    // 观众全部入场
+  doorsOpened: false,       // 演员确认后就位、开放观众入场
+  houseDim: false,          // 观众席灯光转暗
+  micReady: false,          // 追光亮起，提示握麦
+  micHeld: false,           // 已双手握住话筒
+  songEnded: false,         // 演出歌曲播放完毕
+  crouching: false,         // 随音乐蹲下
+  driveCue: false,          // 40 秒后进入开车场景
+  cliffCue: false,          // 1 分 17 秒飞跃悬崖
+  partnerBackCue: false,    // 1 分 35 秒搭档回沙发
+  hatCue: false,            // 1 分 40 秒可给搭档戴帽
+  hatDone: false,
+  hat2Cue: false,           // 1 分 45 秒沙发后的牛仔帽
+  hat2Done: false,
+  danceCue: false,          // 2 分 15 秒双人舞
+  spotsCue: false,          // 2 分 30 秒左右两侧光圈
+  finalCue: false,          // 2 分 41 秒中央定点
+  countdownCue: false,      // 2 分 42 秒倒数
+  finaleCue: false,         // 2 分 45 秒三色追光
+  headToAudience: false,
+  playerSeated: false,      // 玩家已坐到沙发上
+  steer: 0,                 // 方向盘转向 -1 ~ 1
+  grabbed: { left: null, right: null },
+  voiceActive: false,
+  handTrackingAvailable: false,
+  hapticAvailable: true,
+  showPaths: true,
+};
+
+const STEPS = [
+  { id: 'lobby',     label: '前厅 · 检票',     hint: '点击检票机检票，再点击节目单入场' },
+  { id: 'backstage', label: '后台 · 候场',     hint: '沿指示牌走向化妆间' },
+  { id: 'dressing',  label: '化妆间 · 换装',   hint: '点击牛仔帽、披风穿戴，点击粉盒化妆' },
+  { id: 'wings',     label: '侧台 · 候场',     hint: '看舞台监督手势，点击台词卡确认' },
+  { id: 'stage',     label: '舞台 · 登台',     hint: '走到舞台中央光区，再点击走位卡' },
+  { id: 'curtain',   label: '谢幕 · 掌声',     hint: '双手致意，感受掌声节拍' },
+];
+
+const clock = new THREE.Clock();
+const canvas = document.createElement('canvas');
+document.body.appendChild(canvas);
+
+/* ============================================================
+   1. 渲染器 / 场景 / 相机
+   ============================================================ */
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.xr.enabled = true;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a1820);
+scene.fog = new THREE.FogExp2(0x1a1820, 0.008);
+
+const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.05, 80);
+camera.position.set(0, 1.6, 0);
+camera.rotation.x = -0.06;
+camera.layers.set(0);
+
+// ✅ 玩家（替补演员）重生在舞台后方的后台走廊，面朝化妆间
+const cameraRig = new THREE.Group();
+cameraRig.position.set(-6, 0, -18.5);
+cameraRig.rotation.y = -Math.PI / 2;
+cameraRig.add(camera);
+scene.add(cameraRig);
+
+/* ============================================================
+   2. 音频
+   ============================================================ */
+const listener = new THREE.AudioListener();
+camera.add(listener);
+function resumeAudio() { const ctx = listener.context; if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); }
+/* ---------- 演出音乐（开场后播放） ---------- */
+const showAudio = new Audio(encodeURI('坠落到底 .mp3'));
+showAudio.preload = 'auto';
+showAudio.loop = false;
+showAudio.volume = 0.55;
+showAudio.addEventListener('ended', () => {
+  STATE.songEnded = true;
+  stageCard.visible = true;   // 歌曲结束才出现谢幕用的走位卡
+  showToast('歌曲结束 · 可以谢幕了', 2600);
+  setHint('歌曲结束。点击走位提示卡进入谢幕。');
+});
+function startShowMusic() {
+  resumeAudio();
+  const p = showAudio.play();
+  if (p && p.catch) p.catch(() => {});
+}
+function stopShowMusic() {
+  showAudio.pause();
+}
+
+/* ---------- 场铃（观众入场完毕提示 + 开幕前场铃） ---------- */
+const bellAudio = new Audio('curtain-bell.mp3');
+bellAudio.preload = 'auto';
+bellAudio.volume = 0.9;
+
+// 合成双音提示铃（音频文件不可用时的兜底，也用作"演员请就位"提示音）
+function playCueChime() {
+  try {
+    resumeAudio();
+    const ctx = listener.context;
+    if (ctx.state !== 'running') return;
+    [0, 0.42].forEach((offset, k) => {
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = k ? 1174.66 : 880;
+      const t0 = ctx.currentTime + offset;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(0.26, t0 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.6);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(t0); osc.stop(t0 + 1.7);
+    });
+  } catch (e) { /* 音频上下文不可用时静默 */ }
+}
+
+let bellFadeTimer = null;
+// 场铃淡出
+function fadeCurtainBell() {
+  if (bellFadeTimer) clearInterval(bellFadeTimer);
+  bellFadeTimer = setInterval(() => {
+    bellAudio.volume = Math.max(0, bellAudio.volume - 0.1);
+    if (bellAudio.volume <= 0.001) {
+      clearInterval(bellFadeTimer); bellFadeTimer = null;
+      try { bellAudio.pause(); } catch (e) {}
+    }
+  }, 120);
+}
+
+// 开幕前场铃：先响场铃，8.5 秒后允许拉幕（仍要等观众全部入场）
+function playCurtainBell() {
+  if (STATE.bellPlayed) return;
+  STATE.bellPlayed = true;
+  setHint('场铃响起 · 幕布即将拉开');
+  showToast('场铃 · 全体就位', 2400);
+
+  const openUp = () => {
+    if (STATE.curtainReady) return;
+    STATE.curtainReady = true;
+    if (!STATE.audienceSeated) setHint('场铃已响。等待观众全部入场后拉开幕布。');
+    else if (!STATE.actorsReady) setHint('场铃已响。演员正在化妆间准备，即将登台。');
+  };
+
+  bellAudio.addEventListener('error', () => { playCueChime(); }, { once: true });
+  const p = bellAudio.play();
+  if (p && p.catch) p.catch(() => { playCueChime(); });
+  setTimeout(openUp, 8500);
+}
+
+/* ============================================================
+   3. 场景
+   ============================================================ */
+const matWood = new THREE.MeshStandardMaterial({ color: 0x6a4a30, roughness: 0.7, metalness: 0.05 });
+const matDarkWood = new THREE.MeshStandardMaterial({ color: 0x3e2818, roughness: 0.8 });
+const matVelvet = new THREE.MeshStandardMaterial({ color: 0x7a1522, roughness: 0.9, side: THREE.DoubleSide });
+const matGold = new THREE.MeshStandardMaterial({ color: 0xd4af6a, roughness: 0.3, metalness: 0.8 });
+
+function makeFloor(w, d, x, z, color) {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ color, roughness: 0.85 }));
+  mesh.rotation.x = -Math.PI / 2; mesh.position.set(x, 0, z);
+  mesh.receiveShadow = true; mesh.userData.isFloor = true;
+  scene.add(mesh); return mesh;
+}
+
+// ✅ 前厅地板扩大到 z 2~14，覆盖门外门厅
+const lobbyFloor = makeFloor(24, 12, 0, 8, 0x3a2a1e);
+const corridorFloor = makeFloor(8, 14, -8, -2, 0x2e2218);
+const dressingFloor = makeFloor(8, 8, -8, -9, 0x3e2e20);
+const wingsFloor = makeFloor(6, 6, -2, -9, 0x342820);
+// 舞台抬高 0.6，做成有厚度的台面
+const STAGE_H = 0.6;
+const stageFloor = new THREE.Mesh(
+  new THREE.BoxGeometry(16, STAGE_H, 10),
+  new THREE.MeshStandardMaterial({ color: 0x4a3422, roughness: 0.85 })
+);
+stageFloor.position.set(2, STAGE_H / 2, -9);
+stageFloor.receiveShadow = true;
+scene.add(stageFloor);
+// ✅ 舞台/后台左右互换后补上未覆盖的地板：舞台前方条带 + 右后角缝隙
+const fillFloorA = makeFloor(9, 6, -7.5, -1, 0x3a2a1e); fillFloorA.position.y = 0.003;
+const fillNear = makeFloor(7, 1.8, 0.5, 1.1, 0x3a2a1e); fillNear.position.y = 0.003;
+const fillFar = makeFloor(7, 0.8, 0.5, -3.6, 0x3a2a1e); fillFar.position.y = 0.003;
+const fillSide = makeFloor(1, 3.4, 3.5, -1.5, 0x3a2a1e); fillSide.position.y = 0.003;
+const rightFill = makeFloor(8, 14, 8, -2, 0x241a12); rightFill.position.y = 0.003;
+
+// 乐池下沉
+const PIT_DEPTH = 0.85;
+const pitBottom = new THREE.Mesh(
+  new THREE.PlaneGeometry(6, 3.4),
+  new THREE.MeshStandardMaterial({ color: 0x1e1710, roughness: 0.9 })
+);
+pitBottom.rotation.x = -Math.PI / 2;
+pitBottom.position.set(0, -PIT_DEPTH, -1.5);
+pitBottom.receiveShadow = true;
+scene.add(pitBottom);
+const pitWallMat = new THREE.MeshStandardMaterial({ color: 0x2a2018, roughness: 0.9 });
+[
+  { w: 6, d: 0.1, x: 0, z: -3.17 },
+  { w: 6, d: 0.1, x: 0, z: 0.17 },
+  { w: 0.1, d: 3.4, x: -2.95, z: -1.5 },
+  { w: 0.1, d: 3.4, x: 2.95, z: -1.5 }
+].forEach(({ w, d, x, z }) => {
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(w, PIT_DEPTH, d), pitWallMat);
+  wall.position.set(x, -PIT_DEPTH / 2, z);
+  scene.add(wall);
+});
+// 乐池组：乐器与池灯挂在这里，整体下沉
+const pit = new THREE.Group();
+pit.position.set(0, 0, -2);
+scene.add(pit);
+pit.position.y = -PIT_DEPTH;
+const fillFloorB = makeFloor(8, 1, 8, -13.5, 0x3e2e20); fillFloorB.position.y = 0.003;
+
+/* ---------- 前厅：检票台移到剧场门外 ---------- */
+// ✅ 检票台移到 z=9，偏左侧，位于观众席后方门厅
+const lobbyCounter = new THREE.Mesh(new THREE.BoxGeometry(3, 1.1, 0.8), matWood);
+lobbyCounter.position.set(-5.5, 0.55, 9.0);
+lobbyCounter.castShadow = true; lobbyCounter.receiveShadow = true;
+scene.add(lobbyCounter);
+
+const ticketMachine = new THREE.Mesh(
+  new THREE.BoxGeometry(0.28, 0.18, 0.22),
+  new THREE.MeshStandardMaterial({ color: 0x2a2a3a, roughness: 0.4, metalness: 0.7 })
+);
+ticketMachine.position.set(-5.5, 1.18, 8.75);
+ticketMachine.castShadow = true;
+ticketMachine.userData = { interactive: true, type: 'ticketMachine', label: '检票机' };
+scene.add(ticketMachine);
+
+const ticketLight = new THREE.Mesh(
+  new THREE.SphereGeometry(0.025, 8, 6),
+  new THREE.MeshBasicMaterial({ color: 0x882020 })
+);
+ticketLight.position.set(-5.5, 1.28, 8.65);
+scene.add(ticketLight);
+
+const programCanvas = document.createElement('canvas');
+programCanvas.width = 512; programCanvas.height = 700;
+const pctx = programCanvas.getContext('2d');
+pctx.fillStyle = '#1a1410'; pctx.fillRect(0, 0, 512, 700);
+pctx.strokeStyle = '#b8914a'; pctx.lineWidth = 8; pctx.strokeRect(20, 20, 472, 660);
+pctx.fillStyle = '#d4af6a'; pctx.font = 'bold 54px "PingFang SC", "Microsoft YaHei", sans-serif';
+pctx.textAlign = 'center'; pctx.fillText('幕起之时', 256, 130);
+pctx.font = '28px "PingFang SC", "Microsoft YaHei", sans-serif';
+pctx.fillStyle = '#c8b898'; pctx.fillText('首演夜 · 节目单', 256, 200);
+pctx.font = '20px "PingFang SC", "Microsoft YaHei", sans-serif';
+pctx.fillStyle = '#9a9488';
+['第一幕  后台的钟声', '第二幕  侧台的呼吸', '第三幕  灯亮之前', '', '今晚，你替补上场'].forEach((t, i) => pctx.fillText(t, 256, 300 + i * 42));
+
+// ✅ 节目单移到检票台旁，面向门外观众
+const programMesh = new THREE.Mesh(
+  new THREE.PlaneGeometry(1.0, 1.37),
+  new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(programCanvas), transparent: true })
+);
+programMesh.position.set(-4.0, 1.5, 9.2);
+programMesh.userData = { interactive: true, type: 'program', label: '节目单' };
+programMesh.visible = false;
+scene.add(programMesh);
+
+function makeLabel(text) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = 'rgba(20, 16, 12, 0.85)'; ctx.fillRect(0, 0, 256, 64);
+  ctx.strokeStyle = '#b8914a'; ctx.lineWidth = 2; ctx.strokeRect(4, 4, 248, 56);
+  ctx.fillStyle = '#d4af6a'; ctx.font = 'bold 22px "PingFang SC", sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, 128, 32);
+  return new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.15),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true }));
+}
+
+const programLabel = makeLabel('点击节目单入场');
+programLabel.position.set(-4.0, 2.32, 9.2);
+programLabel.visible = false;
+scene.add(programLabel);
+
+/* ---------- 通用 NPC ---------- */
+function createSimpleNPC(opts) {
+  const g = new THREE.Group();
+  const skin = new THREE.MeshStandardMaterial({ color: opts.skin || 0xe0b090, roughness: 0.6 });
+  const cloth = new THREE.MeshStandardMaterial({ color: opts.cloth || 0x2a2038, roughness: 0.8 });
+  const pants = new THREE.MeshStandardMaterial({ color: opts.pants || 0x14121e, roughness: 0.9 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: opts.hair || 0x1a1010, roughness: 0.8 });
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0a0a0a });
+
+  const legGeo = new THREE.CapsuleGeometry(0.06, 0.55, 4, 8);
+  const legL = new THREE.Mesh(legGeo, pants); legL.position.set(-0.08, 0.35, 0); g.add(legL);
+  const legR = legL.clone(); legR.position.x = 0.08; g.add(legR);
+
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.5, 12), cloth);
+  torso.position.y = 0.9; g.add(torso);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), skin);
+  head.position.y = 1.3; g.add(head);
+
+  const eyeGeo = new THREE.SphereGeometry(0.012, 6, 4);
+  const eyeL = new THREE.Mesh(eyeGeo, eyeMat); eyeL.position.set(-0.035, 0.02, 0.095); head.add(eyeL);
+  const eyeR = eyeL.clone(); eyeR.position.x = 0.035; head.add(eyeR);
+
+  const hair = new THREE.Mesh(
+    new THREE.SphereGeometry(0.105, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.45),
+    hairMat
+  );
+  hair.position.y = 1.315; g.add(hair);
+
+  const armGeo = new THREE.CapsuleGeometry(0.04, 0.3, 4, 8);
+  const armL = new THREE.Mesh(armGeo, cloth);
+  armL.position.set(-0.2, 1.0, 0); armL.rotation.z = 0.1; g.add(armL);
+  const armR = armL.clone(); armR.position.x = 0.2; armR.rotation.z = -0.1; g.add(armR);
+
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+
+  return {
+    group: g, armL, armR, head, legL, legR,
+    seated: false,
+    setSeated(seated, baseY = 0) {
+      this.seated = seated;
+      // 坐着时双腿不隐藏，改为向前倾斜，避免"腿消失"
+      legL.rotation.x = seated ? -0.9 : 0;
+      legR.rotation.x = seated ? -0.9 : 0;
+      legL.position.y = seated ? 0.42 : 0.35;
+      legR.position.y = seated ? 0.42 : 0.35;
+      g.position.y = seated ? baseY - 0.28 : baseY;
+    }
+  };
+}
+
+// ✅ 检票员移到门厅检票台后方，面向门外入口
+const ticketClerk = createSimpleNPC({ cloth: 0x2a1a3a, pants: 0x14121e, hair: 0x2a1810 });
+ticketClerk.group.position.set(-6.5, 0, 9.5);
+ticketClerk.group.rotation.y = 0;
+scene.add(ticketClerk.group);
+
+/* ---------- 后台走廊 ---------- */
+const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.12, 16),
+  new THREE.MeshStandardMaterial({ color: 0x1a1018, roughness: 0.7 }));
+hat.position.set(-9.5, 0.06, 1.5); scene.add(hat);
+// 后台候场长凳（演员在这里做准备）
+const bench = new THREE.Group();
+const benchSeat = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 0.5),
+  new THREE.MeshStandardMaterial({ color: 0x5a3c22, roughness: 0.8 }));
+benchSeat.position.y = 0.45; bench.add(benchSeat);
+const benchLegMat = new THREE.MeshStandardMaterial({ color: 0x2a1c10, roughness: 0.8 });
+[-1, 1].forEach((sx) => {
+  const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.45, 0.45), benchLegMat);
+  leg.position.set(sx * 1.0, 0.225, 0);
+  bench.add(leg);
+});
+bench.rotation.y = Math.PI / 2;
+bench.position.set(-4.8, 0, 3);
+scene.add(bench);
+
+const signCanvas = document.createElement('canvas');
+signCanvas.width = 512; signCanvas.height = 256;
+const sctx = signCanvas.getContext('2d');
+sctx.fillStyle = '#14100c'; sctx.fillRect(0, 0, 512, 256);
+sctx.strokeStyle = '#b8914a'; sctx.lineWidth = 4; sctx.strokeRect(8, 8, 496, 240);
+sctx.fillStyle = '#d4af6a'; sctx.font = 'bold 30px "PingFang SC", sans-serif'; sctx.textAlign = 'center';
+sctx.fillText('后台区域指引', 256, 55);
+sctx.font = '24px "PingFang SC", sans-serif'; sctx.fillStyle = '#c8b898';
+sctx.fillText('↑ 化妆间', 256, 115);
+sctx.fillText('→ 舞台（上场口）', 256, 160);
+sctx.fillText('← 候场区', 256, 205);
+const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.45),
+  new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(signCanvas), transparent: true }));
+sign.position.set(-4.5, 1.8, -1); sign.rotation.y = Math.PI / 2;
+sign.userData = { interactive: true, type: 'sign', label: '指示牌' };
+scene.add(sign);
+
+/* ============================================================
+   3.1 镜子
+   ============================================================ */
+function createMirror(width, height, hiddenInMirror = []) {
+  const rt = new THREE.WebGLRenderTarget(1024, 1024, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: rt.texture }));
+  const vcam = new THREE.PerspectiveCamera();
+  vcam.layers.set(0);
+  vcam.layers.enable(2);
+
+  const normal = new THREE.Vector3(), rwp = new THREE.Vector3(), cwp = new THREE.Vector3();
+  const rotM = new THREE.Matrix4(), lookAt = new THREE.Vector3(0, 0, -1);
+  const view = new THREE.Vector3(), target = new THREE.Vector3();
+
+  mesh.onBeforeRender = function (renderer, scene, camera) {
+    rwp.setFromMatrixPosition(mesh.matrixWorld);
+    cwp.setFromMatrixPosition(camera.matrixWorld);
+    rotM.extractRotation(mesh.matrixWorld);
+    normal.set(0, 0, 1).applyMatrix4(rotM);
+
+    view.subVectors(rwp, cwp);
+    if (view.dot(normal) > 0) return;
+    view.reflect(normal).negate().add(rwp);
+
+    rotM.extractRotation(camera.matrixWorld);
+    lookAt.set(0, 0, -1).applyMatrix4(rotM).add(cwp);
+    target.subVectors(rwp, lookAt).reflect(normal).negate().add(rwp);
+
+    vcam.position.copy(view);
+    vcam.up.set(0, 1, 0).applyMatrix4(rotM).reflect(normal);
+    vcam.lookAt(target);
+    vcam.far = camera.far;
+    vcam.near = 0.05;
+    vcam.updateMatrixWorld();
+    vcam.projectionMatrix.copy(camera.projectionMatrix);
+
+    const crt = renderer.getRenderTarget();
+    const cxr = renderer.xr.enabled;
+    const csa = renderer.shadowMap.autoUpdate;
+
+    renderer.xr.enabled = false;
+    renderer.shadowMap.autoUpdate = false;
+
+    mesh.visible = false;
+    const prevVis = hiddenInMirror.map(o => o.visible);
+    hiddenInMirror.forEach(o => { o.visible = false; });
+
+    scene.updateMatrixWorld(true);
+
+    renderer.setRenderTarget(rt);
+    renderer.state.buffers.depth.setMask(true);
+    if (renderer.autoClear === false) renderer.clear();
+    renderer.render(scene, vcam);
+
+    hiddenInMirror.forEach((o, i) => { o.visible = prevVis[i]; });
+    mesh.visible = true;
+
+    renderer.xr.enabled = cxr;
+    renderer.shadowMap.autoUpdate = csa;
+    renderer.setRenderTarget(crt);
+  };
+
+  return mesh;
+}
+
+const mirrorGroup = new THREE.Group();
+mirrorGroup.position.set(-8, 0, -11.5);
+
+const mirrorFrame = new THREE.Mesh(
+  new THREE.BoxGeometry(1.4, 2.2, 0.12),
+  new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.7, metalness: 0.2 })
+);
+mirrorFrame.position.y = 1.3;
+mirrorGroup.add(mirrorFrame);
+
+const mirror = createMirror(1.2, 2.0, [mirrorFrame]);
+mirror.position.set(0, 1.3, 0.07);
+mirrorGroup.add(mirror);
+scene.add(mirrorGroup);
+
+const dressingTable = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.85, 0.7), matDarkWood);
+dressingTable.position.set(-10.5, 0.425, -10);
+dressingTable.castShadow = true; scene.add(dressingTable);
+
+const powderBox = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.09, 0.09, 0.05, 20),
+  new THREE.MeshStandardMaterial({ color: 0xd4af6a, roughness: 0.3, metalness: 0.6 })
+);
+powderBox.position.set(-10.5, 0.88, -9.8);
+powderBox.userData = { interactive: true, type: 'powderBox', label: '粉盒' };
+scene.add(powderBox);
+
+/* ---------- 人形 Avatar ---------- */
+function createHumanoid() {
+  const g = new THREE.Group();
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xe0b090, roughness: 0.55 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: 0x2a1810, roughness: 0.75 });
+  const shirtMat = new THREE.MeshStandardMaterial({ color: 0x2a2038, roughness: 0.7 });
+  const suitMat = new THREE.MeshStandardMaterial({ color: 0x1a1828, roughness: 0.85 });
+  const pantsMat = new THREE.MeshStandardMaterial({ color: 0x14121e, roughness: 0.9 });
+  const shoeMat = new THREE.MeshStandardMaterial({ color: 0x08070c, roughness: 0.4, metalness: 0.3 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4af6a, roughness: 0.3, metalness: 0.7 });
+  const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf5f5f5, roughness: 0.2 });
+  const eyeBlackMat = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.1 });
+  const lipMat = new THREE.MeshStandardMaterial({ color: 0x8a3040, roughness: 0.5 });
+
+  const shoeGeo = new THREE.BoxGeometry(0.1, 0.07, 0.24);
+  const shoeL = new THREE.Mesh(shoeGeo, shoeMat); shoeL.position.set(-0.09, 0.035, -0.02); g.add(shoeL);
+  const shoeR = shoeL.clone(); shoeR.position.x = 0.09; g.add(shoeR);
+  const toeGeo = new THREE.SphereGeometry(0.05, 12, 8);
+  const toeL = new THREE.Mesh(toeGeo, shoeMat); toeL.scale.set(1, 0.7, 1.2); toeL.position.set(-0.09, 0.04, -0.14); g.add(toeL);
+  const toeR = toeL.clone(); toeR.position.x = 0.09; g.add(toeR);
+
+  const calfGeo = new THREE.CapsuleGeometry(0.055, 0.3, 4, 10);
+  const calfL = new THREE.Mesh(calfGeo, pantsMat); calfL.position.set(-0.09, 0.28, 0); g.add(calfL);
+  const calfR = calfL.clone(); calfR.position.x = 0.09; g.add(calfR);
+
+  const kneeGeo = new THREE.SphereGeometry(0.06, 10, 8);
+  const kneeL = new THREE.Mesh(kneeGeo, pantsMat); kneeL.position.set(-0.09, 0.48, 0); g.add(kneeL);
+  const kneeR = kneeL.clone(); kneeR.position.x = 0.09; g.add(kneeR);
+
+  const thighGeo = new THREE.CapsuleGeometry(0.075, 0.3, 4, 10);
+  const thighL = new THREE.Mesh(thighGeo, pantsMat); thighL.position.set(-0.09, 0.65, 0); g.add(thighL);
+  const thighR = thighL.clone(); thighR.position.x = 0.09; g.add(thighR);
+
+  const hip = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), pantsMat);
+  hip.scale.set(1.0, 0.65, 0.7); hip.position.set(0, 0.88, 0); g.add(hip);
+
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.155, 0.04, 16), goldMat);
+  belt.scale.set(1.05, 1, 0.7); belt.position.set(0, 0.95, 0); g.add(belt);
+
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.15, 0.52, 16), shirtMat);
+  torso.scale.set(1.05, 1, 0.68); torso.position.set(0, 1.18, 0); g.add(torso);
+
+  for (let i = 0; i < 3; i++) {
+    const btn = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), goldMat);
+    btn.position.set(0, 1.35 - i * 0.1, 0.13); g.add(btn);
+  }
+
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.018, 6, 16), goldMat);
+  collar.rotation.x = Math.PI / 2; collar.position.set(0, 1.44, 0.02); collar.scale.set(1, 1, 0.8); g.add(collar);
+
+  const bowL = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.06, 4), matVelvet);
+  bowL.rotation.z = Math.PI / 2; bowL.position.set(-0.04, 1.4, 0.11); g.add(bowL);
+  const bowR = bowL.clone(); bowR.rotation.z = -Math.PI / 2; bowR.position.x = 0.04; g.add(bowR);
+
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.08, 10), skinMat);
+  neck.position.set(0, 1.47, 0); g.add(neck);
+
+  const shoulderGeo = new THREE.SphereGeometry(0.075, 12, 10);
+  const shoulderL = new THREE.Mesh(shoulderGeo, shirtMat); shoulderL.position.set(-0.2, 1.4, 0); shoulderL.scale.set(1, 0.9, 1); g.add(shoulderL);
+  const shoulderR = shoulderL.clone(); shoulderR.position.x = 0.2; g.add(shoulderR);
+
+  const upperArmGeo = new THREE.CapsuleGeometry(0.05, 0.22, 4, 10);
+  const upperArmL = new THREE.Mesh(upperArmGeo, shirtMat); upperArmL.position.set(-0.225, 1.22, 0); upperArmL.rotation.z = 0.08; g.add(upperArmL);
+  const upperArmR = upperArmL.clone(); upperArmR.position.x = 0.225; upperArmR.rotation.z = -0.08; g.add(upperArmR);
+
+  const forearmGeo = new THREE.CapsuleGeometry(0.045, 0.2, 4, 10);
+  const forearmL = new THREE.Mesh(forearmGeo, skinMat); forearmL.position.set(-0.24, 1.0, 0); forearmL.rotation.z = 0.06; g.add(forearmL);
+  const forearmR = forearmL.clone(); forearmR.position.x = 0.24; forearmR.rotation.z = -0.06; g.add(forearmR);
+
+  const handGeo = new THREE.SphereGeometry(0.045, 10, 8);
+  const handL = new THREE.Mesh(handGeo, skinMat); handL.scale.set(0.85, 1.15, 0.55); handL.position.set(-0.245, 0.87, 0); g.add(handL);
+  const handR = handL.clone(); handR.position.x = 0.245; g.add(handR);
+
+  const headGroup = new THREE.Group(); headGroup.position.set(0, 1.62, 0); g.add(headGroup);
+
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.105, 24, 18), skinMat);
+  skull.scale.set(0.95, 1.05, 0.95); headGroup.add(skull);
+
+  const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.055, 14, 10), skinMat);
+  jaw.position.set(0, -0.065, 0.04); jaw.scale.set(1.1, 0.85, 1); headGroup.add(jaw);
+
+  const hair = new THREE.Mesh(
+    new THREE.SphereGeometry(0.112, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.45),
+    hairMat
+  );
+  hair.scale.set(1, 1.05, 1);
+  hair.position.y = 0.008;
+  headGroup.add(hair);
+
+  const bang = new THREE.Mesh(new THREE.SphereGeometry(0.065, 14, 10), hairMat);
+  bang.scale.set(1.15, 0.32, 0.5);
+  bang.position.set(0, 0.072, 0.075);
+  headGroup.add(bang);
+
+  const earGeo = new THREE.SphereGeometry(0.025, 10, 8);
+  const earL = new THREE.Mesh(earGeo, skinMat); earL.scale.set(0.5, 1.1, 0.8); earL.position.set(-0.1, -0.005, 0); headGroup.add(earL);
+  const earR = earL.clone(); earR.position.x = 0.1; headGroup.add(earR);
+
+  function makeEye(x) {
+    const eg = new THREE.Group(); eg.position.set(x, 0.005, 0.09);
+    const white = new THREE.Mesh(new THREE.SphereGeometry(0.021, 12, 10), eyeWhiteMat);
+    white.scale.set(1, 0.75, 0.5); eg.add(white);
+    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8),
+      new THREE.MeshStandardMaterial({ color: 0x3a2818, roughness: 0.3 }));
+    iris.position.z = 0.01; eg.add(iris);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.006, 8, 6), eyeBlackMat);
+    pupil.position.z = 0.018; eg.add(pupil);
+    return eg;
+  }
+  headGroup.add(makeEye(-0.042), makeEye(0.042));
+
+  const browGeo = new THREE.BoxGeometry(0.038, 0.008, 0.012);
+  const browL = new THREE.Mesh(browGeo, hairMat); browL.position.set(-0.042, 0.045, 0.095); browL.rotation.z = 0.1; headGroup.add(browL);
+  const browR = browL.clone(); browR.position.x = 0.042; browR.rotation.z = -0.1; headGroup.add(browR);
+
+  const noseBridge = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.03, 3, 8), skinMat);
+  noseBridge.position.set(0, -0.005, 0.1); headGroup.add(noseBridge);
+  const noseTip = new THREE.Mesh(new THREE.SphereGeometry(0.017, 10, 8), skinMat);
+  noseTip.position.set(0, -0.025, 0.105); headGroup.add(noseTip);
+
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.01, 0.012), lipMat);
+  mouth.position.set(0, -0.06, 0.095); headGroup.add(mouth);
+
+  g.traverse((o) => o.layers.set(2));
+  return { group: g, headGroup };
+}
+
+const humanoid = createHumanoid();
+const avatar = humanoid.group;
+scene.add(avatar);
+
+/* ============================================================
+   3.3 穿戴锚点
+   ============================================================ */
+const maskAnchor = new THREE.Group();
+maskAnchor.position.set(0, 1.72, 0);
+maskAnchor.layers.set(2);
+avatar.add(maskAnchor);
+
+const cloakAnchor = new THREE.Group();
+cloakAnchor.position.set(0, 1.42, -0.03);
+cloakAnchor.layers.set(2);
+avatar.add(cloakAnchor);
+
+const wornItems = { mask: null, cloak: null };
+
+/* ---------- 牛仔帽 ---------- */
+function createCowboyHat(color = 0x8a5a2b) {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.75 });
+  const bandMat = new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.6 });
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.27, 0.02, 24), mat);
+  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.145, 0.17, 20), mat);
+  crown.position.y = 0.095;
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.115, 0.03, 20), mat);
+  top.position.y = 0.185;
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.147, 0.147, 0.035, 20), bandMat);
+  band.position.y = 0.045;
+  g.add(brim, crown, top, band);
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+
+const hat1 = createCowboyHat(0xb07840);
+hat1.position.set(-10.2, 0.88, -9.7);
+hat1.userData = { interactive: true, grabbable: true, type: 'mask', label: '棕黄牛仔帽' };
+scene.add(hat1);
+
+/* ---------- 披风 ---------- */
+const CLOAK_GEO = new THREE.CylinderGeometry(
+  0.24, 0.45, 1.05, 16, 1, true,
+  Math.PI * 0.55, Math.PI * 0.9
+);
+const CLOAK_MAT = new THREE.MeshStandardMaterial({
+  color: 0x4a1428, roughness: 0.9, side: THREE.DoubleSide
+});
+
+const cloak = new THREE.Mesh(CLOAK_GEO, CLOAK_MAT);
+cloak.position.set(-11.3, 1.0, -9.6);
+cloak.userData = { interactive: true, grabbable: true, type: 'cloak', label: '替补披风' };
+scene.add(cloak);
+
+function createCloakHood() {
+  const hood = new THREE.Group();
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.16, 0.035, 6, 16, Math.PI * 1.1),
+    new THREE.MeshStandardMaterial({ color: 0x5a1a30, roughness: 0.85 })
+  );
+  ring.rotation.x = Math.PI / 2;
+  ring.rotation.z = Math.PI * 0.55;
+  ring.position.y = 0.52;
+  hood.add(ring);
+  return hood;
+}
+
+/* ---------- 舞台监督 ---------- */
+const supervisor = createSimpleNPC({ cloth: 0x0a0a12, pants: 0x0a0a12, hair: 0x1a1010 });
+supervisor.group.position.set(-4.6, 0, -8.0);
+supervisor.group.rotation.y = Math.PI / 2;
+scene.add(supervisor.group);
+
+/* ---------- 提示卡 ---------- */
+function makeCard(text, sub) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 320;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#1a1410'; ctx.fillRect(0, 0, 512, 320);
+  ctx.strokeStyle = '#b8914a'; ctx.lineWidth = 4; ctx.strokeRect(12, 12, 488, 296);
+  ctx.fillStyle = '#d4af6a'; ctx.font = 'bold 40px "PingFang SC", "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center'; ctx.fillText(text, 256, 120);
+  ctx.font = '24px "PingFang SC", "Microsoft YaHei", sans-serif'; ctx.fillStyle = '#c8b898';
+  ctx.fillText(sub, 256, 200);
+  return new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.44),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true }));
+}
+
+const wingCard = makeCard('跟读台词', '“灯亮之前，呼吸。”');
+wingCard.position.set(2, 1.5, -11);
+wingCard.rotation.y = Math.PI;
+wingCard.userData = { interactive: true, type: 'card', label: '台词提示卡' };
+scene.add(wingCard);
+
+const stageCard = makeCard('登台走位', '走到舞台中央光区');
+stageCard.position.set(2, 1.5, -8);
+stageCard.rotation.y = Math.PI;
+stageCard.userData = { interactive: true, type: 'card', label: '走位提示卡' };
+scene.add(stageCard);
+
+/* ---------- 剧院前厅（剧场外的公共空间，位于入口门外侧） ---------- */
+const foyerFloor = makeFloor(28, 13, 0, 20.5, 0x241d18);
+// 地面红毯
+const foyerCarpet = new THREE.Mesh(
+  new THREE.PlaneGeometry(4.6, 11),
+  new THREE.MeshStandardMaterial({ color: 0x5a1a22, roughness: 0.95 })
+);
+foyerCarpet.rotation.x = -Math.PI / 2;
+foyerCarpet.position.set(0, 0.012, 20.5);
+foyerCarpet.receiveShadow = true;
+scene.add(foyerCarpet);
+
+// 石柱 + 金色柱础
+const matStone = new THREE.MeshStandardMaterial({ color: 0x3a332c, roughness: 0.7 });
+[[-7, 16.2], [7, 16.2], [-7, 24.8], [7, 24.8]].forEach(([cx, cz]) => {
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.5, 6, 20), matStone);
+  col.position.set(cx, 3, cz); col.castShadow = true; scene.add(col);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.74, 0.3, 20), matGold);
+  base.position.set(cx, 0.15, cz); scene.add(base);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.5, 0.3, 20), matGold);
+  cap.position.set(cx, 6.05, cz); scene.add(cap);
+});
+
+// 剧院大门门框（金色）
+[-3.6, 3.6].forEach((dx) => {
+  const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, 4.6, 0.28), matGold);
+  post.position.set(dx, 2.3, 14.2); scene.add(post);
+});
+const doorLintel = new THREE.Mesh(new THREE.BoxGeometry(7.8, 0.3, 0.32), matGold);
+doorLintel.position.set(0, 4.75, 14.2); scene.add(doorLintel);
+
+// 前厅吊灯
+const chandelier = new THREE.Group();
+chandelier.position.set(0, 5.6, 20.5);
+const chRing = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.07, 10, 32), matGold);
+chRing.rotation.x = Math.PI / 2; chandelier.add(chRing);
+const chStem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.2, 8), matGold);
+chStem.position.y = 0.6; chandelier.add(chStem);
+const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe0b0 });
+for (let k = 0; k < 8; k++) {
+  const a = (k / 8) * Math.PI * 2;
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), bulbMat);
+  bulb.position.set(Math.cos(a) * 0.9, 0, Math.sin(a) * 0.9);
+  chandelier.add(bulb);
+}
+scene.add(chandelier);
+const foyerLight = new THREE.PointLight(0xffd8a0, 2.6, 22, 1.4);
+foyerLight.position.set(0, 5.4, 20.5);
+scene.add(foyerLight);
+
+// 门楣招牌 + 两侧海报
+const foyerSign = makeCard('幕起之时', '今晚 · 替补首演');
+foyerSign.scale.set(2.6, 2.6, 1);
+foyerSign.position.set(0, 5.7, 14.45);
+scene.add(foyerSign);
+
+/* ---------- 舞台 ---------- */
+const stage = new THREE.Group();
+stage.position.set(2, 0, -10);
+scene.add(stage);
+
+const curtainL = new THREE.Mesh(new THREE.PlaneGeometry(8, 6, 8, 8), matVelvet);
+curtainL.position.set(-4, 3, 4); stage.add(curtainL);
+const curtainR = curtainL.clone(); curtainR.position.x = 4; stage.add(curtainR);
+// 幕布开合进度：0 = 闭合，1 = 拉开
+let curtainOpenAmount = 0;
+
+/* ---------- 舞台中央的南瓜色沙发 ---------- */
+const matSofa = new THREE.MeshStandardMaterial({ color: 0xd2761f, roughness: 0.85 });
+const matSofaDark = new THREE.MeshStandardMaterial({ color: 0xb05f14, roughness: 0.9 });
+const sofa = new THREE.Group();
+const sofaSeat = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.3, 0.78), matSofa);
+sofaSeat.position.y = 0.28;
+const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.6, 0.18), matSofaDark);
+sofaBack.position.set(0, 0.58, -0.3);
+const sofaArmL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.46, 0.78), matSofaDark);
+sofaArmL.position.set(-0.85, 0.42, 0);
+const sofaArmR = sofaArmL.clone(); sofaArmR.position.x = 0.85;
+sofa.add(sofaSeat, sofaBack, sofaArmL, sofaArmR);
+sofa.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+sofa.position.set(0, 0, 0.85);   // 舞台中轴、台口稍后
+stage.add(sofa);
+const SOFA_X = -4.0, SOFA_Z = -9.12;
+const SOFA_PARTNER_X = -4.42, SOFA_PLAYER_X = -3.58;
+sofa.userData = { interactive: true, type: 'sofa', label: '沙发' };
+
+/* ---------- 沙发前的两个方向盘 ---------- */
+const matWheel = new THREE.MeshStandardMaterial({ color: 0x1c1c22, roughness: 0.5, metalness: 0.4 });
+const matSpoke = new THREE.MeshStandardMaterial({ color: 0xb8b8c4, roughness: 0.35, metalness: 0.8 });
+const wheelParts = [];
+const steerButtons = [];
+function makeSteeringWheel(x) {
+  const g = new THREE.Group();
+  g.position.set(x, 0.82, 1.48);
+  g.rotation.x = -0.5;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.022, 10, 28), matWheel);
+  g.add(rim);
+  for (let k = 0; k < 3; k++) {
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.018, 0.012), matSpoke);
+    spoke.rotation.z = (k / 3) * Math.PI * 2;
+    g.add(spoke);
+  }
+  const hub = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8), matSpoke);
+  g.add(hub);
+  stage.add(g);
+  // 方向盘立柱
+  const column = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.62, 10), matWheel);
+  column.position.set(x, 0.31, 1.56);
+  column.rotation.x = -0.25;
+  stage.add(column);
+  wheelParts.push(g, column);
+  return g;
+}
+const wheelPartner = makeSteeringWheel(-0.42);
+const wheelPlayer = makeSteeringWheel(0.42);
+
+/* ---------- 方向盘交互按键（左 / 右） ---------- */
+[-1, 1].forEach((dir) => {
+  const btn = new THREE.Mesh(new THREE.SphereGeometry(0.055, 14, 10),
+    new THREE.MeshStandardMaterial({ color: 0x2a1c0c, emissive: 0xffb347, emissiveIntensity: 0.8 }));
+  // 玩家面朝观众席，+x 在玩家左手边：左转按键放在玩家左侧
+  btn.position.set(0.42 - dir * 0.3, 0.66, 1.4);
+  btn.userData = { interactive: true, type: 'steerBtn', dir, label: dir < 0 ? '左转' : '右转' };
+  stage.add(btn);
+  steerButtons.push(btn);
+});
+
+/* ---------- 1 分 40 秒：给搭档戴帽的交互按钮 ---------- */
+const hatButton = new THREE.Group();
+const hatBtnCore = new THREE.Mesh(
+  new THREE.SphereGeometry(0.11, 18, 12),
+  new THREE.MeshStandardMaterial({ color: 0x3a2a10, emissive: 0xffc040, emissiveIntensity: 2.0 })
+);
+const hatBtnRing = new THREE.Mesh(
+  new THREE.TorusGeometry(0.2, 0.014, 8, 28),
+  new THREE.MeshStandardMaterial({ color: 0x3a2a10, emissive: 0xffd070, emissiveIntensity: 1.4 })
+);
+hatButton.add(hatBtnCore, hatBtnRing);
+hatButton.position.set(SOFA_PARTNER_X, STAGE_H + 1.85, SOFA_Z + 0.7);
+hatButton.visible = false;
+hatButton.userData = { interactive: true, type: 'hatTransfer', label: '给搭档戴帽' };
+scene.add(hatButton);
+
+/* ---------- 1 分 45 秒：藏在沙发后面的牛仔帽 ---------- */
+const HAT2_X = SOFA_X, HAT2_Z = SOFA_Z - 0.95;
+const hiddenHat = createCowboyHat(0xb07840);
+hiddenHat.position.set(HAT2_X, STAGE_H + 0.02, HAT2_Z);
+hiddenHat.visible = false;
+hiddenHat.userData = { interactive: true, type: 'hiddenHat', label: '牛仔帽' };
+scene.add(hiddenHat);
+const hiddenHatLabel = makeLabel('拿起牛仔帽');
+hiddenHatLabel.position.set(HAT2_X, STAGE_H + 0.85, HAT2_Z);
+hiddenHatLabel.visible = false;
+hiddenHatLabel.userData = { interactive: true, type: 'hiddenHat', label: '牛仔帽' };
+scene.add(hiddenHatLabel);
+
+/* ---------- 2 分 30 秒后：左右两侧暖黄追光 + 金色光圈 ---------- */
+function makeDuetSpot(sx, tx, tz) {
+  const target = new THREE.Object3D();
+  target.position.set(tx, STAGE_H + 0.9, tz);
+  scene.add(target);
+  const s = new THREE.SpotLight(0xffc070, 0, 20, 0.26, 0.35, 1.2);
+  s.position.set(sx, 6.6, -6.0);
+  s.target = target;
+  scene.add(s);
+  const beam = makeBeam(0xffc070);
+  beam.material.opacity = 0.2;
+  const dir = new THREE.Vector3().subVectors(target.position, s.position);
+  const len = dir.length();
+  beam.position.copy(s.position);
+  beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir.normalize());
+  beam.scale.set(len * Math.tan(0.26) * 1.7, len, len * Math.tan(0.26) * 1.7);
+  beam.visible = false;
+  return { spot: s, beam, target };
+}
+// 重新对准某个光圈位置（灯光与光柱一起改向）
+function aimDuetSpot(def, tx, tz) {
+  def.target.position.set(tx, STAGE_H + 0.9, tz);
+  const dir = new THREE.Vector3().subVectors(def.target.position, def.spot.position);
+  const len = dir.length();
+  def.beam.position.copy(def.spot.position);
+  def.beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir.normalize());
+  def.beam.scale.set(len * Math.tan(0.26) * 1.7, len, len * Math.tan(0.26) * 1.7);
+}
+const duetLeft = makeDuetSpot(-11.6, -7.2, -8.6);
+const duetRight = makeDuetSpot(3.2, -0.4, -8.6);
+const duetRings = [[-7.2, -8.6], [-0.4, -8.6]].map(([x, z]) => {
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.62, 0.03, 10, 44),
+    new THREE.MeshStandardMaterial({ color: 0x6a4a10, emissive: 0xffc050, emissiveIntensity: 1.3 })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(x, STAGE_H + 0.02, z);
+  ring.visible = false;
+  scene.add(ring);
+  return ring;
+});
+
+/* ---------- 2 分 45 秒：黄 / 粉 / 蓝三束追光 ---------- */
+const finaleTarget = new THREE.Object3D();
+finaleTarget.position.set(-4.2, STAGE_H + 1.0, -8.2);
+scene.add(finaleTarget);
+const FINALE_ANGLE = 0.34;
+const finaleSpots = [
+  [0xffd24a, -9.0, 7.0, -6.2],   // 左 · 黄
+  [0xff6ab0, -4.2, 7.6, -5.4],   // 中 · 粉
+  [0x4a7bff, 0.6, 7.0, -6.2]     // 右 · 蓝
+].map(([color, x, y, z]) => {
+  const s = new THREE.SpotLight(color, 0, 22, FINALE_ANGLE, 0.35, 1.15);
+  s.position.set(x, y, z);
+  s.target = finaleTarget;
+  scene.add(s);
+  const beam = makeBeam(color);
+  beam.material.opacity = 0.15;
+  const dir = new THREE.Vector3().subVectors(finaleTarget.position, s.position);
+  const len = dir.length();
+  beam.position.copy(s.position);
+  beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir.normalize());
+  beam.scale.set(len * Math.tan(FINALE_ANGLE) * 1.7, len, len * Math.tan(FINALE_ANGLE) * 1.7);
+  beam.visible = false;
+  s.userData.beam = beam;
+  return s;
+});
+
+/* ---------- 沙发后面的幕布：模拟开车画面 ---------- */
+const driveCanvas = document.createElement('canvas');
+driveCanvas.width = 640; driveCanvas.height = 360;
+const driveCtx = driveCanvas.getContext('2d');
+const driveTexture = new THREE.CanvasTexture(driveCanvas);
+const driveScreen = new THREE.Mesh(
+  new THREE.PlaneGeometry(7, 3.6),
+  new THREE.MeshBasicMaterial({ map: driveTexture })
+);
+driveScreen.position.set(0, 1.85, -3.6);
+stage.add(driveScreen);
+const screenFrame = new THREE.Mesh(new THREE.BoxGeometry(7.3, 3.9, 0.08), matDarkWood);
+screenFrame.position.set(0, 1.85, -3.66);
+stage.add(screenFrame);
+// 上台（开幕）之前不出现公路幕布
+driveScreen.visible = false;
+screenFrame.visible = false;
+
+// 车子行驶画面：消失点与道路随转向偏移
+function drawDriveScreen(t, steer) {
+  const w = driveCanvas.width, h = driveCanvas.height, ctx = driveCtx;
+  const horizon = h * 0.55;
+  const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+  sky.addColorStop(0, '#241a34');
+  sky.addColorStop(0.6, '#c9632a');
+  sky.addColorStop(1, '#f2bb62');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, horizon);
+  // 落日
+  ctx.fillStyle = '#ffd98a';
+  ctx.beginPath();
+  ctx.arc(w * 0.5 + steer * 90, horizon - 26, 32, 0, Math.PI * 2);
+  ctx.fill();
+  // 沙漠地面
+  const sand = ctx.createLinearGradient(0, horizon, 0, h);
+  sand.addColorStop(0, '#8a5524');
+  sand.addColorStop(1, '#4a2c12');
+  ctx.fillStyle = sand;
+  ctx.fillRect(0, horizon, w, h - horizon);
+  // 公路
+  const vpx = w * 0.5 + steer * w * 0.26;
+  ctx.fillStyle = '#3a3a44';
+  ctx.beginPath();
+  ctx.moveTo(w * 0.5 - 56, h);
+  ctx.lineTo(w * 0.5 + 56, h);
+  ctx.lineTo(vpx + 9, horizon);
+  ctx.lineTo(vpx - 9, horizon);
+  ctx.closePath();
+  ctx.fill();
+  // 中央虚线（随车速滚动）
+  ctx.strokeStyle = '#f5e6b0';
+  ctx.lineWidth = 4;
+  const scroll = (t * 0.35) % 1;
+  for (let i = 0; i < 9; i++) {
+    const k = (i + scroll) / 9;
+    const y0 = horizon + k * (h - horizon);
+    const y1 = horizon + (k + 0.045) * (h - horizon);
+    const x0 = w * 0.5 + (vpx - w * 0.5) * k;
+    const x1 = w * 0.5 + (vpx - w * 0.5) * (k + 0.045);
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+  }
+  // 路肩
+  ctx.strokeStyle = '#d8c48a';
+  ctx.lineWidth = 3;
+  [[-56, -9], [56, 9]].forEach(([bx, vx]) => {
+    ctx.beginPath();
+    ctx.moveTo(w * 0.5 + bx, h);
+    ctx.lineTo(vpx + vx, horizon);
+    ctx.stroke();
+  });
+  driveTexture.needsUpdate = true;
+}
+drawDriveScreen(0, 0);
+let driveTime = 0, driveDrawAcc = 0;
+let cliffMode = false, cliffTime = 0, autoWalkTarget = null;
+
+// 汽车飞跃悬崖（慢动作）画面
+function drawCliffScreen(t, steer) {
+  const w = driveCanvas.width, h = driveCanvas.height, ctx = driveCtx;
+  const horizon = h * 0.5;
+  const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+  sky.addColorStop(0, '#1a1230');
+  sky.addColorStop(0.65, '#7a2a44');
+  sky.addColorStop(1, '#e0823c');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, horizon);
+  ctx.fillStyle = '#ffcf8a';
+  ctx.beginPath();
+  ctx.arc(w * 0.62, horizon - 18, 26, 0, Math.PI * 2);
+  ctx.fill();
+  // 远山剪影
+  ctx.fillStyle = '#2a1a2a';
+  ctx.beginPath();
+  ctx.moveTo(0, horizon);
+  ctx.lineTo(90, horizon - 55); ctx.lineTo(180, horizon - 12); ctx.lineTo(260, horizon - 70);
+  ctx.lineTo(360, horizon - 8); ctx.lineTo(470, horizon - 64); ctx.lineTo(560, horizon - 6);
+  ctx.lineTo(640, horizon - 40); ctx.lineTo(640, horizon);
+  ctx.closePath(); ctx.fill();
+  // 两侧悬崖
+  ctx.fillStyle = '#241610';
+  ctx.beginPath();
+  ctx.moveTo(0, h); ctx.lineTo(0, horizon + 20); ctx.lineTo(150, h * 0.72);
+  ctx.lineTo(210, h * 0.9); ctx.lineTo(210, h);
+  ctx.closePath(); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(w, h); ctx.lineTo(w, horizon + 20); ctx.lineTo(w - 150, h * 0.72);
+  ctx.lineTo(w - 210, h * 0.9); ctx.lineTo(w - 210, h);
+  ctx.closePath(); ctx.fill();
+  // 深渊雾气
+  const mist = ctx.createLinearGradient(0, h * 0.78, 0, h);
+  mist.addColorStop(0, 'rgba(230,150,90,0)');
+  mist.addColorStop(1, 'rgba(230,150,90,0.35)');
+  ctx.fillStyle = mist;
+  ctx.fillRect(0, h * 0.78, w, h * 0.22);
+  // 慢动作汽车：缓缓升起、车头抬起
+  const k = Math.min(1, t / 12);
+  ctx.save();
+  ctx.translate(w * 0.5 + steer * 30, h * 0.68 - k * h * 0.24);
+  ctx.rotate(-0.1 - k * 0.22);
+  ctx.fillStyle = '#1c1c26';
+  ctx.beginPath();
+  ctx.moveTo(-86, 20); ctx.lineTo(-78, -6); ctx.lineTo(-34, -30); ctx.lineTo(34, -30);
+  ctx.lineTo(78, -6); ctx.lineTo(86, 20);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#8fb6d8';
+  ctx.beginPath();
+  ctx.moveTo(-30, -26); ctx.lineTo(30, -26); ctx.lineTo(22, -6); ctx.lineTo(-22, -6);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#0c0c10';
+  [-52, 52].forEach((wx) => { ctx.beginPath(); ctx.arc(wx, 22, 16, 0, Math.PI * 2); ctx.fill(); });
+  ctx.fillStyle = '#ff5a3c';
+  ctx.fillRect(-70, 4, 18, 8);
+  ctx.fillRect(52, 4, 18, 8);
+  ctx.restore();
+  // 慢动作速度线
+  ctx.strokeStyle = 'rgba(255,220,170,0.35)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 6; i++) {
+    const y = h * 0.12 + i * 26 + ((t * 12) % 26);
+    ctx.beginPath();
+    ctx.moveTo(20 + i * 24, y);
+    ctx.lineTo(120 + i * 24, y);
+    ctx.stroke();
+  }
+  driveTexture.needsUpdate = true;
+}
+
+const spotFront = new THREE.SpotLight(0xfff0d0, 2.5, 18, Math.PI / 5, 0.4, 1);
+spotFront.position.set(0, 5, 2); spotFront.target.position.set(0, 0, -1);
+spotFront.castShadow = true; spotFront.shadow.mapSize.set(1024, 1024);
+stage.add(spotFront, spotFront.target);
+
+const spotSideL = new THREE.SpotLight(0xd4af6a, 1.8, 12, Math.PI / 6, 0.5, 1);
+spotSideL.position.set(-4, 4, 0); spotSideL.target.position.set(0, 0, -1);
+stage.add(spotSideL, spotSideL.target);
+
+const spotSideR = new THREE.SpotLight(0xd4af6a, 1.8, 12, Math.PI / 6, 0.5, 1);
+spotSideR.position.set(4, 4, 0); spotSideR.target.position.set(0, 0, -1);
+stage.add(spotSideR, spotSideR.target);
+
+const markCenter = new THREE.Vector3(2, 0, -9);
+const markRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.55, 0.7, 48).rotateX(-Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: 0xd4af6a, transparent: true, opacity: 0.7, side: THREE.DoubleSide })
+);
+markRing.position.copy(markCenter); markRing.position.y = 0.02;
+scene.add(markRing);
+
+const markLight = new THREE.PointLight(0xffe0a0, 0, 4, 1.5);
+markLight.position.set(markCenter.x, 1.2, markCenter.z);
+scene.add(markLight);
+
+/* ---------- 乐池 ---------- */
+const piano = new THREE.Group();
+const pianoBody = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.5, 0.6),
+  new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.3, metalness: 0.4 }));
+pianoBody.position.y = 0.5; piano.add(pianoBody);
+const pianoKeys = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.04, 0.15),
+  new THREE.MeshStandardMaterial({ color: 0xf0f0f0, roughness: 0.4 }));
+pianoKeys.position.set(0, 0.77, 0.24); piano.add(pianoKeys);
+piano.position.set(-1, 0, 0); pit.add(piano);
+
+// 小提琴支架
+const violinStand = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.0, 6),
+  new THREE.MeshStandardMaterial({ color: 0x3a2a1a }));
+violinStand.position.set(0.8, 0.5, 0.2); pit.add(violinStand);
+
+// 小提琴本体：上下琴箱 + 腰身 + 琴颈 + 琴头 + 琴弦
+const violin = new THREE.Group();
+const vWood = new THREE.MeshStandardMaterial({ color: 0x8a4a20, roughness: 0.45 });
+const vLower = new THREE.Mesh(new THREE.SphereGeometry(0.15, 18, 14), vWood);
+vLower.scale.set(1, 1.15, 0.32); violin.add(vLower);
+const vWaist = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.07, 18), vWood);
+vWaist.scale.set(1, 1, 0.32); vWaist.position.y = 0.16; violin.add(vWaist);
+const vUpper = new THREE.Mesh(new THREE.SphereGeometry(0.115, 18, 14), vWood);
+vUpper.scale.set(1, 1.0, 0.32); vUpper.position.y = 0.30; violin.add(vUpper);
+const vNeck = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.32, 0.03),
+  new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.5 }));
+vNeck.position.y = 0.55; violin.add(vNeck);
+const vScroll = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.09, 0.04),
+  new THREE.MeshStandardMaterial({ color: 0x1a1008, roughness: 0.5 }));
+vScroll.position.y = 0.74; violin.add(vScroll);
+const vStrings = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.62, 0.008),
+  new THREE.MeshStandardMaterial({ color: 0xd8d8d0, metalness: 0.6, roughness: 0.3 }));
+vStrings.position.set(0, 0.38, 0.05); violin.add(vStrings);
+const vBridge = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.045, 0.02),
+  new THREE.MeshStandardMaterial({ color: 0xc8a878 }));
+vBridge.position.set(0, 0.26, 0.06); violin.add(vBridge);
+violin.position.set(0.8, 0.98, 0.2);
+violin.scale.setScalar(0.75);
+violin.rotation.set(-0.08, 0.25, 0.12);
+pit.add(violin);
+
+const drum = new THREE.Group();
+const drumBody = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.35, 16),
+  new THREE.MeshStandardMaterial({ color: 0x8a1a20, roughness: 0.6 }));
+drumBody.position.y = 0.4; drum.add(drumBody);
+const drumTop = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.02, 16),
+  new THREE.MeshStandardMaterial({ color: 0xf0e8d0 }));
+drumTop.position.y = 0.58; drum.add(drumTop);
+drum.position.set(0.2, 0, -0.4); pit.add(drum);
+
+const pitPanelCanvas = document.createElement('canvas');
+pitPanelCanvas.width = 512; pitPanelCanvas.height = 320;
+const ppctx = pitPanelCanvas.getContext('2d');
+ppctx.fillStyle = '#1a1410'; ppctx.fillRect(0, 0, 512, 320);
+ppctx.strokeStyle = '#b8914a'; ppctx.lineWidth = 4; ppctx.strokeRect(8, 8, 496, 304);
+ppctx.fillStyle = '#d4af6a'; ppctx.font = 'bold 32px "PingFang SC", sans-serif'; ppctx.textAlign = 'center';
+ppctx.fillText('乐池', 256, 55);
+ppctx.font = '22px "PingFang SC", sans-serif'; ppctx.fillStyle = '#c8b898';
+ppctx.fillText('钢琴 · 小提琴 · 鼓', 256, 120);
+ppctx.fillText('开幕后随幕布奏响', 256, 180);
+const pitPanel = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.62),
+  new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(pitPanelCanvas), transparent: true }));
+pitPanel.position.set(2.8, 1.2, -2);
+pitPanel.rotation.y = -Math.PI / 2;
+pitPanel.userData = { interactive: true, type: 'pitPanel', label: '乐池调试面板' };
+scene.add(pitPanel);
+
+/* ============================================================
+   3.5 灯光推子
+   ============================================================ */
+function createLightFader() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#1a1410'; ctx.fillRect(0, 0, 512, 256);
+  ctx.strokeStyle = '#b8914a'; ctx.lineWidth = 4; ctx.strokeRect(8, 8, 496, 240);
+  ctx.fillStyle = '#d4af6a'; ctx.font = 'bold 32px "PingFang SC", sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('灯光推子', 256, 50);
+  ctx.font = '22px "PingFang SC", sans-serif'; ctx.fillStyle = '#c8b898';
+  ctx.fillText('点击推子切换灯光强度', 256, 225);
+  ctx.fillStyle = '#3a2818'; ctx.fillRect(100, 80, 312, 18);
+  const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.45),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, side: THREE.DoubleSide }));
+  panel.position.set(-4.1, 1.02, -8.0);
+  panel.rotation.y = -Math.PI / 2;
+  panel.userData = { interactive: true, type: 'faderPanel', label: '灯光控制台' };
+  scene.add(panel);
+
+  const knob = new THREE.Mesh(
+    new THREE.BoxGeometry(0.18, 0.14, 0.08),
+    matGold
+  );
+  knob.position.set(-4.12, 0.95, -8.0);
+  knob.rotation.y = -Math.PI / 2;
+  knob.userData = {
+    interactive: true,
+    grabbable: true,
+    type: 'faderKnob',
+    label: '灯光推子',
+    trackMinY: 0.77,
+    trackMaxY: 1.17,
+  };
+  scene.add(knob);
+  return { panel, knob };
+}
+const fader = createLightFader();
+
+/* ---------- 光照 ---------- */
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.55);
+const hemiLight = new THREE.HemisphereLight(0x9a8a7a, 0x3a2a1a, 1.0);
+scene.add(ambientLight, hemiLight);
+
+// ✅ 门厅灯移到检票台附近
+const lobbyLight = new THREE.PointLight(0xffe8c0, 2.0, 14, 1.5);
+lobbyLight.position.set(-3, 3.5, 10); scene.add(lobbyLight);
+
+const hallwayLight = new THREE.PointLight(0xffd8a0, 1.8, 12, 1.5);
+hallwayLight.position.set(-8, 2.8, -2); scene.add(hallwayLight);
+
+const dressingLight1 = new THREE.PointLight(0xfff0d8, 2.5, 8, 1.5);
+dressingLight1.position.set(-8.8, 2.2, -11); scene.add(dressingLight1);
+
+const mirrorFill = new THREE.PointLight(0xffffff, 1.8, 6, 1.5);
+mirrorFill.position.set(-8, 1.8, -9.5); scene.add(mirrorFill);
+
+const wingsLight = new THREE.PointLight(0xffe0b0, 1.5, 9, 1.5);
+wingsLight.position.set(-2, 2.5, -9); scene.add(wingsLight);
+
+const pitLight = new THREE.PointLight(0xffe0a0, 1.5, 8, 1.5);
+pitLight.position.set(0, 1.6, -2); scene.add(pitLight);
+
+// 观众入场时观众席灯光全亮，全部入座后转暗
+const audienceLight = new THREE.PointLight(0xffd8c0, 2.9, 16, 1.5);
+audienceLight.position.set(0, 3, 5); scene.add(audienceLight);
+
+// 开场黑场：音乐响起时全场压暗，只留三道追光
+const blackoutLights = [
+  { l: ambientLight, to: 0.05 },
+  { l: hemiLight, to: 0.1 },
+  { l: foyerLight, to: 0 },
+  { l: lobbyLight, to: 0.15 },
+  { l: hallwayLight, to: 0.05 },
+  { l: dressingLight1, to: 0.05 },
+  { l: mirrorFill, to: 0.03 },
+  { l: wingsLight, to: 0.04 },
+  { l: pitLight, to: 0.3 },
+  { l: audienceLight, to: 0 },
+  { l: spotFront, to: 0.15 },
+  { l: spotSideL, to: 0 },
+  { l: spotSideR, to: 0 }
+];
+
+/* ---------- 舞台 + 后台整体绕剧场中心调转 180° ---------- */
+/* ---------- 舞台与后台左右互换（绕剧场中轴调转 180°，均留在后区、不进观众席） ---------- */
+const STAGE_SHIFT_X = -6;      // 舞台整体左移，占据原来后台那一侧
+const stagePivot = new THREE.Group();
+const backstagePivot = new THREE.Group();
+scene.add(stagePivot, backstagePivot);
+[
+  stage, stageFloor, wingsFloor, markRing, markLight,
+  wingCard, stageCard, supervisor.group, wingsLight, fader.panel, fader.knob
+].forEach((o) => stagePivot.attach(o));
+[
+  corridorFloor, dressingFloor, dressingTable, powderBox, hat1, cloak,
+  mirrorGroup, hat, bench, sign, hallwayLight, dressingLight1, mirrorFill
+].forEach((o) => backstagePivot.attach(o));
+stagePivot.position.x = STAGE_SHIFT_X;
+// 后台整体转到舞台正后方：旋转 90° 后平移，紧贴舞台后沿（z = -14）
+backstagePivot.rotation.y = -Math.PI / 2;
+backstagePivot.position.set(-7, 0, -10);
+// 后台指引牌：从旋转组里取出，放到玩家出生点正前方的走廊上，正面朝向出生点
+scene.attach(sign);
+sign.position.set(-2.2, 1.65, -18.0);
+sign.rotation.set(0, -Math.PI / 2, 0);
+sign.scale.setScalar(1.5);
+// 地板轻微抬高避免与前厅地板共面闪面
+corridorFloor.position.y = 0.004;
+dressingFloor.position.y = 0.02;
+wingsFloor.position.y = 0.006;
+// 舞台抬高后，台上物件与走位点一起上移
+[stage, markRing, markLight, wingCard, stageCard, supervisor.group, fader.panel, fader.knob]
+  .forEach((o) => { o.position.y += STAGE_H; });
+fader.knob.userData.trackMinY += STAGE_H;
+fader.knob.userData.trackMaxY += STAGE_H;
+
+// 幕线世界坐标：闭合的大幕不可穿越
+curtainL.updateWorldMatrix(true, false);
+const curtainWorldPos = new THREE.Vector3();
+curtainL.getWorldPosition(curtainWorldPos);
+const CURTAIN_LINE_Z = curtainWorldPos.z;
+// 幕布闭合时把玩家挡在幕线外
+function clampCurtainPassage() {
+  if (curtainOpenAmount > 0.55) return;   // 已拉开可从中间通过
+  const p = cameraRig.position;
+  if (p.x < -12 || p.x > 4) return;
+  const d = p.z - CURTAIN_LINE_Z;
+  if (Math.abs(d) < 0.45) p.z = CURTAIN_LINE_Z + (d >= 0 ? 0.45 : -0.45);
+}
+// 后台 → 舞台的台阶（在舞台后沿）
+for (let i = 0; i < 3; i++) {
+  const h = STAGE_H - i * (STAGE_H / 3);
+  const step = new THREE.Mesh(new THREE.BoxGeometry(3, h, 0.3), matWood);
+  step.position.set(-4, h / 2, -14.15 - i * 0.3);
+  step.receiveShadow = true;
+  scene.add(step);
+}
+// 主角走位点移到舞台左侧（观众视角的左半区）
+markCenter.set(-8.2, STAGE_H, -9);
+markRing.position.set(-2.2, STAGE_H + 0.02, -9);
+markLight.position.set(-2.2, STAGE_H, -9);
+
+/* ---------- 舞台左侧定点处的话筒架 ---------- */
+const matMicDark = new THREE.MeshStandardMaterial({ color: 0x24242a, roughness: 0.45, metalness: 0.7 });
+const matMicGrille = new THREE.MeshStandardMaterial({ color: 0xc8c8d2, roughness: 0.3, metalness: 0.85, emissive: 0xffbb55, emissiveIntensity: 0 });
+const micStand = new THREE.Group();
+micStand.position.set(-8.2, STAGE_H, -8.25);
+const micBase = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.22, 0.035, 22), matMicDark);
+micBase.position.y = 0.018;
+const micPole = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.02, 1.3, 12), matMicDark);
+micPole.position.y = 0.68;
+const micClutch = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.012, 8, 18), matMicDark);
+micClutch.position.set(0, 1.36, 0.02);
+micClutch.rotation.x = Math.PI / 2;
+const micHead = new THREE.Group();
+micHead.position.set(0, 1.42, 0.02);
+micHead.rotation.x = -0.35;   // 麦头朝演唱者方向微抬
+const micBody = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.022, 0.15, 14), matMicDark);
+micBody.position.y = 0.04;
+const micGrille = new THREE.Mesh(new THREE.SphereGeometry(0.043, 16, 12), matMicGrille);
+micGrille.position.y = 0.13;
+micHead.add(micBody, micGrille);
+micStand.add(micBase, micPole, micClutch, micHead);
+// 透明命中盒：让又细又小的话筒架更容易被点到
+const micHit = new THREE.Mesh(
+  new THREE.BoxGeometry(0.9, 2.2, 0.8),
+  new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+);
+micHit.position.y = 1.1;
+micHit.userData = { interactive: true, type: 'mic', label: '话筒架' };
+micStand.add(micHit);
+micStand.traverse((o) => { if (o.isMesh && o !== micHit) o.castShadow = true; });
+micStand.userData = { interactive: true, type: 'mic', label: '话筒架' };
+scene.add(micStand);
+
+// 握麦提示标签（追光亮起时出现，本身也可点击）
+const micLabel = makeLabel('双手握住话筒');
+micLabel.scale.set(1.2, 1.2, 1);
+micLabel.position.set(-8.2, STAGE_H + 1.72, -8.2);
+micLabel.rotation.y = Math.PI;
+micLabel.visible = false;
+micLabel.userData = { interactive: true, type: 'mic', label: '双手握住话筒' };
+scene.add(micLabel);
+
+/* ---------- 握麦动作：双手握住架子上的话筒（话筒不取下） ---------- */
+const handMat = new THREE.MeshStandardMaterial({ color: 0xe0b090, roughness: 0.6 });
+const micGrip = new THREE.Group();
+micGrip.visible = false;
+micGrip.scale.setScalar(0.7);
+micHead.add(micGrip);
+const gripHandL = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.1, 4, 10), handMat);
+gripHandL.position.set(-0.05, 0.03, 0.005);
+gripHandL.rotation.z = -0.5;
+const gripHandR = gripHandL.clone(); gripHandR.position.x = 0.05; gripHandR.rotation.z = 0.5;
+micGrip.add(gripHandL, gripHandR);
+
+/* ---------- 三道追光：红/蓝/绿，从左、正前、右三个方向打向主角 ---------- */
+const followTarget = new THREE.Object3D();
+followTarget.position.set(-8.2, STAGE_H + 1.0, -9);
+scene.add(followTarget);
+
+// 可见光柱：加色混合的锥体，让追光"看得见"
+function makeBeam(color) {
+  const geo = new THREE.ConeGeometry(1, 1, 24, 1, true);
+  geo.translate(0, -0.5, 0);          // 锥尖在原点，向下展开
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+    color, transparent: true, opacity: 0.13,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+  }));
+  mesh.visible = false;
+  scene.add(mesh);
+  return mesh;
+}
+
+const FOLLOW_ANGLE = 0.16;
+function makeFollowSpot(color, x, y, z) {
+  const s = new THREE.SpotLight(color, 0, 34, FOLLOW_ANGLE, 0.35, 1.1);
+  s.position.set(x, y, z);
+  s.target = followTarget;
+  scene.add(s);
+  s.userData.beam = makeBeam(color);
+  return s;
+}
+const followSpots = [
+  makeFollowSpot(0xff1a1a, -11.6, 6.2, -3.0),   // 左侧 · 红
+  makeFollowSpot(0x1a5aff, -8.2, 6.8, 3.5),     // 正前 · 蓝
+  makeFollowSpot(0x1aff5a, -4.0, 6.2, -3.0)     // 右侧 · 绿
+];
+
+// 舞台左侧白色侧光
+const whiteSideSpot = makeFollowSpot(0xffffff, -11.8, 3.0, -9.0);
+whiteSideSpot.userData.baseAngle = FOLLOW_ANGLE;
+const showSpotlights = [...followSpots, whiteSideSpot];
+
+// 追光结束后的沙发暖黄光（40 秒后亮起）
+const sofaSpotTarget = new THREE.Object3D();
+sofaSpotTarget.position.set(SOFA_X, STAGE_H + 0.45, SOFA_Z);
+scene.add(sofaSpotTarget);
+const SOFA_SPOT_ANGLE = 0.45;
+const sofaSpot = new THREE.SpotLight(0xffc070, 0, 18, SOFA_SPOT_ANGLE, 0.35, 1.2);
+sofaSpot.position.set(SOFA_X, 6.0, SOFA_Z + 2.6);
+sofaSpot.target = sofaSpotTarget;
+scene.add(sofaSpot);
+// 沙发暖光光柱
+const sofaBeam = makeBeam(0xffc070);
+sofaBeam.material.opacity = 0.22;
+const sofaBeamDir = new THREE.Vector3().subVectors(sofaSpotTarget.position, sofaSpot.position);
+const sofaBeamLen = sofaBeamDir.length();
+sofaBeam.position.copy(sofaSpot.position);
+sofaBeam.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), sofaBeamDir.clone().normalize());
+sofaBeam.scale.set(
+  sofaBeamLen * Math.tan(SOFA_SPOT_ANGLE) * 1.7,
+  sofaBeamLen,
+  sofaBeamLen * Math.tan(SOFA_SPOT_ANGLE) * 1.7
+);
+sofaBeam.visible = false;
+// 沙发区域的暖黄补光
+const sofaFill = new THREE.PointLight(0xffb060, 0, 8, 1.5);
+sofaFill.position.set(SOFA_X, STAGE_H + 2.4, SOFA_Z + 0.5);
+scene.add(sofaFill);
+
+// 40 秒后：红/蓝/绿三束追光从左中右三个方向打向沙发
+const SOFA_COLOR_ANGLE = 0.3;
+const sofaColorTarget = new THREE.Object3D();
+sofaColorTarget.position.set(SOFA_X, STAGE_H + 0.55, SOFA_Z);
+scene.add(sofaColorTarget);
+const SOFA_COLOR_DEFS = [
+  { color: 0xff2a2a, pos: [SOFA_X - 4.5, 7.2, SOFA_Z + 1.8] },   // 左 · 红
+  { color: 0x2a6bff, pos: [SOFA_X, 7.6, SOFA_Z + 2.6] },         // 中 · 蓝
+  { color: 0x2aff6b, pos: [SOFA_X + 4.5, 7.2, SOFA_Z + 1.8] }    // 右 · 绿
+];
+const sofaColorSpots = SOFA_COLOR_DEFS.map(({ color, pos }) => {
+  const s = new THREE.SpotLight(color, 0, 24, SOFA_COLOR_ANGLE, 0.3, 1.1);
+  s.position.set(pos[0], pos[1], pos[2]);
+  s.target = sofaColorTarget;
+  scene.add(s);
+  const beam = makeBeam(color);
+  beam.material.opacity = 0.16;
+  const dir = new THREE.Vector3().subVectors(sofaColorTarget.position, s.position);
+  const len = dir.length();
+  beam.position.copy(s.position);
+  beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir.normalize());
+  beam.scale.set(len * Math.tan(SOFA_COLOR_ANGLE) * 1.7, len, len * Math.tan(SOFA_COLOR_ANGLE) * 1.7);
+  s.userData.beam = beam;
+  return s;
+});
+
+/* ---------- 上下舞台的台阶 ---------- */
+// 前侧：观众席方向登上舞台
+for (let i = 0; i < 3; i++) {
+  const h = (i + 1) * (STAGE_H / 3);
+  const step = new THREE.Mesh(new THREE.BoxGeometry(3, h, 0.3), matWood);
+  step.position.set(-5.5, h / 2, -3.1 - i * 0.3 - 0.15);
+  step.receiveShadow = true;
+  scene.add(step);
+}
+// 右侧：后台走廊走进舞台
+for (let i = 0; i < 3; i++) {
+  const h = STAGE_H - i * (STAGE_H / 3);
+  const step = new THREE.Mesh(new THREE.BoxGeometry(0.3, h, 3), matWood);
+  step.position.set(4.15 + i * 0.3, h / 2, -8);
+  step.receiveShadow = true;
+  scene.add(step);
+}
+
+/* ---------- 观众席 ---------- */
+const seatGeo = new THREE.BoxGeometry(0.45, 0.5, 0.5);
+const seatMat = new THREE.MeshStandardMaterial({ color: 0x5a1a24, roughness: 0.9 });
+const seats = new THREE.InstancedMesh(seatGeo, seatMat, 200);
+const dummy = new THREE.Object3D();
+let si = 0;
+for (let row = 0; row < 4; row++) {
+  for (let col = 0; col < 14; col++) {
+    if (col === 6 || col === 7) continue;
+    dummy.position.set(-6.3 + col * 0.9, 0.25, 2 + row * 0.85);
+    dummy.updateMatrix();
+    seats.setMatrixAt(si++, dummy.matrix);
+  }
+}
+seats.count = si;
+seats.instanceMatrix.needsUpdate = true;
+scene.add(seats);
+
+const reticle = new THREE.Mesh(
+  new THREE.RingGeometry(0.18, 0.24, 32).rotateX(-Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: 0xd4af6a, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+);
+reticle.visible = false; scene.add(reticle);
+
+/* ============================================================
+   4. NPC 路径与角色系统
+   ============================================================ */
+const npcWalkers = [];
+const audienceMembers = [];
+const actorMembers = [];
+const pathLines = [];
+
+function visualizePath(waypoints, color) {
+  // 路径点带 y 时按该高度绘制，避免舞台上的点被抬高后的台面挡住
+  const pts = waypoints.map(w => new THREE.Vector3(w.x, (w.y ?? 0) + 0.06, w.z));
+  const geo = new THREE.BufferGeometry().setFromPoints(pts);
+  const mat = new THREE.LineDashedMaterial({ color, dashSize: 0.25, gapSize: 0.15, transparent: true, opacity: 0.75 });
+  const line = new THREE.Line(geo, mat);
+  line.computeLineDistances();
+  scene.add(line);
+  pathLines.push(line);
+
+  for (const w of waypoints) {
+    const dot = new THREE.Mesh(
+      new THREE.CircleGeometry(0.08, 12).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6 })
+    );
+    dot.position.set(w.x, (w.y ?? 0) + 0.02, w.z);
+    scene.add(dot);
+    pathLines.push(dot);
+  }
+}
+
+function seededRandom(seed) {
+  let x = Math.sin(seed * 12.9898) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+// ✅ 观众路径：门外 → 检票台前排队检票 → 中央过道 → 座位
+function makeAudiencePath(startX, startZ, seatX, seatZ, checkX = -4.2) {
+  const checkZ = 10.0;
+  return [
+    { x: startX, z: startZ },
+    { x: checkX + 0.8, z: 11.6 },
+    {
+      x: checkX, z: checkZ,
+      wait: 1.1,
+      faceYaw: Math.atan2(-5.5 - checkX, 9.0 - checkZ)
+    },
+    { x: 0, z: 8.2 },
+    { x: 0, z: seatZ + 0.9 },
+    { x: seatX, z: seatZ + 0.9 },
+    { x: seatX, z: seatZ }
+  ];
+}
+
+function makeWalker(npc, waypoints, opts = {}) {
+  return {
+    npc,
+    waypoints,
+    speed: opts.speed ?? 0.9,
+    startDelay: opts.startDelay ?? 0,
+    onArrive: opts.onArrive ?? null,
+    index: 0,
+    elapsed: 0,
+    waitTimer: 0,
+    walking: false,
+    done: false,
+    update(delta) {
+      if (this.done) return;
+      this.elapsed += delta;
+      if (this.elapsed < this.startDelay) return;
+      if (!this.walking) { this.walking = true; }
+      if (this.waitTimer > 0) { this.waitTimer -= delta; return; }
+
+      const target = this.waypoints[this.index];
+      if (!target) {
+        this.done = true;
+        this.walking = false;
+        if (this.onArrive) this.onArrive(this.npc);
+        return;
+      }
+      const pos = this.npc.group.position;
+      const dx = target.x - pos.x;
+      const dz = target.z - pos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.08) {
+        this.index++;
+        this.npc.group.userData.moving = false;
+        if (target.wait) {
+          this.waitTimer = target.wait;
+          if (target.faceYaw !== undefined) this.npc.group.rotation.y = target.faceYaw;
+        }
+        return;
+      }
+      const step = Math.min(this.speed * delta, dist);
+      pos.x += (dx / dist) * step;
+      pos.z += (dz / dist) * step;
+      // 台阶高差：按航点 y 平滑升降
+      const targetY = target.y ?? 0;
+      pos.y += (targetY - pos.y) * Math.min(1, delta * 4);
+      // 行走时保持直立，避免带着鞠躬角度歪着走
+      this.npc.group.userData.moving = true;
+      this.npc.group.rotation.x = 0;
+      this.npc.group.rotation.y = Math.atan2(dx, dz);
+    }
+  };
+}
+
+const AUDIENCE_CLOTHES = [0x6a3a2a, 0x2a4a6a, 0x4a2a5a, 0x5a5a2a, 0x2a5a4a, 0x6a2a4a, 0x3a3a5a, 0x5a3a1a, 0x7a4a3a, 0x3a5a6a];
+const AUDIENCE_PANTS = [0x2a2a35, 0x1a1a22, 0x3a2a1a, 0x222233];
+const AUDIENCE_HAIR = [0x1a1010, 0x2a1810, 0x3a2a1a, 0x0a0a0a, 0x4a3020];
+const AUDIENCE_SKIN = [0xe0b090, 0xd4a080, 0xc89878, 0xecd0b8, 0xb88868];
+
+function createAudienceNPC(seed) {
+  const r = (k) => seededRandom(seed * 7 + k);
+  return createSimpleNPC({
+    cloth: AUDIENCE_CLOTHES[Math.floor(r(1) * AUDIENCE_CLOTHES.length)],
+    pants: AUDIENCE_PANTS[Math.floor(r(2) * AUDIENCE_PANTS.length)],
+    hair: AUDIENCE_HAIR[Math.floor(r(3) * AUDIENCE_HAIR.length)],
+    skin: AUDIENCE_SKIN[Math.floor(r(4) * AUDIENCE_SKIN.length)]
+  });
+}
+
+function createActorNPC(seed, role) {
+  const npc = createSimpleNPC({
+    cloth: role === 'lead' ? 0x8a1a2a : 0x5a1020,
+    pants: 0x0a0a12,
+    hair: 0x1a1010,
+    skin: AUDIENCE_SKIN[Math.floor(seededRandom(seed) * AUDIENCE_SKIN.length)]
+  });
+  const belt = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.165, 0.165, 0.04, 16),
+    new THREE.MeshStandardMaterial({ color: 0xd4af6a, roughness: 0.3, metalness: 0.7 })
+  );
+  belt.position.y = 0.95;
+  npc.group.add(belt);
+  return npc;
+}
+
+// ✅ 舞台左移、后台右移后的演员动线：右侧后台 → 中间侧台 → 左侧舞台
+// 后台候场位（搭档演员在舞台正后方等待上场）
+const ACTOR_GREENROOM_SPOTS = [
+  { x: -2.2, z: -15.6 }, { x: -3.2, z: -16.6 }, { x: -1.2, z: -16.4 }
+];
+// 后台 → 化妆间（换装准备）→ 舞台后沿台阶
+const ACTOR_DRESSING_PATH = [
+  { x: 2.2, z: -17.4, wait: 1.6 },
+  { x: 0.2, z: -16.8 }
+];
+const ACTOR_BACKSTAGE_PATH = [
+  { x: -3.6, z: -15.3 },
+  { x: -4.0, z: -14.4 }
+];
+// 登上台阶后进入表演位置
+const ACTOR_STAGE_PATH = [
+  { x: -4.0, z: -13.6, y: STAGE_H },
+  { x: -4.0, z: -11.0, y: STAGE_H }
+];
+
+function spawnAudience() {
+  const seatCols = [1, 2, 3, 4, 5, 9, 10, 11, 12, 13];
+  const seatRows = [1, 2, 3];
+  let idx = 0;
+  audienceArrived = 0;
+  audienceTotal = seatCols.length * seatRows.length;
+  for (let r = 0; r < seatRows.length; r++) {
+    for (const c of seatCols) {
+      const seatX = -6.3 + c * 0.9;
+      const seatZ = 2 + seatRows[r] * 0.85;
+      const seed = idx + 1;
+
+      const npc = createAudienceNPC(seed);
+      scene.add(npc.group);
+
+      // ✅ 观众秒入场：直接坐到座位上
+      npc.group.position.set(seatX, 0, seatZ);
+      npc.group.rotation.y = Math.PI;
+      npc.setSeated(true);
+      npc.group.userData.audienceSeated = true;
+      npc.group.userData.isAudience = true;
+      audienceMembers.push(npc);
+      idx++;
+    }
+  }
+  audienceArrived = idx;
+  onAudienceSeated();
+}
+
+let audienceArrived = 0, audienceTotal = 0;
+// 观众全部入场：观众席灯光转暗，提醒后台演员就位
+function onAudienceSeated() {
+  if (STATE.audienceSeated) return;
+  STATE.audienceSeated = true;
+  STATE.houseDim = true;
+  playCueChime();
+  showToast('观众已全部入场 · 请演员后台就位', 3200);
+  setHint('观众已全部入场。演员请到后台候场，等待场铃。');
+}
+
+function spawnActors() {
+  // 只有一位搭档演员，主角由玩家（替补）担任
+  const roles = ['lead'];
+  const offsets = ACTOR_GREENROOM_SPOTS;
+  for (let i = 0; i < roles.length; i++) {
+    const npc = createActorNPC(i + 1, roles[i]);
+    npc.group.position.set(offsets[i].x, 0, offsets[i].z);
+    npc.group.rotation.y = Math.PI;
+    npc.group.userData.isActor = true;
+    npc.group.userData.role = roles[i];
+    npc.group.userData.actorState = 'waiting';
+    scene.add(npc.group);
+    actorMembers.push(npc);
+  }
+}
+
+// 搭档坐到舞台中央的南瓜色沙发上候场
+function partnerSitOnSofa(npc) {
+  if (!npc) return;
+  npc.setSeated(true, STAGE_H + 0.06);
+  npc.group.position.set(SOFA_PARTNER_X, STAGE_H + 0.06 - 0.28, SOFA_Z);
+  npc.group.rotation.set(0, 0, 0);
+  npc.group.userData.actorState = 'sitting';
+}
+
+function sendActorsToStage() {
+  if (STATE.actorsOnStage) return;
+  STATE.actorsOnStage = true;
+  let arrived = 0;
+  actorMembers.forEach((npc, i) => {
+    const sitOnSofa = i === 0;
+    const stageOffset = sitOnSofa ? { x: SOFA_X, z: SOFA_Z } : { x: -6.4 - i * 0.9, z: -9.2 };
+    const path = [
+      { x: npc.group.position.x, z: npc.group.position.z },
+      ...ACTOR_DRESSING_PATH,
+      ...ACTOR_BACKSTAGE_PATH,
+      ...ACTOR_STAGE_PATH,
+      { x: stageOffset.x, z: stageOffset.z, y: STAGE_H }
+    ];
+    const walker = makeWalker(npc, path, {
+      speed: 1.4,
+      startDelay: i * 0.4,
+      onArrive: (n) => {
+        n.group.position.set(stageOffset.x, STAGE_H, stageOffset.z);
+        n.group.rotation.y = 0;
+        if (sitOnSofa) partnerSitOnSofa(n);
+        else n.group.userData.actorState = 'performing';
+        if (++arrived >= actorMembers.length) STATE.actorsReady = true;
+      }
+    });
+    npcWalkers.push(walker);
+  });
+  showToast('演员进化妆间换装 · 随后登台', 2000);
+}
+
+/* ---------- 开幕走位编排（随《坠落到底》展开） ---------- */
+const choreoTimers = [];
+const lightCues = [];
+let choreoStarted = false;
+
+function clearChoreography() {
+  choreoTimers.forEach(clearTimeout);
+  choreoTimers.length = 0;
+  lightCues.forEach(clearTimeout);
+  lightCues.length = 0;
+  const el = document.getElementById('blockingLabel');
+  if (el) el.style.opacity = '0';
+}
+
+/* ---------- 开场追光时序 ---------- */
+const cueLight = (t, fn) => lightCues.push(setTimeout(fn, t * 1000));
+
+function startShowLighting() {
+  // 左 → 右 → 中 依次亮起
+  cueLight(0,    () => { followSpots[0].intensity = 7; });   // 左 · 红
+  cueLight(0.8,  () => { followSpots[2].intensity = 7; });   // 右 · 绿
+  cueLight(1.6,  () => { followSpots[1].intensity = 7; });   // 中 · 蓝
+  cueLight(1.8,  () => {
+    STATE.micReady = true;
+    micLabel.visible = true;
+    setHint('追光亮起。点击话筒架，双手握住话筒。');
+    showBlocking('走位提示：双手握住话筒', 4500);
+  });
+
+  // 亮起 5 秒后全灭，提示角色转身背对观众席
+  cueLight(6.6, () => {
+    followSpots.forEach(s => { s.intensity = 0; });
+    setHint('三束追光熄灭 · 转身背对观众席');
+    showBlocking('走位提示：转身，背对观众席', 4500);
+  });
+
+  // 舞台左侧白色侧光，亮 5 秒后灭
+  cueLight(7.2,  () => { whiteSideSpot.intensity = 5.5; });
+  cueLight(12.2, () => { whiteSideSpot.intensity = 0; });
+
+  // 再次亮起头顶三束追光：提示转身面向观众
+  cueLight(12.8, () => {
+    followSpots.forEach(s => { s.intensity = 6.5; });
+    setHint('追光重新亮起 · 转身面向观众席，继续演唱');
+    showBlocking('走位提示：转身面向观众，继续演唱', 4000);
+  });
+
+  // 追光重新亮起 5 秒后：蹲下演唱，话筒架随之前倾；3 秒后起身
+  cueLight(17.8, () => {
+    STATE.crouching = true;
+    setHint('动作：蹲下，话筒架随身体倾斜');
+    showBlocking('动作：蹲下演唱，话筒架倾斜', 4000);
+  });
+  cueLight(20.8, () => {
+    STATE.crouching = false;
+    setHint('起身 · 继续演唱');
+    showBlocking('动作：起身，继续演唱', 3500);
+  });
+}
+
+// 让某个演员走到指定位置，并接替它原有的行走
+function actorWalkTo(npc, x, z, opts = {}) {
+  if (!npc) return;
+  if (npc.seated) npc.setSeated(false, STAGE_H);
+  for (let i = npcWalkers.length - 1; i >= 0; i--) {
+    if (npcWalkers[i].npc === npc) npcWalkers.splice(i, 1);
+  }
+  npc.group.userData.actorState = 'walking';
+  npcWalkers.push(makeWalker(npc, [{ x, z, y: STAGE_H }], {
+    speed: opts.speed ?? 0.7,
+    onArrive: (n) => {
+      n.group.userData.actorState = opts.state || 'performing';
+      if (opts.yaw !== undefined) n.group.rotation.y = opts.yaw;
+      if (opts.onArrive) opts.onArrive(n);
+    }
+  }));
+}
+
+// 歌曲播放到 40 秒：搭档继续坐着，玩家走向沙发一起模拟开车
+const DRIVE_CUE_TIME = 40;
+
+function startDrivingScene() {
+  if (STATE.driveCue) return;
+  STATE.driveCue = true;
+  // 自动松开话筒：双手离开，话筒架与光圈一起隐藏
+  if (STATE.micHeld) {
+    STATE.micHeld = false;
+    micGrip.visible = false;
+    micStand.position.set(-8.2, STAGE_H, -8.25);
+    micStand.rotation.set(0, 0, 0);
+  }
+  micStand.visible = false;
+  markRing.visible = false;
+  markLight.intensity = 0;
+  STATE.micReady = false;
+  micLabel.visible = false;
+  matMicGrille.emissiveIntensity = 0;
+  // 取消追光，改为沙发暖黄光 + 红蓝绿三束追光
+  followSpots.forEach(s => { s.intensity = 0; });
+  whiteSideSpot.intensity = 0;
+  sofaSpot.intensity = 120;
+  sofaFill.intensity = 14;
+  sofaBeam.material.opacity = 0.3;
+  sofaBeam.visible = true;
+  sofaColorSpots.forEach(s => { s.intensity = 32; s.userData.beam.visible = true; });
+  // 40 秒后才出现模拟道路的幕布
+  driveScreen.visible = true;
+  screenFrame.visible = true;
+  const partner = actorMembers[0];
+  if (partner) partner.group.userData.actorState = 'driving';
+  setHint('走向沙发，和搭档一起坐下，双手扶住方向盘。');
+  showBlocking('走位提示：走到沙发坐下，双手扶住方向盘', 8000);
+}
+
+// 1 分 17 秒：收起方向盘，两人起身向前三步，公路幕布换成飞跃悬崖慢动作
+const CLIFF_CUE_TIME = 77;
+
+function startCliffScene() {
+  if (STATE.cliffCue) return;
+  STATE.cliffCue = true;
+  cliffMode = true;
+  // 收起方向盘、立柱与按键
+  wheelParts.forEach(o => { o.visible = false; });
+  steerButtons.forEach(o => { o.visible = false; });
+  STATE.steer = 0;
+  stage.rotation.z = 0;
+  // 玩家站起并往前走三步
+  STATE.playerSeated = false;
+  autoWalkTarget = new THREE.Vector3(cameraRig.position.x, cameraRig.position.y, cameraRig.position.z + 1.4);
+  // 搭档站起往前走三步
+  const partner = actorMembers[0];
+  if (partner) {
+    partner.setSeated(false, STAGE_H);
+    actorWalkTo(partner, SOFA_PARTNER_X, SOFA_Z + 1.3, { speed: 0.45, yaw: 0 });
+  }
+  setHint('汽车飞跃悬崖 · 慢动作');
+  showBlocking('动作：两人起身向前三步，停住，注视前方', 6000);
+}
+
+// 1 分 35 秒：搭档转身走回沙发坐下
+const PARTNER_BACK_TIME = 95;
+
+function partnerReturnToSofa() {
+  if (STATE.partnerBackCue) return;
+  STATE.partnerBackCue = true;
+  const partner = actorMembers[0];
+  if (!partner) return;
+  actorWalkTo(partner, SOFA_PARTNER_X, SOFA_Z, {
+    speed: 0.5,
+    yaw: 0,
+    onArrive: partnerSitOnSofa
+  });
+  setHint('搭档转身走回沙发坐下。');
+  showBlocking('走位提示：搭档退回去，在沙发上坐下', 4000);
+}
+
+// 1 分 40 秒：摘下牛仔帽戴到搭档头上
+const HAT_CUE_TIME = 100;
+
+function startHatCue() {
+  if (STATE.hatCue || STATE.hatDone) return;
+  STATE.hatCue = true;
+  // 按钮出现在玩家正前方，转身也能随时点搭档
+  const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));
+  hatButton.position.copy(camera.getWorldPosition(new THREE.Vector3())).addScaledVector(fwd, 0.85);
+  hatButton.visible = true;
+  // 搭档本人也可点击（不限按钮）
+  const partner = actorMembers[0];
+  if (partner) {
+    partner.group.userData.interactive = true;
+    partner.group.userData.type = 'hatTransfer';
+  }
+  showToast('可以给搭档戴帽了 · 点击金色按钮或搭档', 3000);
+  setHint('转身面向搭档，点击金色按钮，把牛仔帽戴到搭档头上。');
+  showBlocking('动作：摘下牛仔帽，戴在搭档头上', 6000);
+}
+
+function transferHatToPartner() {
+  if (!STATE.hatCue) { showToast('还没到戴帽的时候', 1400); return; }
+  if (STATE.hatDone) return;
+  const partner = actorMembers[0];
+  let hat = wornItems.mask;
+  if (!hat) hat = hat1;   // 测试模式没戴帽时直接取道具帽
+  if (!partner || !hat) { showToast('没有可摘下的牛仔帽', 1600); return; }
+  STATE.hatDone = true;
+  hatButton.visible = false;
+  partner.group.userData.interactive = false;
+  if (hat.parent) hat.parent.remove(hat);
+  hat.traverse((o) => { if (o.isMesh) o.layers.set(0); });
+  // 搭档模型头顶在本地 1.42m 左右，帽檐贴住头顶
+  hat.position.set(0, 1.43, 0);
+  hat.rotation.set(0, 0, 0);
+  hat.scale.setScalar(0.78);
+  partner.group.add(hat);
+  wornItems.mask = null;
+  showToast('牛仔帽已戴到搭档头上', 2200);
+  setHint('帽子交接完成 · 继续演唱');
+  showBlocking('动作：把帽子压低，两人相视', 4000);
+}
+
+// 1 分 45 秒：绕到沙发后拿起藏着牛仔帽
+const HAT2_CUE_TIME = 105;
+
+function startHiddenHatCue() {
+  if (STATE.hat2Cue || STATE.hat2Done) return;
+  STATE.hat2Cue = true;
+  hiddenHat.visible = true;
+  hiddenHatLabel.visible = true;
+  setHint('绕到沙发后面，拿起牛仔帽给自己戴上。');
+  showBlocking('走位提示：绕到沙发后，拿起牛仔帽戴上', 7000);
+}
+
+function wearHiddenHat() {
+  if (!STATE.hat2Cue) { showToast('还没到拿帽子的时候', 1400); return; }
+  if (STATE.hat2Done) return;
+  const dx = cameraRig.position.x - HAT2_X;
+  const dz = cameraRig.position.z - HAT2_Z;
+  if (Math.hypot(dx, dz) > 2.4) { showToast('走到沙发后面再拿帽子', 1600); return; }
+  STATE.hat2Done = true;
+  hiddenHat.visible = false;
+  hiddenHatLabel.visible = false;
+  if (wornItems.mask && wornItems.mask.parent) wornItems.mask.parent.remove(wornItems.mask);
+  if (hiddenHat.parent) hiddenHat.parent.remove(hiddenHat);
+  hiddenHat.traverse((o) => { if (o.isMesh) o.layers.set(2); });
+  maskAnchor.add(hiddenHat);
+  hiddenHat.position.set(0, 0.02, 0);
+  hiddenHat.rotation.set(0, 0, 0);
+  hiddenHat.scale.setScalar(0.82);
+  wornItems.mask = hiddenHat;
+  showToast('戴上了牛仔帽', 2200);
+  setHint('牛仔帽已戴好 · 准备双人舞');
+}
+
+// 2 分 15 秒 - 2 分 30 秒：双人舞
+const DUET_START = 135, DUET_END = 150;
+
+function startDuet() {
+  if (STATE.danceCue) return;
+  STATE.danceCue = true;
+  const partner = actorMembers[0];
+  if (partner) {
+    actorWalkTo(partner, -4.8, -7.4, {
+      speed: 1.1,
+      yaw: 0,
+      onArrive: (n) => { n.group.userData.actorState = 'dance'; }
+    });
+  }
+  setHint('双人舞 · 跟着节拍摆动身体、抬手、转身。');
+  showBlocking('动作：双人舞 · 抬手 → 转身 → 并步', 15000);
+  choreoTimers.push(setTimeout(() => showBlocking('动作：抬手旋转，和搭档镜像', 4000), 5000));
+  choreoTimers.push(setTimeout(() => showBlocking('动作：并肩转身，回到面对观众', 4000), 10000));
+}
+
+// 2 分 30 秒：各自走到舞台左右两侧的金色光圈
+function endDuetAndTakePositions() {
+  if (STATE.spotsCue) return;
+  STATE.spotsCue = true;
+  const partner = actorMembers[0];
+  if (partner) {
+    partner.group.userData.actorState = 'walking';
+    actorWalkTo(partner, 0.2, -8.6, { speed: 1.2, yaw: 0 });
+  }
+  autoWalkTarget = new THREE.Vector3(-7.2, cameraRig.position.y, -8.6);
+  duetLeft.spot.intensity = 55;
+  duetLeft.beam.visible = true;
+  duetRight.spot.intensity = 55;
+  duetRight.beam.visible = true;
+  duetRings.forEach((r) => { r.visible = true; });
+  setHint('两人分别站到舞台左右两侧的金色光圈里。');
+  showBlocking('走位提示：你去左侧光圈，搭档去右侧光圈', 7000);
+}
+
+// 2 分 41 秒：两人走到舞台中央，侧身定点望向观众席（角色在右、搭档在左）
+const FINAL_POSE_TIME = 161;
+
+function finalProfilePose() {
+  if (STATE.finalCue) return;
+  STATE.finalCue = true;
+  // 角色去右侧（观众视角），面向观众席
+  autoWalkTarget = new THREE.Vector3(-3.2, cameraRig.position.y, -8.2);
+  yaw = Math.PI;
+  cameraRig.rotation.y = yaw;
+  // 搭档去左侧，到达后侧身、头转向观众席
+  const partner = actorMembers[0];
+  if (partner) {
+    actorWalkTo(partner, -5.2, -8.2, {
+      speed: 1.2,
+      yaw: 0,
+      onArrive: (n) => { n.group.userData.actorState = 'profile'; }
+    });
+  }
+  // 两束暖光与光圈移到中央两颗定点
+  aimDuetSpot(duetLeft, -5.2, -8.2);
+  aimDuetSpot(duetRight, -3.2, -8.2);
+  duetRings[0].position.set(-5.2, STAGE_H + 0.02, -8.2);
+  duetRings[1].position.set(-3.2, STAGE_H + 0.02, -8.2);
+  setHint('走到舞台中央，侧身站定，望向观众席。');
+  showBlocking('走位提示：舞台中央侧身定点 · 望向观众席', 7000);
+}
+
+// 2 分 45 秒：黄粉蓝三束追光 + 提前倒数转头
+const FINALE_CUE_TIME = 165;
+const COUNTDOWN_START = 162;
+
+function startFinaleCountdown() {
+  if (STATE.countdownCue) return;
+  STATE.countdownCue = true;
+  showBlocking('倒数 3', 900);
+  choreoTimers.push(setTimeout(() => showBlocking('倒数 2', 900), 1000));
+  choreoTimers.push(setTimeout(() => showBlocking('倒数 1', 900), 2000));
+  choreoTimers.push(setTimeout(() => {
+    showBlocking('转头 · 望向观众席', 1400);
+    setHint('转头望向观众席！');
+  }, 2900));
+}
+
+function finaleLights() {
+  if (STATE.finaleCue) return;
+  STATE.finaleCue = true;
+  STATE.headToAudience = true;
+  finaleSpots.forEach((s) => { s.intensity = 36; s.userData.beam.visible = true; });
+}
+
+function startChoreography() {
+  if (choreoStarted) return;
+  choreoStarted = true;
+
+  showBlocking('走位提示：搭档坐在沙发上，你走到金色光区站定', 8000);
+  setHint('开场。搭档坐在沙发上，你走到金色光区站定亮相。');
+}
+
+function startCurtain() {
+  if (STATE.curtainStarted) return;
+  STATE.curtainStarted = true;
+  clearChoreography();   // 谢幕后停止开幕走位编排
+  for (const npc of audienceMembers) {
+    if (npc.seated) npc.setSeated(false);
+    npc.group.position.y = 0;
+    npc.group.userData.audienceStanding = true;
+  }
+  for (const npc of actorMembers) {
+    npc.group.userData.actorState = 'bowing';
+  }
+  showToast('谢幕 · 全体起立鼓掌', 2400);
+  // 鞠躬致意后退回后台候场
+  setTimeout(sendActorsBackstage, 7000);
+}
+
+// 演员从侧台下台，回到后台候场位
+function sendActorsBackstage() {
+  if (!STATE.actorsOnStage) return;
+  STATE.actorsOnStage = false;
+  let exited = 0;
+  actorMembers.forEach((npc, i) => {
+    const spot = ACTOR_GREENROOM_SPOTS[i];
+    const path = [
+      { x: npc.group.position.x, z: npc.group.position.z, y: STAGE_H },
+      ...ACTOR_STAGE_PATH.slice().reverse(),
+      ...ACTOR_BACKSTAGE_PATH.slice().reverse(),
+      { x: spot.x, z: spot.z }
+    ];
+    const walker = makeWalker(npc, path, {
+      speed: 0.9,
+      startDelay: 0.6 + i * 0.35,
+      onArrive: (n) => {
+        n.group.position.set(spot.x, 0, spot.z);
+        n.group.rotation.y = Math.PI;
+        n.group.userData.actorState = 'waiting';
+        // 全部退回后台后拉上幕布
+        if (++exited >= actorMembers.length) {
+          STATE.actorsBackstage = true;
+          stopShowMusic();   // 大幕落下，演出音乐停止
+          followSpots.forEach(s => { s.intensity = 0; });
+          whiteSideSpot.intensity = 0;
+          sofaSpot.intensity = 0;
+          sofaFill.intensity = 0;
+          sofaBeam.visible = false;
+          sofaColorSpots.forEach(s => { s.intensity = 0; s.userData.beam.visible = false; });
+          stage.rotation.z = 0;
+          cameraRig.rotation.z = 0;
+          duetLeft.spot.intensity = 0;
+          duetLeft.beam.visible = false;
+          duetRight.spot.intensity = 0;
+          duetRight.beam.visible = false;
+          duetRings.forEach(r => { r.visible = false; });
+          finaleSpots.forEach(s => { s.intensity = 0; s.userData.beam.visible = false; });
+          hiddenHatLabel.visible = false;
+          STATE.micReady = false;
+          micLabel.visible = false;
+        }
+      }
+    });
+    npcWalkers.push(walker);
+  });
+  showToast('演员退回后台', 1800);
+}
+
+function buildPathVisuals() {
+  // ✅ 示例路径也从未入场起点开始
+  const demoAudience = makeAudiencePath(-3, 13.0, -2.7, 2.85);
+  visualizePath(demoAudience, 0x4ecb71);
+  const actorPath = [...ACTOR_DRESSING_PATH, ...ACTOR_BACKSTAGE_PATH, ...ACTOR_STAGE_PATH];
+  visualizePath(actorPath, 0xd4af6a);
+}
+
+function updateNPCs(delta, time) {
+  for (const w of npcWalkers) w.update(delta);
+
+  for (const npc of audienceMembers) {
+    if (!npc.group.userData.audienceSeated && !npc.seated) continue;
+    if (STATE.phase === 'curtain' || STATE.curtainStarted) {
+      if (npc.seated) npc.setSeated(false);
+      npc.armL.rotation.z = 0.4 + Math.sin(time * 0.012 + npc.group.position.x) * 0.35;
+      npc.armR.rotation.z = -0.4 - Math.sin(time * 0.012 + npc.group.position.x) * 0.35;
+      npc.armL.rotation.x = -0.5;
+      npc.armR.rotation.x = -0.5;
+    } else {
+      if (!npc.seated) npc.setSeated(true);
+      npc.armL.rotation.z = 0.1;
+      npc.armR.rotation.z = -0.1;
+      npc.armL.rotation.x = 0;
+      npc.armR.rotation.x = 0;
+      npc.head.rotation.x = Math.sin(time * 0.002 + npc.group.position.x * 2) * 0.05;
+    }
+  }
+
+  for (const npc of actorMembers) {
+    const st = npc.group.userData.actorState;
+    if (st === 'waiting') {
+      npc.group.rotation.x = 0;
+      if (!npc.group.userData.moving) npc.group.rotation.y = Math.PI + Math.sin(time * 0.0015) * 0.15;
+      npc.armL.rotation.z = 0.1 + Math.sin(time * 0.002) * 0.05;
+      npc.armR.rotation.z = -0.1 - Math.sin(time * 0.002) * 0.05;
+    } else if (st === 'performing') {
+      npc.group.rotation.x = 0;
+      npc.armL.rotation.z = 0.5 + Math.sin(time * 0.003) * 0.3;
+      npc.armR.rotation.z = -0.5 - Math.sin(time * 0.003) * 0.3;
+      npc.armL.rotation.x = -0.3;
+      npc.armR.rotation.x = -0.3;
+      npc.group.rotation.y = Math.sin(time * 0.001) * 0.2;
+      npc.head.rotation.y = Math.sin(time * 0.0015) * 0.3;
+    } else if (st === 'walking') {
+      npc.group.rotation.x = 0;
+      npc.armL.rotation.z = 0.15;
+      npc.armR.rotation.z = -0.15;
+      npc.armL.rotation.x = Math.sin(time * 0.006) * 0.32;
+      npc.armR.rotation.x = -Math.sin(time * 0.006) * 0.32;
+      npc.head.rotation.y = 0;
+      npc.head.rotation.x = 0;
+    } else if (st === 'gesture') {
+      // 单臂前伸指引
+      npc.group.rotation.x = 0;
+      npc.armR.rotation.z = -1.45 + Math.sin(time * 0.003) * 0.1;
+      npc.armR.rotation.x = -0.15;
+      npc.armL.rotation.z = 0.12;
+      npc.armL.rotation.x = 0;
+      npc.head.rotation.y = 0.28;
+      npc.head.rotation.x = -0.05;
+    } else if (st === 'armsUp') {
+      // 双臂展开定格
+      npc.group.rotation.x = 0;
+      npc.armL.rotation.z = 1.85 + Math.sin(time * 0.0035) * 0.07;
+      npc.armR.rotation.z = -1.85 - Math.sin(time * 0.0035) * 0.07;
+      npc.armL.rotation.x = 0;
+      npc.armR.rotation.x = 0;
+      npc.head.rotation.x = -0.14;
+      npc.head.rotation.y = 0;
+    } else if (st === 'sitting') {
+      // 坐在沙发上候场
+      npc.group.rotation.x = 0;
+      npc.group.rotation.y = 0;
+      npc.armL.rotation.z = 0.26;
+      npc.armR.rotation.z = -0.26;
+      npc.armL.rotation.x = -0.22;
+      npc.armR.rotation.x = -0.22;
+      npc.head.rotation.x = Math.sin(time * 0.0015) * 0.05;
+      npc.head.rotation.y = Math.sin(time * 0.0011) * 0.15;
+    } else if (st === 'driving') {
+      // 坐在沙发上假装握住方向盘，随转向轻微摆动
+      npc.group.rotation.x = 0;
+      npc.group.rotation.y = 0;
+      npc.armL.rotation.z = 0.32;
+      npc.armR.rotation.z = -0.32;
+      npc.armL.rotation.x = -1.15;
+      npc.armR.rotation.x = -1.15;
+      npc.head.rotation.x = 0.08;
+      npc.head.rotation.y = STATE.steer * 0.25;
+    } else if (st === 'dance') {
+      // 双人舞：手臂交替上摆、身体左右摆动
+      const dt = time * 0.004;
+      npc.group.rotation.x = 0;
+      npc.armL.rotation.z = 0.55 + Math.sin(dt) * 0.25;
+      npc.armR.rotation.z = -0.55 - Math.sin(dt) * 0.25;
+      npc.armL.rotation.x = -1.1 + Math.sin(dt * 2) * 0.4;
+      npc.armR.rotation.x = -1.1 - Math.sin(dt * 2) * 0.4;
+      npc.group.rotation.z = Math.sin(dt) * 0.06;
+      npc.head.rotation.y = Math.sin(dt * 0.5) * 0.25;
+    } else if (st === 'profile') {
+      // 侧身定点：身体侧向，头部转向观众席
+      npc.group.rotation.x = 0;
+      npc.group.rotation.z = 0;
+      npc.group.rotation.y = Math.PI / 2;
+      npc.armL.rotation.x = 0;
+      npc.armR.rotation.x = 0;
+      npc.armL.rotation.z = 0.12;
+      npc.armR.rotation.z = -0.12;
+      npc.head.rotation.y = STATE.headToAudience ? -Math.PI / 2 : 0;
+      npc.head.rotation.x = 0.02;
+    } else if (st === 'bowing') {
+      // 只有站定时才鞠躬，行走中保持直立
+      npc.group.rotation.x = npc.group.userData.moving ? 0 : 0.5;
+      npc.armL.rotation.z = 0.15;
+      npc.armR.rotation.z = -0.15;
+      npc.armL.rotation.x = 0;
+      npc.armR.rotation.x = 0;
+    }
+  }
+
+  supervisor.armR.rotation.z = -0.3 + Math.sin(time * 0.002) * 0.5;
+  supervisor.armL.rotation.z = 0.3 - Math.sin(time * 0.002) * 0.5;
+}
+
+spawnActors();
+buildPathVisuals();
+
+/* ============================================================
+   5. XR 控制器
+   ============================================================ */
+const controllerModelFactory = new XRControllerModelFactory();
+const controllers = [];
+const raycaster = new THREE.Raycaster(); raycaster.layers.set(0);
+const tempMatrix = new THREE.Matrix4();
+
+function makeRay() {
+  const line = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)]),
+    new THREE.LineBasicMaterial({ color: 0xd4af6a, transparent: true, opacity: 0.7 })
+  );
+  line.scale.z = 6; return line;
+}
+
+for (let i = 0; i < 2; i++) {
+  const controller = renderer.xr.getController(i);
+  const grip = renderer.xr.getControllerGrip(i);
+  const ray = makeRay(); controller.add(ray);
+  scene.add(controller); scene.add(grip);
+  grip.add(controllerModelFactory.createControllerModel(grip));
+  const handedness = i === 0 ? 'left' : 'right';
+  controller.userData.handedness = handedness;
+  controller.addEventListener('selectstart', () => { resumeAudio(); onSelectStart(controller); });
+  controller.addEventListener('selectend', () => onSelectEnd(controller));
+  controllers.push({ controller, grip, ray, handedness });
+}
+
+const stickState = { move: new THREE.Vector2(), snapCooldown: 0, teleportAiming: false, leftStickWasPressed: false };
+
+function pollGamepads(delta) {
+  const session = renderer.xr.getSession(); if (!session) return;
+  for (const c of controllers) {
+    const src = session.inputSources.find(s => s.handedness === c.handedness);
+    if (!src || !src.gamepad) continue;
+    const gp = src.gamepad;
+    const x = gp.axes[2] ?? gp.axes[0] ?? 0, y = gp.axes[3] ?? gp.axes[1] ?? 0, dead = 0.18;
+    if (c.handedness === 'right') {
+      stickState.move.set(Math.abs(x) > dead ? x : 0, Math.abs(y) > dead ? y : 0);
+      stickState.snapCooldown = Math.max(0, stickState.snapCooldown - delta);
+      if (Math.abs(x) > 0.75 && stickState.snapCooldown <= 0) {
+        cameraRig.rotation.y -= Math.sign(x) * THREE.MathUtils.degToRad(30);
+        stickState.snapCooldown = 0.35;
+      }
+    }
+    if (c.handedness === 'left') {
+      const pressed = !!(gp.buttons[3]?.pressed || gp.buttons[2]?.pressed);
+      if (pressed && !stickState.leftStickWasPressed) stickState.teleportAiming = true;
+      if (pressed && stickState.teleportAiming) updateTeleportAim(c.controller);
+      if (!pressed && stickState.leftStickWasPressed && stickState.teleportAiming) {
+        executeTeleport(c.controller); stickState.teleportAiming = false; reticle.visible = false;
+      }
+      stickState.leftStickWasPressed = pressed;
+    }
+  }
+  if (renderer.xr.isPresenting && stickState.move.lengthSq() > 0.01) {
+    // 摇杆推得越满跑得越快，推满即奔跑
+    const mag = Math.min(1, stickState.move.length());
+    const speed = 2.2 * (1 + Math.max(0, mag - 0.6) * 2.5);
+    const forward = new THREE.Vector3();
+    camera.getWorldDirection(forward); forward.y = 0; forward.normalize();
+    const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+    const move = new THREE.Vector3()
+      .addScaledVector(forward, -stickState.move.y * speed * delta)
+      .addScaledVector(right, stickState.move.x * speed * delta);
+    cameraRig.position.add(move);
+    clampCurtainPassage();
+  }
+}
+
+function updateTeleportAim(controllerObj) {
+  controllerObj.updateMatrixWorld(true);
+  tempMatrix.identity().extractRotation(controllerObj.matrixWorld);
+  raycaster.ray.origin.setFromMatrixPosition(controllerObj.matrixWorld);
+  raycaster.ray.direction.set(0, 0, -1).applyMatrix4(tempMatrix);
+  const floors = scene.children.filter(o => o.userData.isFloor);
+  const hits = raycaster.intersectObjects(floors, false);
+  if (hits.length > 0) {
+    const p = hits[0].point;
+    reticle.position.copy(p); reticle.position.y += 0.01; reticle.visible = true;
+    controllerObj.userData.teleportTarget = p.clone();
+  } else { reticle.visible = false; controllerObj.userData.teleportTarget = null; }
+}
+
+function executeTeleport(controllerObj) {
+  const t = controllerObj.userData.teleportTarget;
+  if (t) {
+    const onDeck = t.x > -12 && t.x < 4 && t.z > -14 && t.z < -4;
+    cameraRig.position.set(t.x, onDeck ? STAGE_H : 0, t.z);
+    clampCurtainPassage();
+    pulseHaptic(controllerObj, 0.4, 60);
+  }
+  controllerObj.userData.teleportTarget = null;
+}
+
+/* ============================================================
+   6. 抓取 / 选取
+   ============================================================ */
+function findInteractive(obj) {
+  let o = obj;
+  while (o) { if (o.userData && o.userData.interactive) return o; o = o.parent; }
+  return null;
+}
+
+function getRayHits(controllerObj) {
+  controllerObj.updateMatrixWorld(true);
+  tempMatrix.identity().extractRotation(controllerObj.matrixWorld);
+  raycaster.ray.origin.setFromMatrixPosition(controllerObj.matrixWorld);
+  raycaster.ray.direction.set(0, 0, -1).applyMatrix4(tempMatrix);
+  raycaster.far = 8;
+  const list = []; scene.traverse(o => { if (o.userData.interactive && o.visible) list.push(o); });
+  return raycaster.intersectObjects(list, true);
+}
+
+function onSelectStart(controllerObj) {
+  if (stickState.teleportAiming && controllerObj.userData.handedness === 'left') return;
+  const hits = getRayHits(controllerObj); if (hits.length === 0) return;
+  const hit = findInteractive(hits[0].object); if (!hit) return;
+  if (hit.userData.grabbable) grabObject(controllerObj, hit);
+  else handleInteraction(hit);
+}
+function onSelectEnd(controllerObj) { releaseObject(controllerObj); }
+
+function grabObject(controllerObj, obj) {
+  const h = controllerObj.userData.handedness;
+  if (STATE.grabbed[h]) releaseObject(controllerObj);
+  controllers.find(c => c.handedness === h).grip.attach(obj);
+  obj.position.set(0, 0.04, -0.08); obj.rotation.set(0, 0, 0);
+  STATE.grabbed[h] = obj;
+  pulseHaptic(controllerObj, 0.5, 60);
+  setHint(`抓取：${obj.userData.label || '物件'}`);
+  checkTwoHandInteraction();
+}
+function releaseObject(controllerObj) {
+  const h = controllerObj.userData.handedness;
+  const obj = STATE.grabbed[h]; if (!obj) return;
+  scene.attach(obj); obj.position.y = Math.max(0.1, obj.position.y);
+  STATE.grabbed[h] = null;
+}
+
+/* ============================================================
+   7. 交互处理
+   ============================================================ */
+// 点击话筒架后：双手握住架子上的话筒（话筒留在架子上）
+function holdMicrophone() {
+  if (STATE.micHeld) return;
+  STATE.micHeld = true;
+  STATE.micReady = false;
+  micLabel.visible = false;
+  matMicGrille.emissiveIntensity = 0;
+  micGrip.visible = true;
+  playCueChime();
+  showToast('双手握住话筒 · 保持演唱', 2200);
+  showBlocking('动作：双手握住话筒，面向观众席演唱', 5000);
+  setHint('已握住话筒。跟着音乐继续演唱。');
+}
+
+// 走到沙发坐下 / 起身
+function sitOnSofa() {
+  if (!STATE.driveCue) { showToast('还没到坐下的时候', 1400); return; }
+  STATE.playerSeated = !STATE.playerSeated;
+  if (STATE.playerSeated) {
+    cameraRig.position.set(SOFA_PLAYER_X, STAGE_H, SOFA_Z + 0.05);
+    yaw = Math.PI; cameraRig.rotation.y = yaw;
+    pitch = 0; camera.rotation.x = 0;
+    if (STATE.micHeld) { STATE.micHeld = false; micStand.visible = false; }
+    if (STATE.cliffCue) {
+      // 方向盘已经收起，不再提示方向盘相关操作
+      setHint('已坐下。');
+      showToast('坐下', 2000);
+      showBlocking('动作：在沙发上坐下，稍作休息', 5000);
+    } else {
+      setHint('已坐下。点击方向盘左右两侧的按键转向。');
+      showToast('坐下 · 双手扶住方向盘', 2400);
+      showBlocking('动作：双手握住方向盘，点击按键左右转向', 7000);
+    }
+  } else {
+    setHint('你站了起来。');
+    showToast('起身', 1400);
+  }
+}
+
+function handleInteraction(obj) {
+  const type = obj.userData.type;
+
+  if (type === 'ticketMachine') {
+    if (!STATE.ticketChecked) {
+      STATE.ticketChecked = true;
+      ticketLight.material.color.set(0x30c060);
+      programMesh.visible = true; programLabel.visible = true;
+      showToast('检票成功 · 点击节目单入场', 2000);
+      setHint('检票成功。点击节目单入场。');
+      pulseHaptic(controllers[0].controller, 0.5, 80);
+    } else showToast('已检票', 1000);
+  }
+
+  if (type === 'program') {
+    if (!STATE.ticketChecked) { showToast('请先点击检票机检票', 1400); return; }
+    if (STATE.phase === 'lobby') {
+      advanceStep('backstage');
+      setHint('已入场。沿指示牌走向左侧化妆间。');
+      showToast('已入场 · 沿指示牌走向化妆间');
+      fadeOut(programMesh, 0.7); fadeOut(programLabel, 0.7);
+    } else showToast('已入场', 1000);
+  }
+
+  if (type === 'sign') showToast('→ 化妆间   ↑ 舞台（侧台）   ← 候场区', 2000);
+
+  if (type === 'powderBox') {
+    if (!STATE.makeupDone) {
+      STATE.makeupDone = true;
+      const blushMat = new THREE.MeshStandardMaterial({ color: 0xe08a8a, roughness: 0.7, transparent: true, opacity: 0.55 });
+      const blushL = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), blushMat);
+      blushL.scale.set(1, 0.6, 0.3); blushL.position.set(-0.06, -0.03, 0.085); blushL.layers.set(2);
+      humanoid.headGroup.add(blushL);
+      const blushR = blushL.clone(); blushR.position.x = 0.06; humanoid.headGroup.add(blushR);
+      showToast('化妆完成 · 气色更好了', 1600);
+    } else showToast('已经化过妆了', 1000);
+  }
+
+  if (type === 'mask' || type === 'cloak') wearItem(obj);
+
+  if (type === 'card') {
+    if (STATE.phase === 'wings') {
+      if (!STATE.audienceSeated) {
+        showToast('观众尚未全部入场 · 还不能开演', 1800);
+        setHint('观众还在入场。等观众全部坐定再确认台词。');
+        return;
+      }
+      setHint('台词已确认。准备登台。'); showToast('台词确认 · 准备登台'); advanceStep('stage');
+    } else if (STATE.phase === 'stage') {
+      if (!STATE.stageMarkDone) { showToast('先走到舞台中央光区', 1400); return; }
+      if (!STATE.songEnded) {
+        showToast('歌曲还没结束 · 继续演唱', 1800);
+        setHint('歌曲还没唱完，先继续演唱。');
+        return;
+      }
+      setHint('走位完成。谢幕。'); showToast('走位完成 · 谢幕'); advanceStep('curtain');
+    } else showToast(obj.userData.label || '提示卡', 1200);
+  }
+
+  if (type === 'sofa') sitOnSofa();
+  if (type === 'hatTransfer') transferHatToPartner();
+  if (type === 'hiddenHat') wearHiddenHat();
+  if (type === 'monitor') toggleMonitorPlayback();
+
+  if (type === 'steerBtn') {
+    if (!STATE.playerSeated) { showToast('先坐到沙发上再打方向盘', 1500); return; }
+    STATE.steer = THREE.MathUtils.clamp(STATE.steer - obj.userData.dir * 0.5, -1, 1);
+    showToast(obj.userData.dir < 0 ? '向左打方向' : '向右打方向', 900);
+  }
+
+  if (type === 'mic') {
+    if (STATE.micHeld) { showToast('已经握着话筒了', 1200); return; }
+    if (!STATE.showStarted) { showToast('演出还没开始', 1400); return; }
+    if (!STATE.micReady) { showToast('等追光亮起再握话筒', 1500); return; }
+    holdMicrophone();
+  }
+
+  if (type === 'faderPanel') {
+    setHint(`当前面光强度：${spotFront.intensity.toFixed(1)}`);
+    showToast(`当前面光强度：${spotFront.intensity.toFixed(1)} · 点击推子切换`, 1600);
+  }
+
+  if (type === 'faderKnob') {
+    if (!renderer.xr.isPresenting) {
+      const levels = [1.0, 2.5, 4.0];
+      let idx = levels.findIndex(v => Math.abs(v - spotFront.intensity) < 0.3);
+      idx = (idx + 1) % levels.length;
+      spotFront.intensity = levels[idx];
+
+      const knobRef = fader.knob;
+      const minY = knobRef.userData.trackMinY;
+      const maxY = knobRef.userData.trackMaxY;
+      const t = THREE.MathUtils.clamp((spotFront.intensity - 0.5) / 3.5, 0, 1);
+      knobRef.position.y = minY + t * (maxY - minY);
+
+      showToast(`面光强度：${spotFront.intensity.toFixed(1)} / 4.0`, 1200);
+      setHint(`面光强度已调整为 ${spotFront.intensity.toFixed(1)}`);
+      pulseHaptic(controllers[0].controller, 0.3, 50);
+    } else {
+      showToast('抓住推子上下移动调光', 1200);
+    }
+  }
+
+  if (type === 'pitPanel') {
+    showToast('乐池就绪 · 开幕后随幕布奏响', 1400);
+  }
+}
+
+/* ============================================================
+   8. 穿戴
+   ============================================================ */
+function wearItem(obj) {
+  const type = obj.userData.type;
+  if (type !== 'mask' && type !== 'cloak') return;
+  if (wornItems[type]) { showToast(type === 'mask' ? '已经戴着牛仔帽了' : '已经披了披风', 1200); return; }
+  if (obj.parent) obj.parent.remove(obj);
+  obj.userData.interactive = false;
+
+  if (type === 'mask') {
+    maskAnchor.add(obj);
+    obj.position.set(0, 0, 0);
+    obj.rotation.set(0, 0, 0);
+    obj.scale.setScalar(1);
+    wornItems.mask = obj;
+    showToast('已戴上牛仔帽 · 去镜子前看看', 1600);
+  } else {
+    cloakAnchor.add(obj);
+    obj.position.set(0, -0.52, 0);
+    obj.rotation.set(0, 0, 0);
+    obj.scale.setScalar(1.0);
+    wornItems.cloak = obj;
+
+    const hood = createCloakHood();
+    obj.add(hood);
+
+    showToast('已披上披风 · 去镜子前看看', 1600);
+  }
+  obj.traverse((o) => o.layers.set(2));
+  checkWearComplete();
+}
+
+function checkWearComplete() {
+  if (wornItems.mask && wornItems.cloak && STATE.phase === 'dressing') {
+    // 换装完成 = 演员就位确认，确认后才开放观众入场
+    showToast('演员就位确认 · 开放观众入场', 2600);
+    playCueChime();
+    setHint('后台确认完毕。观众开始入场。');
+    if (!STATE.doorsOpened) {
+      STATE.doorsOpened = true;
+      spawnAudience();
+    }
+    advanceStep('wings');
+    for (const c of controllers) pulseHaptic(c.controller, 0.6, 100);
+  }
+}
+
+/* ============================================================
+   9. 触觉
+   ============================================================ */
+function pulseHaptic(controllerObj, intensity = 0.5, duration = 60) {
+  if (!STATE.hapticAvailable) return;
+  const session = renderer.xr.getSession(); if (!session) return;
+  const src = session.inputSources.find(s => s.handedness === controllerObj.userData.handedness);
+  const act = src?.gamepad?.hapticActuators?.[0];
+  if (act && typeof act.pulse === 'function') act.pulse(intensity, duration).catch(() => {});
+}
+
+/* ============================================================
+   10. 语音
+   ============================================================ */
+let recognition = null;
+function initSpeechRecognition() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { STATE.voiceActive = false; setHint('语音识别不可用，已降级为提示卡'); return; }
+  recognition = new SR();
+  recognition.continuous = true; recognition.interimResults = false; recognition.lang = 'zh-CN';
+  recognition.onresult = (event) => {
+    const transcript = Array.from(event.results).map(r => r[0].transcript).join('').trim();
+    setHint(`听到：${transcript}`); handleVoiceCommand(transcript);
+  };
+  recognition.onerror = () => { setHint('语音识别出错，已降级为提示卡'); STATE.voiceActive = false; };
+  recognition.onend = () => { if (STATE.voiceActive) { try { recognition.start(); } catch (e) {} } };
+}
+function startVoiceRecognition() {
+  if (!recognition) initSpeechRecognition(); if (!recognition) return;
+  STATE.voiceActive = true; try { recognition.start(); } catch (e) {}
+}
+function handleVoiceCommand(text) {
+  const t = text.replace(/\s/g, '');
+  if (/下一步|继续/.test(t)) nextStepFromCurrent();
+  if (/牛仔帽|帽子|帽/.test(t)) wearItem(hat1);
+  if (/披风/.test(t)) wearItem(cloak);
+  if (/化妆|粉/.test(t)) handleInteraction(powderBox);
+  if (/灯亮之前|呼吸/.test(t)) {
+    if (STATE.phase === 'wings') {
+      if (!STATE.audienceSeated) {
+        showToast('观众尚未全部入场 · 还不能开演', 1800);
+        setHint('观众还在入场。等观众全部坐定再确认台词。');
+        return;
+      }
+      setHint('台词匹配。准备登台。'); advanceStep('stage');
+    }
+  }
+}
+
+/* ============================================================
+   11. 流程
+   ============================================================ */
+function advanceStep(phase) {
+  STATE.phase = phase;
+  const s = STEPS.find(x => x.id === phase);
+  if (s) { document.getElementById('stepLabel').textContent = s.label; setHint(s.hint); }
+  onPhaseEnter(phase);
+}
+function nextStepFromCurrent() {
+  const order = ['lobby', 'backstage', 'dressing', 'wings', 'stage', 'curtain'];
+  const idx = order.indexOf(STATE.phase);
+  if (idx < order.length - 1) advanceStep(order[idx + 1]);
+}
+function onPhaseEnter(phase) {
+  if (phase === 'dressing') setHint('点击牛仔帽、披风穿戴，点击粉盒化妆，然后走到镜前看看');
+  if (phase === 'wings') {
+    startVoiceRecognition();
+    setHint(STATE.audienceSeated
+      ? '侧台候场。看舞台监督手势，点击台词卡确认台词。'
+      : '侧台候场。观众正在入场，全部坐定后再点击台词卡。');
+  }
+  if (phase === 'stage') {
+    // 先响场铃，再拉开幕布；演员趁场铃从后台登台
+    playCurtainBell();
+    setHint('场铃响起。走到舞台中央光区，再点击走位卡。');
+    spotFront.intensity = 2.5;
+    markLight.intensity = 1.5;
+    sendActorsToStage();
+    // 上台后收起不必要的提示卡（台词卡、走位卡），走位卡在歌曲结束后再出现
+    wingCard.visible = false;
+    stageCard.visible = false;
+  }
+  if (phase === 'curtain') {
+    setHint('谢幕。双手抬起致意，感受掌声节奏。');
+    startCurtain();
+    let beat = 0;
+    const iv = setInterval(() => {
+      for (const c of controllers) pulseHaptic(c.controller, 0.35, 80);
+      beat++; if (beat > 8) clearInterval(iv);
+    }, 420);
+  }
+}
+
+/* ============================================================
+   12. 凝视
+   ============================================================ */
+const gazeRaycaster = new THREE.Raycaster(); gazeRaycaster.layers.set(0);
+const gazeCenter = new THREE.Vector2(0, 0);
+let gazeTarget = null, gazeTimer = 0, gazeCooldown = 0;
+const GAZE_DURATION = 0.8;
+function updateGaze(delta) {
+  if (!renderer.xr.isPresenting) return;
+  gazeCooldown = Math.max(0, gazeCooldown - delta); if (gazeCooldown > 0) return;
+  gazeRaycaster.setFromCamera(gazeCenter, camera);
+  const list = []; scene.traverse(o => { if (o.userData.interactive && o.visible) list.push(o); });
+  const hits = gazeRaycaster.intersectObjects(list, true);
+  if (hits.length > 0) {
+    const obj = findInteractive(hits[0].object); if (!obj) return;
+    if (gazeTarget !== obj) { gazeTarget = obj; gazeTimer = 0; }
+    gazeTimer += delta;
+    obj.scale.setScalar(1 + 0.04 * Math.min(gazeTimer / GAZE_DURATION, 1));
+    if (gazeTimer >= GAZE_DURATION) {
+      handleInteraction(obj); obj.scale.setScalar(1);
+      gazeTarget = null; gazeTimer = 0; gazeCooldown = 0.6;
+    }
+  } else {
+    if (gazeTarget) gazeTarget.scale.setScalar(1);
+    gazeTarget = null; gazeTimer = 0;
+  }
+}
+
+/* ============================================================
+   13. 双手协同
+   ============================================================ */
+function checkTwoHandInteraction() {
+  const l = STATE.grabbed.left, r = STATE.grabbed.right;
+  if (!l || !r) return;
+  const types = [l.userData.type, r.userData.type];
+  if (types.includes('mask') && (types.includes('cloak') || types.includes('mask'))) {
+    if (l.userData.type === 'mask' || l.userData.type === 'cloak') wearItem(l);
+    if (r.userData.type === 'mask' || r.userData.type === 'cloak') wearItem(r);
+    STATE.grabbed.left = null; STATE.grabbed.right = null;
+  }
+}
+
+/* ============================================================
+   14. UI
+   ============================================================ */
+function setHint(text) {
+  document.getElementById('hintLabel').textContent = text;
+  document.getElementById('status').textContent = text;
+}
+function showToast(text, duration = 2200) {
+  let el = document.getElementById('toast');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'toast';
+    el.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);' +
+      'background:rgba(20,16,12,.94);color:#d4af6a;padding:18px 34px;' +
+      'border:1px solid #b8914a;border-radius:12px;font-size:18px;font-weight:600;' +
+      'z-index:100;pointer-events:none;opacity:0;transition:opacity .3s;' +
+      'box-shadow:0 8px 32px rgba(0,0,0,.5);letter-spacing:1px;';
+    document.body.appendChild(el);
+  }
+  el.textContent = text; el.style.opacity = '1';
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => { el.style.opacity = '0'; }, duration);
+}
+
+// 走位提示条：屏幕下方居中显示当前走位指令
+let blockingTimer = null;
+function showBlocking(text, duration = 5000) {
+  const el = document.getElementById('blockingLabel');
+  if (!el) return;
+  el.textContent = text;
+  el.style.opacity = '1';
+  clearTimeout(blockingTimer);
+  blockingTimer = setTimeout(() => { el.style.opacity = '0'; }, duration);
+}
+function fadeOut(obj, duration = 0.8) {
+  if (!obj || !obj.material) return;
+  const mat = obj.material, startOp = mat.opacity, start = performance.now();
+  mat.transparent = true;
+  function tick(now) {
+    const t = Math.min((now - start) / (duration * 1000), 1);
+    mat.opacity = startOp * (1 - t);
+    if (t < 1) requestAnimationFrame(tick); else obj.visible = false;
+  }
+  requestAnimationFrame(tick);
+}
+
+/* ============================================================
+   15. 每帧更新
+   ============================================================ */
+const camDir = new THREE.Vector3(), camWorld = new THREE.Vector3();
+const pressedKeys = {};
+
+window.addEventListener('keydown', (e) => {
+  pressedKeys[e.code] = true;
+  if (e.code === 'KeyP') {
+    STATE.showPaths = !STATE.showPaths;
+    for (const p of pathLines) p.visible = STATE.showPaths;
+    showToast(STATE.showPaths ? '路径可视化：开' : '路径可视化：关', 1200);
+  }
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+});
+window.addEventListener('keyup', (e) => { pressedKeys[e.code] = false; });
+
+function update(delta, time) {
+  pollGamepads(delta);
+  updateGaze(delta);
+  updateNPCs(delta, time);
+
+  camera.updateMatrixWorld(true);
+  camera.getWorldPosition(camWorld);
+  camera.getWorldDirection(camDir);
+
+  avatar.position.set(camWorld.x, cameraRig.position.y, camWorld.z);
+  const h = new THREE.Vector3(camDir.x, 0, camDir.z);
+  if (h.lengthSq() > 0.0001) avatar.rotation.y = Math.atan2(h.x, h.z);
+
+  const pulse = 0.55 + Math.sin(time * 0.003) * 0.25;
+  markRing.material.opacity = pulse;
+  markRing.scale.setScalar(1 + Math.sin(time * 0.003) * 0.05);
+
+  // 握住话筒后：话筒架与双手跟随主角移动
+  if (STATE.micHeld) {
+    const fwd = new THREE.Vector3(camDir.x, 0, camDir.z);
+    if (fwd.lengthSq() > 0.0001) fwd.normalize();
+    micStand.position.set(
+      cameraRig.position.x + fwd.x * 1.0,
+      cameraRig.position.y,
+      cameraRig.position.z + fwd.z * 1.0
+    );
+    micStand.rotation.y = Math.atan2(fwd.x, fwd.z);
+  }
+
+  // 蹲下动作 / 坐在沙发上：调整视角高度
+  if (!renderer.xr.isPresenting) {
+    const crouchTargetY = STATE.playerSeated ? 1.15 : (STATE.crouching ? 1.16 : 1.6);
+    camera.position.y += (crouchTargetY - camera.position.y) * Math.min(1, delta * 4);
+  }
+  const standTilt = STATE.crouching ? 0.4 : 0;
+  micStand.rotation.x += (standTilt - micStand.rotation.x) * Math.min(1, delta * 4);
+
+  // 追光锁定后：话筒头呼吸发光，提示可交互
+  if (STATE.micReady && !STATE.micHeld) {
+    matMicGrille.emissiveIntensity = 0.35 + Math.sin(time * 0.008) * 0.3;
+    micLabel.visible = true;
+  }
+  // 握麦动作：双手放大握到麦身上
+  if (micGrip.visible) {
+    const k = Math.min(1, delta * 5);
+    micGrip.scale.x += (1 - micGrip.scale.x) * k;
+    micGrip.scale.y = micGrip.scale.z = micGrip.scale.x;
+  }
+
+  // 幕布拉开：场铃播完、观众全部入场、演员在台上就位后才向两侧拉开
+  const curtainWantOpen = !STATE.actorsBackstage && STATE.curtainReady && STATE.audienceSeated &&
+    STATE.actorsReady &&
+    (STATE.phase === 'stage' || STATE.stageMarkDone || STATE.curtainStarted);
+  // 真正开幕的瞬间：起演出音乐、启动走位编排、场铃淡出
+  if (curtainWantOpen && !STATE.showStarted) {
+    STATE.showStarted = true;
+    startShowMusic();
+    startChoreography();
+    fadeCurtainBell();
+    setHint('大幕拉开 · 演出开始');
+    // 开场追光时序：左右中依次亮起 → 转身 → 白色侧光 → 三束追光再亮
+    startShowLighting();
+  }
+  // 歌曲放到 40 秒后：搭档继续坐着，提示玩家去沙发一起模拟开车
+  if (STATE.showStarted && !STATE.actorsBackstage && showAudio.currentTime >= DRIVE_CUE_TIME) {
+    startDrivingScene();
+  }
+  // 1 分 17 秒：飞跃悬崖慢动作
+  if (STATE.showStarted && !STATE.actorsBackstage && showAudio.currentTime >= CLIFF_CUE_TIME) {
+    startCliffScene();
+  }
+  // 1 分 35 秒：搭档走回沙发坐下
+  if (STATE.showStarted && !STATE.actorsBackstage && showAudio.currentTime >= PARTNER_BACK_TIME) {
+    partnerReturnToSofa();
+  }
+  // 1 分 40 秒：出现戴帽交互
+  if (STATE.showStarted && !STATE.actorsBackstage && showAudio.currentTime >= HAT_CUE_TIME) {
+    startHatCue();
+  }
+  // 1 分 45 秒：沙发后藏帽
+  if (STATE.showStarted && !STATE.actorsBackstage && showAudio.currentTime >= HAT2_CUE_TIME) {
+    startHiddenHatCue();
+  }
+  // 2 分 15 秒：双人舞
+  if (STATE.showStarted && !STATE.actorsBackstage && showAudio.currentTime >= DUET_START) {
+    startDuet();
+  }
+  // 2 分 30 秒：左右两侧光圈
+  if (STATE.showStarted && !STATE.actorsBackstage && showAudio.currentTime >= DUET_END) {
+    endDuetAndTakePositions();
+  }
+  // 2 分 41 秒：舞台中央侧身定点
+  if (STATE.showStarted && !STATE.actorsBackstage && showAudio.currentTime >= FINAL_POSE_TIME) {
+    finalProfilePose();
+  }
+  // 2 分 42 秒：倒数提示
+  if (STATE.showStarted && !STATE.actorsBackstage && showAudio.currentTime >= COUNTDOWN_START) {
+    startFinaleCountdown();
+  }
+  // 2 分 45 秒：三束三色追光 + 转头望向观众席
+  if (STATE.showStarted && !STATE.actorsBackstage && showAudio.currentTime >= FINALE_CUE_TIME) {
+    finaleLights();
+  }
+  // 自动往前走三步（起立后）
+  if (autoWalkTarget) {
+    cameraRig.position.lerp(autoWalkTarget, Math.min(1, delta * 1.5));
+    if (cameraRig.position.distanceTo(autoWalkTarget) < 0.04) {
+      cameraRig.position.copy(autoWalkTarget);
+      autoWalkTarget = null;
+    }
+  }
+  // 开车场景：方向盘随手转向回正，幕布画面随转向变化
+  if (STATE.driveCue) {
+    STATE.steer += (0 - STATE.steer) * Math.min(1, delta * 0.9);
+    wheelPlayer.rotation.z = STATE.steer * 0.9;
+    wheelPartner.rotation.z = STATE.steer * 0.8;
+    // 舞台随转向同向倾斜
+    stage.rotation.z += (-STATE.steer * 0.06 - stage.rotation.z) * Math.min(1, delta * 3);
+    // 视角同步轻微倾斜（与舞台反向，形成车身侧倾感）
+    cameraRig.rotation.z += (STATE.steer * 0.05 - cameraRig.rotation.z) * Math.min(1, delta * 3);
+    driveTime += delta;
+    if (cliffMode) cliffTime += delta * 0.35;
+    driveDrawAcc += delta;
+    if (driveDrawAcc > 1 / 30) {
+      driveDrawAcc = 0;
+      if (cliffMode) drawCliffScreen(cliffTime, STATE.steer);
+      else drawDriveScreen(driveTime, STATE.steer);
+    }
+  }
+
+  // 追光实时跟随主角，并同步可见光柱
+  if (STATE.showStarted) {
+    followTarget.position.set(cameraRig.position.x, cameraRig.position.y + 1.05, cameraRig.position.z);
+    for (const s of showSpotlights) {
+      const beam = s.userData.beam;
+      beam.visible = s.intensity > 0.05;
+      if (!beam.visible) continue;
+      const dir = new THREE.Vector3().subVectors(followTarget.position, s.position);
+      const len = dir.length();
+      beam.position.copy(s.position);
+      beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir.normalize());
+      const r = Math.tan(FOLLOW_ANGLE) * len;
+      beam.scale.set(r, len, r);
+    }
+  }
+  curtainOpenAmount += ((curtainWantOpen ? 1 : 0) - curtainOpenAmount) * Math.min(1, delta * 1.2);
+  curtainL.position.x = -4 - curtainOpenAmount * 2.6;
+  curtainR.position.x = 4 + curtainOpenAmount * 2.6;
+  curtainL.scale.x = curtainR.scale.x = 1 - curtainOpenAmount * 0.6;
+
+  // 观众全部入场后观众席灯光渐暗
+  if (STATE.houseDim && !STATE.showStarted) {
+    audienceLight.intensity += (0.55 - audienceLight.intensity) * Math.min(1, delta * 0.9);
+  }
+
+  // 开场黑场：全场压暗，只保留三道追光
+  if (STATE.showStarted && !STATE.actorsBackstage) {
+    for (const e of blackoutLights) {
+      e.l.intensity += (e.to - e.l.intensity) * Math.min(1, delta * 2.2);
+    }
+  }
+
+  if (!renderer.xr.isPresenting) {
+    const running = !!(pressedKeys['ShiftLeft'] || pressedKeys['ShiftRight']);
+    const speed = running ? 6.2 : 3.0;
+    const forward = new THREE.Vector3(camDir.x, 0, camDir.z);
+    if (forward.lengthSq() > 0.0001) forward.normalize();
+    const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+    const move = new THREE.Vector3();
+    if (pressedKeys['KeyW'] || pressedKeys['ArrowUp']) move.add(forward);
+    if (pressedKeys['KeyS'] || pressedKeys['ArrowDown']) move.sub(forward);
+    if (pressedKeys['KeyA'] || pressedKeys['ArrowLeft']) move.sub(right);
+    if (pressedKeys['KeyD'] || pressedKeys['ArrowRight']) move.add(right);
+    // 坐在沙发上时按移动键先起身
+    if (STATE.playerSeated && move.lengthSq() > 0) {
+      STATE.playerSeated = false;
+      setHint('起身 · 继续演出');
+    }
+    if (!STATE.playerSeated && move.lengthSq() > 0) {
+      move.normalize().multiplyScalar(speed * delta);
+      cameraRig.position.add(move);
+      clampCurtainPassage();
+    }
+    // 舞台抬高：站在台面范围内自动上下台阶
+    const onStageDeck = camWorld.x > -12 && camWorld.x < 4 && camWorld.z > -14 && camWorld.z < -4;
+    const inPit = camWorld.x > -3 && camWorld.x < 3 && camWorld.z > -3.2 && camWorld.z < 0.2;
+    const targetRigY = onStageDeck ? STAGE_H : (inPit ? -PIT_DEPTH : 0);
+    cameraRig.position.y += (targetRigY - cameraRig.position.y) * Math.min(1, delta * 5);
+  }
+
+  if (STATE.phase === 'backstage' && camWorld.x > -2 && camWorld.z < -14) {
+    advanceStep('dressing');
+    showToast('进入化妆间 · 点击牛仔帽、披风、粉盒');
+  }
+
+  if (STATE.phase === 'stage' && !STATE.stageMarkDone) {
+    const dx = camWorld.x - markCenter.x, dz = camWorld.z - markCenter.z;
+    if (Math.hypot(dx, dz) < 0.9) {
+      STATE.stageMarkDone = true;
+      if (STATE.songEnded) {
+        showToast('走位完成 · 点击走位卡谢幕', 2000);
+        setHint('走位完成。点击走位提示卡进入谢幕。');
+      } else {
+        showToast('已到光区 · 继续演唱', 1800);
+        setHint('已站到光区。歌曲播放完后才能谢幕。');
+      }
+      pulseHaptic(controllers[0].controller, 0.5, 100);
+    }
+  }
+
+  const knobGrab = STATE.grabbed.left?.userData.type === 'faderKnob' ? STATE.grabbed.left
+    : STATE.grabbed.right?.userData.type === 'faderKnob' ? STATE.grabbed.right : null;
+  if (knobGrab) {
+    const kp = new THREE.Vector3(); knobGrab.getWorldPosition(kp);
+    const v = THREE.MathUtils.clamp((kp.y - 1.0) / 0.6, 0, 1);
+    spotFront.intensity = 0.5 + v * 4.0;
+  } else if (!renderer.xr.isPresenting) {
+    const k = fader.knob;
+    const t = THREE.MathUtils.clamp((spotFront.intensity - 0.5) / 3.5, 0, 1);
+    const minY = k.userData.trackMinY;
+    const maxY = k.userData.trackMaxY;
+    k.position.y = minY + t * (maxY - minY);
+  }
+
+  if (STATE.phase === 'wings' || STATE.phase === 'stage') {
+    const bp = (time % 0.6) / 0.6;
+    if (bp < 0.06 && !update._lastBeat) {
+      update._lastBeat = true;
+      for (const c of controllers) pulseHaptic(c.controller, 0.2, 40);
+    } else if (bp > 0.3) update._lastBeat = false;
+  }
+}
+
+/* ============================================================
+   16. 启动
+   ============================================================ */
+renderer.xr.addEventListener('sessionstart', () => {
+  setHint('已进入 VR。扳机选取/抓取，摇杆移动，摇杆按下传送。');
+  const session = renderer.xr.getSession();
+  STATE.handTrackingAvailable = (session?.inputSources || []).some(s => s.hand);
+  if (STATE.handTrackingAvailable) setHint('检测到手部追踪，可直接捏合抓取。');
+});
+
+document.body.appendChild(VRButton.createButton(renderer));
+
+// 开场保持安静：场铃与演出音乐都等到开幕流程才响
+
+if ('xr' in navigator) {
+  navigator.xr.isSessionSupported('immersive-vr').then((s) => {
+    if (!s) setHint('无 VR 头显，已切换为 PC 模式。WASD 移动，鼠标拖拽环视。');
+  }).catch(() => setHint('WebXR 检查失败，已切换为 PC 模式。WASD 移动，鼠标拖拽环视。'));
+} else {
+  setHint('浏览器不支持 WebXR，已切换为 PC 模式。WASD 移动，鼠标拖拽环视。');
+}
+
+/* ============================================================
+   后台监视屏：观众席隐藏摄影机 · 实时画面 + 回放
+   ============================================================ */
+const stageCam = new THREE.PerspectiveCamera(46, 16 / 9, 0.1, 70);
+stageCam.position.set(0.5, 2.2, 3.4);
+stageCam.lookAt(-4.0, 1.5, -8.6);
+
+const LIVE_W = 480, LIVE_H = 270;
+const liveRT = new THREE.WebGLRenderTarget(LIVE_W, LIVE_H);
+const monitorMat = new THREE.MeshBasicMaterial({ map: liveRT.texture });
+const monitor = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.84), monitorMat);
+monitor.position.set(-8.3, 2.4, -18.0);
+monitor.scale.setScalar(1.47);
+monitor.rotation.y = Math.PI / 2;
+monitor.userData = { interactive: true, type: 'monitor', label: '监视屏' };
+scene.add(monitor);
+const monitorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.42, 2.3), matDarkWood);
+monitorFrame.position.set(-8.37, 2.4, -18.0);
+scene.add(monitorFrame);
+const monitorBtn = new THREE.Mesh(
+  new THREE.SphereGeometry(0.075, 14, 10),
+  new THREE.MeshStandardMaterial({ color: 0x2a2010, emissive: 0xd4af6a, emissiveIntensity: 1.2 })
+);
+monitorBtn.position.set(-8.3, 1.95, -19.5);
+monitorBtn.userData = { interactive: true, type: 'monitor', label: '回放' };
+scene.add(monitorBtn);
+const monitorLabel = makeLabel('后台监视屏 · 点击回放');
+monitorLabel.position.set(-8.3, 3.35, -18.0);
+monitorLabel.rotation.y = Math.PI / 2;
+monitorLabel.scale.setScalar(1.5);
+scene.add(monitorLabel);
+
+// 回放缓冲：每 1 秒抓一帧，最多保留 60 秒
+const REC_W = 160, REC_H = 90;
+const recCanvas = document.createElement('canvas');
+recCanvas.width = REC_W; recCanvas.height = REC_H;
+const recCtx = recCanvas.getContext('2d');
+const recTexture = new THREE.CanvasTexture(recCanvas);
+const recFrames = [];
+const capCanvas = document.createElement('canvas');
+capCanvas.width = LIVE_W; capCanvas.height = LIVE_H;
+const capCtx = capCanvas.getContext('2d');
+const capBuf = new Uint8Array(LIVE_W * LIVE_H * 4);
+let playback = false, playbackIndex = 0, playbackTimer = 0;
+let monitorAcc = 0, recAcc = 0;
+
+function captureFrame() {
+  try {
+    renderer.readRenderTargetPixels(liveRT, 0, 0, LIVE_W, LIVE_H, capBuf);
+  } catch (e) { return; }
+  const img = capCtx.createImageData(LIVE_W, LIVE_H);
+  for (let y = 0; y < LIVE_H; y++) {
+    img.data.set(
+      capBuf.subarray((LIVE_H - 1 - y) * LIVE_W * 4, (LIVE_H - y) * LIVE_W * 4),
+      y * LIVE_W * 4
+    );
+  }
+  capCtx.putImageData(img, 0, 0);
+  const frame = document.createElement('canvas');
+  frame.width = REC_W; frame.height = REC_H;
+  frame.getContext('2d').drawImage(capCanvas, 0, 0, REC_W, REC_H);
+  recFrames.push(frame);
+  if (recFrames.length > 200) recFrames.shift();
+}
+
+function toggleMonitorPlayback() {
+  if (recFrames.length < 2) { showToast('还没有可回放的画面', 1500); return; }
+  playback = !playback;
+  if (playback) {
+    playbackIndex = 0;
+    playbackTimer = 0;
+    monitorMat.map = recTexture;
+    showToast('回放中 · 再点一次回到实时', 1600);
+  } else {
+    monitorMat.map = liveRT.texture;
+    showToast('回到实时画面', 1200);
+  }
+  monitorMat.needsUpdate = true;
+}
+
+renderer.setAnimationLoop((time) => {
+  const delta = Math.min(clock.getDelta(), 0.05);
+  update(delta, time);
+  renderer.render(scene, camera);
+
+  // 监视屏实时画面（约 8fps，VR 中跳过避免打断 XR 渲染）
+  monitorAcc += delta;
+  if (!renderer.xr.isPresenting && monitorAcc > 0.12) {
+    monitorAcc = 0;
+    monitor.visible = false;
+    // 监视屏画面调暗，避免舞台灯光过曝
+    const prevExposure = renderer.toneMappingExposure;
+    renderer.toneMappingExposure = 0.55;
+    renderer.setRenderTarget(liveRT);
+    renderer.render(scene, stageCam);
+    renderer.setRenderTarget(null);
+    renderer.toneMappingExposure = prevExposure;
+    monitor.visible = true;
+    if (STATE.showStarted && !STATE.actorsBackstage) {
+      recAcc += 0.12;
+      if (recAcc >= 1) { recAcc = 0; captureFrame(); }
+    }
+  }
+  // 回放
+  if (playback && recFrames.length > 1) {
+    playbackTimer += delta;
+    if (playbackTimer > 0.35) {
+      playbackTimer = 0;
+      recCtx.drawImage(recFrames[playbackIndex % recFrames.length], 0, 0);
+      recTexture.needsUpdate = true;
+      playbackIndex++;
+    }
+  }
+});
+
+// ✅ 后台开场：从后台候场阶段进入，跳过前厅检票
+advanceStep('backstage');
+
+/* ============================================================
+   17. PC 鼠标
+   ============================================================ */
+let isDragging = false, pointerDownPos = null, hovered = null;
+let prevX = 0, prevY = 0, yaw = -Math.PI / 2, pitch = -0.06;
+
+/* ---------- 测试模式：加 ?test=1 直接从正式演出开始（跳过所有流程限制） ---------- */
+if (new URLSearchParams(location.search).get('test') === '1') {
+  STATE.actorsOnStage = true;
+  STATE.actorsReady = true;
+  STATE.bellPlayed = true;
+  STATE.curtainReady = true;
+  STATE.audienceSeated = true;
+  STATE.doorsOpened = true;
+  advanceStep('stage');
+  spawnAudience();
+  // 观众瞬间入座
+  for (const w of npcWalkers) { w.startDelay = 0; w.index = w.waypoints.length; w.update(0.016); }
+  // 搭档直接坐到舞台中央的沙发上
+  const partner = actorMembers[0];
+  if (partner) partnerSitOnSofa(partner);
+  // 主角站到舞台左侧定点、面朝观众席（话筒架在正前方）
+  cameraRig.position.set(-8.2, STAGE_H, -9.6);
+  yaw = Math.PI; cameraRig.rotation.y = yaw;
+  curtainOpenAmount = 1;
+  setHint('测试模式 · 正式演出');
+  // 无手势时浏览器会拦截音频，首次点击补播
+  window.addEventListener('pointerdown', () => { if (showAudio.paused) startShowMusic(); }, { once: true });
+}
+
+function mouseToNDC(e) {
+  const r = canvas.getBoundingClientRect();
+  return new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+}
+function pickAtMouse(e) {
+  camera.updateMatrixWorld(true);
+  const ray = new THREE.Raycaster(); ray.setFromCamera(mouseToNDC(e), camera); ray.layers.set(0);
+  const list = []; scene.traverse(o => { if (o.userData.interactive && o.visible) list.push(o); });
+  const hits = ray.intersectObjects(list, true);
+  if (hits.length === 0) return null;
+  return findInteractive(hits[0].object);
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (renderer.xr.isPresenting) return;
+  isDragging = true; pointerDownPos = { x: e.clientX, y: e.clientY };
+  prevX = e.clientX; prevY = e.clientY;
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (renderer.xr.isPresenting) return;
+  if (isDragging) {
+    const dx = e.clientX - prevX, dy = e.clientY - prevY;
+    yaw -= dx * 0.004; pitch -= dy * 0.004;
+    pitch = Math.max(-Math.PI / 2.5, Math.min(Math.PI / 2.5, pitch));
+    cameraRig.rotation.y = yaw; camera.rotation.x = pitch;
+    prevX = e.clientX; prevY = e.clientY; return;
+  }
+  const obj = pickAtMouse(e);
+  if (hovered && hovered !== obj) { hovered.scale.setScalar(hovered.userData._hs || 1); hovered = null; }
+  if (obj) {
+    if (!obj.userData._hs) obj.userData._hs = obj.scale.x;
+    obj.scale.setScalar(obj.userData._hs * 1.05);
+    hovered = obj; canvas.style.cursor = 'pointer';
+  } else canvas.style.cursor = 'grab';
+});
+canvas.addEventListener('pointerup', (e) => {
+  if (renderer.xr.isPresenting) return;
+  isDragging = false; try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+  if (!pointerDownPos) return;
+  const dx = e.clientX - pointerDownPos.x, dy = e.clientY - pointerDownPos.y;
+  const dist = Math.hypot(dx, dy); pointerDownPos = null;
+  if (dist < 6) {
+    resumeAudio();
+    const obj = pickAtMouse(e);
+    if (obj) {
+      if (hovered) { hovered.scale.setScalar(hovered.userData._hs || 1); hovered = null; }
+      handleInteraction(obj);
+    } else showToast('未命中物件', 1400);
+  }
+});
+canvas.addEventListener('pointercancel', () => { isDragging = false; pointerDownPos = null; });
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+console.log('「幕起之时」已启动。');
+</script>
+</body>
+</html>
