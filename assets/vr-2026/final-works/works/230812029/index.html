@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>山海阁 · 五兽归位</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    height: 100%; overflow: hidden; background: #070605;
+    font-family: "KaiTi", "STKaiti", "Songti SC", "SimSun", serif;
+    color: #e8dcc2; -webkit-font-smoothing: antialiased;
+    user-select: none; cursor: default;
+  }
+  #c { display: block; position: fixed; top: 0; left: 0; width: 100%; height: 100%; }
+
+  /* ---------- atmosphere ---------- */
+  #vignette {
+    position: fixed; inset: 0; pointer-events: none; z-index: 5;
+    background: radial-gradient(ellipse at 50% 48%, rgba(0,0,0,0) 32%, rgba(0,0,0,.45) 72%, rgba(0,0,0,.88) 100%);
+  }
+  #flash {
+    position: fixed; inset: 0; background: #fff; opacity: 0;
+    pointer-events: none; z-index: 40; transition: opacity .18s ease-out;
+  }
+  #fade {
+    position: fixed; inset: 0; background: #000; opacity: 0;
+    pointer-events: none; z-index: 30; transition: opacity .28s ease-in-out;
+  }
+
+  /* ---------- hud ---------- */
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+
+  #title {
+    position: absolute; top: 26px; left: 32px; letter-spacing: .38em;
+    font-size: 15px; color: rgba(224,196,140,.55);
+  }
+  #title b { display: block; font-size: 26px; letter-spacing: .3em; color: #e6cfa0; font-weight: 400; }
+
+  #counter {
+    position: absolute; top: 22px; left: 50%; transform: translateX(-50%);
+    text-align: center;
+  }
+  #counter .num {
+    font-size: 30px; letter-spacing: .08em; color: #f0d9a6;
+    text-shadow: 0 0 18px rgba(240,190,110,.35);
+  }
+  #counter .of { font-size: 15px; color: rgba(220,190,140,.5); margin-left: 6px; }
+  #dots { display: flex; gap: 7px; justify-content: center; margin-top: 7px; }
+  #dots i {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: rgba(230,200,150,.14); border: 1px solid rgba(230,200,150,.3);
+    transition: all .45s ease;
+  }
+  #dots i.on {
+    background: #ffca6e; border-color: #ffd88f;
+    box-shadow: 0 0 12px 2px rgba(255,180,80,.75);
+  }
+
+  /* ---------- crosshair ---------- */
+  #crosshair {
+    position: absolute; left: 50%; top: 50%; width: 22px; height: 22px;
+    transform: translate(-50%, -50%); opacity: .55; transition: opacity .2s, transform .18s;
+  }
+  #crosshair::before, #crosshair::after {
+    content: ''; position: absolute; background: rgba(255,236,200,.85);
+  }
+  #crosshair::before { left: 50%; top: 50%; width: 4px; height: 4px; border-radius: 50%; transform: translate(-50%,-50%); }
+  #crosshair::after {
+    left: 50%; top: 50%; width: 20px; height: 20px; border-radius: 50%;
+    transform: translate(-50%,-50%); background: transparent;
+    border: 1px solid rgba(255,220,160,.5);
+  }
+  #crosshair.hot { opacity: 1; transform: translate(-50%,-50%) scale(1.35); }
+  #crosshair.hot::after { border-color: #ffcf83; box-shadow: 0 0 10px rgba(255,190,100,.6); }
+
+  /* ---------- prompt / toast ---------- */
+  #prompt {
+    position: absolute; left: 50%; bottom: 86px; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 18px; border-radius: 3px;
+    background: rgba(12,9,6,.72); border: 1px solid rgba(198,158,96,.28);
+    font-size: 16px; color: #ecdcb8; letter-spacing: .06em;
+    opacity: 0; transition: opacity .16s; white-space: nowrap;
+    backdrop-filter: blur(3px);
+  }
+  #prompt.show { opacity: 1; }
+  #prompt kbd {
+    font-family: inherit; font-size: 13px; padding: 1px 7px 2px;
+    border: 1px solid rgba(220,180,110,.5); border-radius: 3px;
+    color: #ffd899; background: rgba(255,200,120,.07);
+  }
+
+  #toast {
+    position: absolute; left: 50%; bottom: 142px; transform: translateX(-50%);
+    padding: 9px 22px; border-radius: 3px; font-size: 15px;
+    color: #f2e2bd; background: rgba(28,18,8,.86);
+    border: 1px solid rgba(214,168,96,.38); letter-spacing: .08em;
+    opacity: 0; transition: opacity .35s, transform .35s; white-space: nowrap;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(-6px); }
+
+  /* ---------- tooltip (gaze) ---------- */
+  #tooltip {
+    position: absolute; right: 5%; top: 50%; transform: translateY(-50%) translateX(14px);
+    width: 306px; padding: 22px 24px 24px; border-radius: 2px;
+    background: linear-gradient(160deg, rgba(46,35,22,.96), rgba(28,21,13,.97));
+    border: 1px solid rgba(206,166,102,.4);
+    box-shadow: 0 18px 46px rgba(0,0,0,.6), inset 0 0 40px rgba(160,110,50,.1);
+    opacity: 0; pointer-events: none; transition: opacity .35s, transform .35s;
+  }
+  #tooltip.show { opacity: 1; transform: translateY(-50%) translateX(0); }
+  #tooltip .tt-name { font-size: 25px; color: #f4dda8; letter-spacing: .16em; }
+  #tooltip .tt-book { margin-top: 6px; font-size: 12px; color: rgba(206,168,110,.75); letter-spacing: .14em; }
+  #tooltip .tt-text {
+    margin-top: 14px; font-size: 14px; line-height: 1.95; color: rgba(232,216,186,.82);
+    border-top: 1px solid rgba(200,160,100,.2); padding-top: 12px;
+  }
+
+  /* ---------- inventory ---------- */
+  #inv {
+    position: absolute; right: 32px; bottom: 30px; display: flex; flex-direction: column;
+    gap: 8px; align-items: flex-end;
+  }
+  .chip {
+    display: flex; align-items: center; gap: 9px; padding: 6px 14px;
+    font-size: 13px; color: #e6d2a8; letter-spacing: .1em;
+    background: rgba(18,13,8,.8); border: 1px solid rgba(190,152,92,.32);
+    border-radius: 2px; animation: chipIn .32s ease-out;
+  }
+  .chip i { width: 6px; height: 6px; border-radius: 50%; background: #d9a95e; box-shadow: 0 0 8px #d9a95e; }
+  @keyframes chipIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  /* ---------- overlays ---------- */
+  .overlay {
+    position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at 50% 40%, rgba(26,18,10,.86), rgba(4,3,2,.97));
+    transition: opacity .5s; backdrop-filter: blur(2px);
+  }
+  .overlay.hidden { opacity: 0; pointer-events: none; }
+  .panel {
+    width: min(560px, 88vw); padding: 46px 52px 40px; text-align: center;
+    border: 1px solid rgba(198,158,96,.28);
+    background: linear-gradient(165deg, rgba(38,28,17,.9), rgba(18,13,8,.94));
+    box-shadow: 0 30px 90px rgba(0,0,0,.7), inset 0 0 60px rgba(150,100,40,.08);
+  }
+  .panel h1 {
+    font-size: 42px; font-weight: 400; letter-spacing: .42em;
+    color: #f2dba6; text-indent: .42em;
+    text-shadow: 0 0 34px rgba(240,180,90,.35);
+  }
+  .panel .sub { margin-top: 10px; font-size: 13px; letter-spacing: .34em; color: rgba(210,176,120,.6); }
+  .panel .story { margin-top: 26px; font-size: 15px; line-height: 2.1; color: rgba(230,214,184,.78); }
+  .panel .keys {
+    margin: 26px auto 0; display: grid; grid-template-columns: 1fr 1fr; gap: 9px 18px;
+    font-size: 13px; color: rgba(220,198,158,.72); text-align: left; max-width: 430px;
+  }
+  .panel .keys span { display: flex; align-items: center; gap: 8px; }
+  .panel .keys b {
+    font-weight: 400; color: #e8c98d; min-width: 78px;
+    border-bottom: 1px dotted rgba(200,160,100,.3);
+  }
+  #startBtn, #againBtn {
+    margin-top: 34px; padding: 12px 52px; font-family: inherit; font-size: 17px;
+    letter-spacing: .34em; text-indent: .34em; color: #20160c; cursor: pointer;
+    background: linear-gradient(180deg, #e8c483, #b98f4f);
+    border: none; border-radius: 2px; transition: all .22s;
+    box-shadow: 0 6px 26px rgba(200,150,70,.28);
+  }
+  #startBtn:hover, #againBtn:hover { transform: translateY(-1px); box-shadow: 0 10px 34px rgba(220,170,90,.42); }
+  .hint { margin-top: 18px; font-size: 12px; color: rgba(200,170,120,.45); letter-spacing: .12em; }
+
+  #end .panel h1 { font-size: 36px; }
+  #endStat { margin-top: 20px; font-size: 14px; color: rgba(224,204,166,.72); line-height: 2; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="vignette"></div>
+<div id="fade"></div>
+<div id="flash"></div>
+
+<div id="hud">
+  <div id="title">山海<b>書 閣</b></div>
+  <div id="counter">
+    <span class="num" id="cntNum">0</span><span class="of">/ 5 归位</span>
+    <div id="dots"><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+  <div id="crosshair"></div>
+  <div id="prompt"></div>
+  <div id="toast"></div>
+  <div id="tooltip">
+    <div class="tt-name"></div>
+    <div class="tt-book"></div>
+    <div class="tt-text"></div>
+  </div>
+  <div id="inv"></div>
+</div>
+
+<div id="start" class="overlay">
+  <div class="panel">
+    <h1>山海</h1>
+    <div class="sub">五 兽 归 位</div>
+    <p class="story">
+      昏暗的书阁里，五只《山海经》异兽散落在书架上。<br />
+      把它们一只只捧起，放回墙边写着名字的台座。<br />
+      五兽归位，石台中央的卷轴自会展开，石门升起。<br />
+      书阁里还有抽屉、铜锁、编钟、香炉与相册，值得一一探看。
+    </p>
+    <div class="keys">
+      <span><b>W A S D</b>行走</span>
+      <span><b>鼠标</b>环顾</span>
+      <span><b>E / 左键</b>拾取 · 交互</span>
+      <span><b>R</b>旋转手中异兽</span>
+      <span><b>滚轮</b>调整视野</span>
+      <span><b>按住右键</b>瞬移</span>
+      <span><b>凝视展牌 2 秒</b>查看出处</span>
+      <span><b>Esc</b>释放鼠标</span>
+    </div>
+    <button id="startBtn">推 门 而 入</button>
+    <div class="hint">建议全屏体验 · 请打开声音</div>
+    <div class="hint" id="assetStatus">模型资产 载入中…</div>
+  </div>
+</div>
+
+<div id="end" class="overlay hidden">
+  <div class="panel">
+    <h1>体 验 结 束</h1>
+    <div class="sub">五 兽 已 归</div>
+    <div id="endStat"></div>
+    <button id="againBtn">再 入 一 次</button>
+  </div>
+</div>
+
+<script src="three.min.js"></script>
+<script src="assets/models_data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

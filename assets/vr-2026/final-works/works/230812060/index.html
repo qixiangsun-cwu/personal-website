@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#0b0d0e" />
+<title>夜叩门 · 旧宅回魂 — WebXR</title>
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="./css/style.css?v=20261116h" />
+<script type="importmap">
+{
+  "imports": {
+    "three": "./assets/vendor/three/three.module.js",
+    "three/addons/": "./assets/vendor/three/addons/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="app"></div>
+
+<!-- 加载 / 开场 -->
+<div id="boot" class="screen">
+  <div class="boot-inner">
+    <p class="eyebrow">1937 · 江南古镇 · 沈家宅</p>
+    <h1 class="title">夜叩门</h1>
+    <h2 class="subtitle">旧 宅 回 魂</h2>
+    <p class="tagline">第一人称悬疑解谜 VR · 三幕 · 四种结局</p>
+    <div class="boot-bar"><i id="bootFill"></i></div>
+    <p id="bootText" class="boot-text">正在唤醒旧宅…</p>
+    <div class="boot-actions">
+      <button id="btnEnter" class="btn primary" disabled>进入旧宅</button>
+      <button id="btnVR" class="btn" disabled>进入 VR</button>
+      <button id="btnAR" class="btn" disabled>彩透开场</button>
+      <button id="btnLoad" class="btn" disabled>读取存档</button>
+    </div>
+    <p class="boot-hint" id="bootHint">桌面浏览器可用键鼠预览：WASD 移动 · 鼠标转向 · 按住左键拖拽物件 · E 交互 · 空格 传送</p>
+  </div>
+</div>
+
+<!-- 运行中 HUD（桌面 2D） -->
+<div id="hud" class="hud hidden">
+  <div id="crosshair" class="crosshair"></div>
+  <div id="dwellRing" class="dwell-ring"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27"/></svg></div>
+  <div id="prompt" class="prompt"></div>
+  <div id="subtitleWrap" class="subtitle-wrap">
+    <p id="speaker" class="speaker"></p>
+    <p id="subtitle" class="subtitle"></p>
+  </div>
+  <div class="hud-top">
+    <div class="act-badge"><span id="actLabel">一幕 · 入宅</span></div>
+    <button id="btnDemo" class="demo-btn" title="演示菜单（N）">演示</button>
+    <div class="evidence" id="evidence">
+      <span class="ev-label">证物</span>
+      <i data-ev="clock" title="座钟">钟</i>
+      <i data-ev="scroll" title="族谱">谱</i>
+      <i data-ev="safe" title="保险箱">箱</i>
+      <i data-ev="niche" title="暗格">格</i>
+      <i data-ev="case" title="沈宅案卷">卷</i>
+      <i data-ev="lock" title="阿棠银锁">锁</i>
+    </div>
+  </div>
+  <!-- 演示菜单：一键跳到任意场景（N 键 / 右上角「演示」） -->
+  <div id="demo" class="demo-panel hidden"></div>
+  <div class="hud-bottom">
+    <div id="puzzleList" class="puzzle-list"></div>
+  </div>
+  <!-- 实时性能面板：FPS / DrawCall / 三角面 / 眼高 / 用时 -->
+  <div id="perf" class="perf">
+    <div class="perf-hd">PERFORMANCE<span>P</span></div>
+    <div class="perf-row"><i>FPS</i><b id="pfFps">--</b></div>
+    <div class="perf-row"><i>DrawCall</i><b id="pfCalls">--</b></div>
+    <div class="perf-row"><i>三角面</i><b id="pfTris">--</b></div>
+    <div class="perf-row"><i>眼高</i><b id="pfEye">--</b></div>
+    <div class="perf-row"><i>用时</i><b id="pfTime">00:00</b></div>
+  </div>
+  <!-- 下一场景热点：悬浮在性能面板上方 -->
+  <button id="nextScene" class="next-scene" type="button">
+    <b>下一场景 →</b>
+    <small id="nextSceneName"></small>
+  </button>
+  <!-- XR 工程面板（PC）：默认收起，点击下方按钮向上展开 -->
+  <button id="btnXrPanel" class="xr-trigger" type="button">工程面板</button>
+  <div id="xrPanel" class="xr-panel hidden">
+    <div class="xr-hd">
+      <span>XR 工程面板 (PC)</span>
+      <button id="xrPanelClose" class="xr-close" type="button" title="收起">—</button>
+    </div>
+    <p class="xr-stat" id="xrStat1">FPS -- · 帧 --ms（预算 13.9）</p>
+    <p class="xr-stat" id="xrStat2">DrawCalls -- · 三角 -- · 场景 --</p>
+    <p class="xr-stat" id="xrStat3">移动/转向：--</p>
+    <p class="xr-stat" id="xrStat4">隧道 -- · 眼高 --</p>
+    <p class="xr-stat" id="xrStat5">姿态：-- · 惯用手：-- · 注视点击：--</p>
+    <p class="xr-stat" id="xrStat6">时长 -- · 移动 -- · 交互 --</p>
+    <div class="xr-acts">
+      <button id="xrLocomotion" class="xr-btn" type="button">移动范式：瞬移</button>
+      <button id="xrTurning" class="xr-btn" type="button">转向范式：Snap 45°</button>
+      <button id="xrVignette" class="xr-btn" type="button">隧道视野强度：50%</button>
+      <button id="xrPosture" class="xr-btn" type="button">姿态：站立</button>
+      <button id="xrHand" class="xr-btn" type="button">惯用手：右手</button>
+      <button id="xrDwell" class="xr-btn" type="button">注视停留点击：开</button>
+      <button id="xrReset" class="xr-btn xr-btn-gap" type="button">重置视角</button>
+      <button id="xrExport" class="xr-btn" type="button">导出体验数据 JSON</button>
+    </div>
+  </div>
+  <div id="toast" class="toast"></div>
+  <div id="vignette" class="vignette"></div>
+  <div id="fade" class="fade"></div>
+</div>
+
+<!-- 结局 -->
+<div id="ending" class="screen ending hidden">
+  <div class="ending-inner">
+    <p class="eyebrow" id="endingKicker">结局</p>
+    <h2 id="endingTitle" class="ending-title">昭雪</h2>
+    <p id="endingBody" class="ending-body"></p>
+    <p id="endingStat" class="ending-stat"></p>
+    <div class="ending-actions">
+      <button id="btnRestart" class="btn primary">回灵堂 · 重新开始</button>
+      <button id="btnBackyard" class="btn hidden">去后院看看 · 彩蛋</button>
+      <button id="btnFree" class="btn">留在 2D 预览</button>
+    </div>
+  </div>
+</div>
+
+<!-- 暂停 / 帮助 -->
+<div id="help" class="screen hidden">
+  <div class="help-inner">
+    <h3>操作</h3>
+    <table>
+      <tr><td>扳机 / 鼠标左键</td><td>抓取 · 按下</td></tr>
+      <tr><td>按住拖动</td><td>拉门闩（向右）· 拧旋钮（绕圈）· 抽暗格（向下）</td></tr>
+      <tr><td>握把 / 空格</td><td>抛物线传送（按住瞄准，松手落地）</td></tr>
+      <tr><td>左摇杆 / WASD</td><td>平滑移动</td></tr>
+      <tr><td>右摇杆（Snap 45°）/ 鼠标</td><td>转向</td></tr>
+      <tr><td>注视 2.6 秒</td><td>凝视类机关（井镜 / 巨镜）</td></tr>
+      <tr><td>双手张合</td><td>族谱卷轴展开（需两只手同时抓住）</td></tr>
+      <tr><td>长按 B / Y 0.8 秒 · R</td><td>一键重置：回到本场景入口</td></tr>
+      <tr><td>X 键（左手）· L</td><td>手腕菜单：亮度滑块 + 提示 / 重开本幕 / 退出 VR（VR 左手腕 · 桌面左下角）</td></tr>
+      <tr><td>双手抓同一物件</td><td>张合缩放 · 转动旋转（钥匙 / 日志 / 银锁 / 信物）</td></tr>
+      <tr><td>青圈</td><td>首次进入场景时，可交互物件外的呼吸环（约 7 秒）</td></tr>
+      <tr><td>N</td><td>演示菜单：一键跳到任意场景</td></tr>
+      <tr><td>场景内的「退出 VR」挂牌</td><td>立刻结束会话，回到设备主界面</td></tr>
+      <tr><td>P</td><td>性能面板开关（FPS / DrawCall / 三角面 / 眼高）</td></tr>
+      <tr><td>M · Esc · H</td><td>静音 · 开关本页</td></tr>
+    </table>
+    <p class="help-note">移动默认「瞬移」；滑步仅在左摇杆推入时启用，并自动叠加隧道遮罩。每连续佩戴 10 分钟会提示休息。手部追踪缺失自动回落手柄；眼动缺失回落到头显朝向计时；无触觉马达以音效替代。</p>
+    <button id="btnHelpClose" class="btn primary">继续</button>
+  </div>
+</div>
+
+<script type="module" src="./js/main.js?v=20261116h"></script>
+</body>
+</html>
