@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>微缩园林造景与尺度穿越 · 曾丽婷（230812006）</title>
+<style>
+  :root{
+    --ink:#23302a; --ink-soft:#52605a; --ink-faint:#8a968f;
+    --paper:#f3f6f1; --card:#fffeff; --line:#dde6d9;
+    --accent:#3f6b52; --accent-deep:#25473a; --accent-soft:#e9f1e7;
+    --amber:#9a6a1f; --amber-soft:#fbf2e2;
+    --radius:14px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{
+    font-family:"Times New Roman","宋体",SimSun,"Songti SC",serif;
+    font-size:16px;line-height:1.95;color:var(--ink);background:var(--paper);
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--accent);text-decoration:none;}
+  a:hover{text-decoration:underline;}
+
+  .hero{
+    background:linear-gradient(120deg,#1f3d31 0%,#35604a 55%,#4f7d60 100%);
+    color:#fff;padding:44px 20px 38px;
+  }
+  .hero-inner{max-width:1000px;margin:0 auto;}
+  .kicker{font-size:13px;letter-spacing:2px;color:#c8dccb;}
+  .hero h1{font-size:30px;line-height:1.35;margin:10px 0 10px;font-weight:700;}
+  .hero .who{font-size:15px;color:#dfeae0;}
+  .hero .who span{font-family:Consolas,monospace;margin-left:8px;}
+  .kind{
+    display:inline-block;margin-top:14px;font-size:12.5px;color:#fff;
+    background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.26);
+    border-radius:6px;padding:3px 12px;
+  }
+
+  .wrap{max-width:1000px;margin:0 auto;padding:0 20px 60px;}
+
+  .warn{
+    margin-top:24px;border-left:3px solid var(--amber);
+    background:var(--amber-soft);border-radius:0 12px 12px 0;padding:15px 18px;
+    font-size:14.5px;color:#714d12;line-height:1.9;
+  }
+  .warn b{color:var(--amber);}
+
+  .intro{
+    margin-top:20px;background:var(--card);border:1px solid var(--line);
+    border-radius:var(--radius);padding:18px 20px;color:var(--ink-soft);font-size:15px;line-height:1.95;
+  }
+  .intro h2{font-size:17px;color:var(--accent-deep);margin-bottom:8px;}
+
+  section{margin-top:30px;}
+  h2{font-size:20px;color:var(--accent-deep);margin-bottom:14px;}
+  .section-note{font-size:13.5px;color:var(--ink-faint);margin-bottom:14px;}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px;}
+  figure{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    overflow:hidden;
+  }
+  figure a{display:block;}
+  figure img{width:100%;display:block;aspect-ratio:16/10;object-fit:cover;background:#fff;}
+  figcaption{padding:11px 15px;font-size:14px;color:var(--ink-soft);}
+  figcaption b{color:var(--ink);}
+
+  .back{margin-top:34px;border-top:1px solid var(--line);padding-top:16px;font-size:14.5px;}
+  .back a{margin-right:20px;}
+  .rights{margin-top:16px;font-size:13px;color:var(--ink-faint);line-height:2;}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="kicker">虚拟现实技术 · 2026 秋 · 期末大作业</div>
+    <h1>微缩园林造景与尺度穿越</h1>
+    <div class="who">曾丽婷<span>230812006</span></div>
+    <span class="kind">园林造景漫游 · 本地演示</span>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="warn">
+    <b>演示说明：</b>本作品为 <b>Three.js + Vite 的 WebXR 园林造景工程</b>，在本机执行
+    <code>npm install</code> 后 <code>npm run dev</code>，或 <code>npm run build</code> 后用静态服务器打开
+    <code>dist/</code>，均可正常构建与运行；但内置建筑、植被模型与贴图约 <b>755MB</b>，超出课程网站静态托管容量，
+    未能将三维工程整体上线。完整的沙盘摆放、花园第一人称漫游与 VR 交互，需在<b>作者本人电脑</b>上演示；
+    下方为启动画面与内置素材模型预览。
+  </div>
+
+  <div class="intro">
+    <h2>作品简介</h2>
+    作品在「沙盘」中以微缩比例摆放园林模型，通过锚点标定把沙盘布局按 1:50 相似变换映射到等比例「实际花园」，
+    再进入花园第一人称漫游。沙盘端支持模型拖动、滚轮缩放、Q/E 旋转、Ctrl+D 复制与删除；花园端含草地石墙场景、
+    24 小时昼夜光影、鼠标指针锁定视角、WASD 移动；VR 端采用传送位移、45° Snap 转向、隧道视野暗角等舒适度设计，
+    并提供扳机传送、B 键点选、Y 键菜单、抓握拖动等头显交互；右上角可导出包含锚点、标定矩阵与模型实例的
+    <code>xr-data.json</code>。
+  </div>
+
+  <section>
+    <h2>启动画面</h2>
+    <div class="grid">
+      <figure>
+        <a href="shots/01-start.png" target="_blank"><img src="shots/01-start.png" alt="水彩园林横幅" loading="lazy"></a>
+        <figcaption><b>01 · 启动横幅</b>　作品开场水彩园林画面</figcaption>
+      </figure>
+      <figure>
+        <a href="shots/02-entry.jpg" target="_blank"><img src="shots/02-entry.jpg" alt="进入园林界面" loading="lazy"></a>
+        <figcaption><b>02 · 进入园林</b>　开始界面，点击进入沙盘与花园场景</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>内置建筑模型预览</h2>
+    <div class="section-note">以下为沙盘模型库中的建筑素材缩略图，场景内的实际摆放、朝向与尺寸以本地运行版本为准。</div>
+    <div class="grid">
+      <figure>
+        <a href="shots/03-gallery.png" target="_blank"><img src="shots/03-gallery.png" alt="回廊" loading="lazy"></a>
+        <figcaption><b>回廊</b>　中式回廊与假山叠石</figcaption>
+      </figure>
+      <figure>
+        <a href="shots/04-pavilion.png" target="_blank"><img src="shots/04-pavilion.png" alt="凉亭" loading="lazy"></a>
+        <figcaption><b>凉亭</b>　六角凉亭与石拱桥</figcaption>
+      </figure>
+      <figure>
+        <a href="shots/05-waterpool.png" target="_blank"><img src="shots/05-waterpool.png" alt="水池" loading="lazy"></a>
+        <figcaption><b>水池</b>　睡莲锦鲤水池与曲桥</figcaption>
+      </figure>
+      <figure>
+        <a href="shots/06-building.png" target="_blank"><img src="shots/06-building.png" alt="中式建筑" loading="lazy"></a>
+        <figcaption><b>中式建筑</b>　多组亭台楼阁素材（预览图带素材站水印）</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>内置植被模型预览</h2>
+    <div class="section-note">模型库另含白屈菜、蕨类、旱花、勋章菊、太阳花、长春花、苔藓石、清香木、灌木、石火盆等共 12 种植被素材。</div>
+    <div class="grid">
+      <figure>
+        <a href="shots/07-tree.webp" target="_blank"><img src="shots/07-tree.webp" alt="乔木" loading="lazy"></a>
+        <figcaption><b>乔木一</b>　景观乔木素材</figcaption>
+      </figure>
+      <figure>
+        <a href="shots/08-gazania.webp" target="_blank"><img src="shots/08-gazania.webp" alt="勋章菊" loading="lazy"></a>
+        <figcaption><b>勋章菊</b>　开花地被素材</figcaption>
+      </figure>
+      <figure>
+        <a href="shots/09-searsia.webp" target="_blank"><img src="shots/09-searsia.webp" alt="清香木" loading="lazy"></a>
+        <figcaption><b>清香木</b>　灌木绿植素材</figcaption>
+      </figure>
+      <figure>
+        <a href="shots/10-shrub.webp" target="_blank"><img src="shots/10-shrub.webp" alt="灌木" loading="lazy"></a>
+        <figcaption><b>灌木</b>　丛生灌木素材</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <div class="back">
+    <a href="../index.html">← 返回学生期末作品墙</a>
+    <a href="/vr-2026">← 返回课程主页</a>
+  </div>
+
+  <div class="rights">
+    作品著作权归作者曾丽婷本人所有，仅用于本课程教学展示与交流；预览素材版权归原素材提供者所有。
+  </div>
+
+</div>
+</body>
+</html>
