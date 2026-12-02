@@ -1,0 +1,1715 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WebXR Room - 保险箱</title>
+  <style>
+    #perfHud {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      z-index: 9999;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.55);
+      color: #9fe6b0;
+      font: 12px/1.5 Consolas, monospace;
+      white-space: pre;
+      pointer-events: none;
+    }
+
+    /* 隧道视野 / 眨眼：移动或转身时收窄视野边缘，缓解晕动 */
+    #vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 9998;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(
+        ellipse at center,
+        rgba(0, 0, 0, 0) 42%,
+        rgba(0, 0, 0, 0.55) 72%,
+        rgba(0, 0, 0, 0.92) 100%
+      );
+    }
+  </style>
+  <script src="vendor/aframe.min.js?v=1.4.2"></script>
+  <script src="vendor/super-hands.min.js?v=3.0.6"></script>
+  <script>
+    // 统一状态对象：控制台输入 jiemi.S 即可查看
+    window.jiemi = {
+      S: {
+        goal: '找到线索，输入 3 位密码，取出宝石',
+        progress: 0,
+        steps: {
+          clue: false,
+          dialAngle: 0,
+          code: '',
+          safeOpen: false,
+          gemTaken: false,
+          victory: false
+        },
+        feedback: '',
+        startedAt: Date.now()
+      }
+    };
+  </script>
+  <script>
+    // 用 CanvasTexture 绘制文字：不依赖 A-Frame 默认 MSDF 字体（那个字体走
+    // cdn.aframe.io 且不含中文），保证断网可用、中文正常显示。
+    AFRAME.registerComponent('canvas-text', {
+      schema: {
+        value: { type: 'string', default: '' },
+        color: { type: 'string', default: '#ffffff' },
+        bold: { type: 'boolean', default: true },
+        fontSize: { type: 'int', default: 64 },
+        fontFamily: {
+          type: 'string',
+          default: '"Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif'
+        },
+        cw: { type: 'int', default: 512 },
+        ch: { type: 'int', default: 128 },
+        bg: { type: 'string', default: 'transparent' },
+        lineHeight: { type: 'number', default: 1.25 },
+        pad: { type: 'int', default: 8 }
+      },
+
+      init: function () {
+        this.canvas = document.createElement('canvas');
+        this.canvas.width = this.data.cw;
+        this.canvas.height = this.data.ch;
+        this.ctx = this.canvas.getContext('2d');
+        this.texture = new THREE.CanvasTexture(this.canvas);
+        if (THREE.SRGBColorSpace) {
+          this.texture.colorSpace = THREE.SRGBColorSpace;
+        } else if (THREE.sRGBEncoding) {
+          this.texture.encoding = THREE.sRGBEncoding;
+        }
+        this.apply = this.apply.bind(this);
+        if (this.el.hasLoaded) this.apply();
+        else this.el.addEventListener('loaded', this.apply);
+        this.draw();
+      },
+
+      update: function (oldData) {
+        if (!this.ctx) return;
+        if (oldData.cw !== undefined &&
+            (oldData.cw !== this.data.cw || oldData.ch !== this.data.ch)) {
+          this.canvas.width = this.data.cw;
+          this.canvas.height = this.data.ch;
+        }
+        this.draw();
+      },
+
+      apply: function () {
+        var mesh = this.el.getObject3D('mesh');
+        if (!mesh) return;
+        mesh.material.map = this.texture;
+        mesh.material.needsUpdate = true;
+        this.draw();
+      },
+
+      draw: function () {
+        var ctx = this.ctx;
+        var d = this.data;
+        var w = this.canvas.width;
+        var h = this.canvas.height;
+
+        ctx.clearRect(0, 0, w, h);
+        if (d.bg && d.bg !== 'transparent') {
+          ctx.fillStyle = d.bg;
+          ctx.fillRect(0, 0, w, h);
+        }
+
+        ctx.fillStyle = d.color;
+        ctx.font = (d.bold ? 'bold ' : '') + d.fontSize + 'px ' + d.fontFamily;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        // 逐字符换行（中英文都适用）
+        var maxW = w - d.pad * 2;
+        var text = String(d.value || '');
+        var lines = [];
+        var cur = '';
+        for (var i = 0; i < text.length; i++) {
+          var c = text[i];
+          if (c === '\n') { lines.push(cur); cur = ''; continue; }
+          var test = cur + c;
+          if (ctx.measureText(test).width > maxW && cur) {
+            lines.push(cur);
+            cur = c;
+          } else {
+            cur = test;
+          }
+        }
+        lines.push(cur);
+
+        var lh = d.fontSize * d.lineHeight;
+        var startY = h / 2 - (lh * lines.length) / 2 + lh / 2;
+        for (var j = 0; j < lines.length; j++) {
+          ctx.fillText(lines[j], w / 2, startY + j * lh);
+        }
+
+        this.texture.needsUpdate = true;
+      }
+    });
+  </script>
+  <script>
+    // 手电筒照到才显形：读取 data-normal-src / data-reveal-src / data-clue-digit，
+    // 每帧用世界坐标 + 方向向量判断画作是否落在某个手电筒 SpotLight 的
+    // 射程与锥角内，满足则切到显影贴图，带 0.2s 防抖。
+    AFRAME.registerComponent('clue-reveal', {
+      schema: {
+        debounce: { type: 'number', default: 200 } // 防抖毫秒数
+      },
+
+      init: function () {
+        var el = this.el;
+        this.normalSrc = el.getAttribute('data-normal-src');
+        this.revealSrc = el.getAttribute('data-reveal-src');
+        this.clueDigit = el.getAttribute('data-clue-digit');
+
+        this.spotEls = [];                 // 场景里所有 .flashlight-spot
+        this.center = new THREE.Vector3(); // 画作中心世界坐标
+        this.spotPos = new THREE.Vector3();
+        this.spotDir = new THREE.Vector3();
+        this.toPainting = new THREE.Vector3();
+        this.quat = new THREE.Quaternion();
+
+        this.revealed = false;    // 当前实际显影状态
+        this.lastCond = false;    // 上一帧条件是否满足
+        this.condChangedAt = 0;   // 条件发生变化的时间戳
+
+        if (this.normalSrc) el.setAttribute('src', this.normalSrc);
+      },
+
+      findSpots: function () {
+        // 聚光灯可能晚于画作加载，找到为止；找不到则保持普通贴图
+        if (this.spotEls.length) return;
+        this.spotEls = Array.prototype.slice.call(
+          document.querySelectorAll('.flashlight-spot')
+        );
+      },
+
+      tick: function (time) {
+        this.findSpots();
+
+        var cond = false;
+        for (var i = 0; i < this.spotEls.length; i++) {
+          if (this.isLitBy(this.spotEls[i])) { cond = true; break; }
+        }
+
+        // 0.2s 防抖：条件翻转时记录时间戳，持续保持 debounce 后才真正切换
+        if (cond !== this.lastCond) {
+          this.lastCond = cond;
+          this.condChangedAt = time;
+        }
+        if (cond !== this.revealed &&
+            time - this.condChangedAt >= this.data.debounce) {
+          this.setRevealed(cond);
+        }
+      },
+
+      isLitBy: function (spotEl) {
+        // 灯不存在 / 未开启（不可见）都不显影
+        if (!spotEl) return false;
+        var light = spotEl.getObject3D('light');
+        // 手电筒没开（intensity 为 0）时不显影
+        if (!light || light.intensity <= 0) return false;
+
+        // 画作中心与聚光灯的世界坐标、聚光灯前向（世界 -Z，与其 target 一致）
+        this.el.object3D.getWorldPosition(this.center);
+        spotEl.object3D.getWorldPosition(this.spotPos);
+        spotEl.object3D.getWorldQuaternion(this.quat);
+        this.spotDir.set(0, 0, -1).applyQuaternion(this.quat).normalize();
+
+        // 距离：range 内（three 里 distance 为 0 表示无限远）
+        this.toPainting.copy(this.center).sub(this.spotPos);
+        var dist = this.toPainting.length();
+        if (light.distance > 0 && dist > light.distance) return false;
+
+        // 角度：画作中心与聚光灯前向的夹角不超过锥角半角
+        this.toPainting.normalize();
+        var cos = Math.max(-1, Math.min(1, this.spotDir.dot(this.toPainting)));
+        var angle = Math.acos(cos); // 弧度
+        return angle <= light.angle; // three 的 SpotLight.angle 本身就是半角
+      },
+
+      setRevealed: function (on) {
+        this.revealed = on;
+        var src = on ? this.revealSrc : this.normalSrc;
+        if (src) this.el.setAttribute('src', src);
+        this.el.emit('clue-revealed', {
+          digit: this.clueDigit,
+          revealed: on
+        });
+      }
+    });
+
+    // 桌面调试手电：按 F 切换挂在相机上的聚光灯（视线即手电），
+    // 方便不进 VR 就能测试“照到才显影”。默认关闭，不影响 VR 手柄手电。
+    AFRAME.registerComponent('desktop-flashlight', {
+      schema: {
+        spot: { type: 'selector', default: '#desktopSpot' },
+        key: { type: 'string', default: 'f' },
+        intensity: { type: 'number', default: 1.5 }
+      },
+      init: function () {
+        this.on = false;
+        var self = this;
+        window.addEventListener('keydown', function (e) {
+          if (e.key && e.key.toLowerCase() === self.data.key) {
+            self.on = !self.on;
+            if (self.data.spot) {
+              self.data.spot.setAttribute('light', 'intensity',
+                self.on ? self.data.intensity : 0);
+            }
+          }
+        });
+      }
+    });
+
+    // 线索收集：挂在场景根，监听所有画作冒泡上来的 clue-revealed，
+    // 把显影出的密码数字存入 Set（去重），供保险箱密码验证查询。
+    AFRAME.registerComponent('clue-tracker', {
+      init: function () {
+        this.digits = new Set(); // 按插入顺序保存，即发现顺序
+        var self = this;
+
+        // clue-revealed 在画作上 emit 并冒泡到场景根
+        this.el.addEventListener('clue-revealed', function (evt) {
+          var d = evt.detail || {};
+          if (!d.revealed) return; // 只在显影时记录，切回普通贴图不处理
+          if (d.digit === undefined || d.digit === null) return;
+
+          self.digits.add(String(d.digit));
+
+          if (window.jiemi) {
+            window.jiemi.S.steps.clue = true;
+            window.jiemi.S.feedback = '发现线索数字：' + d.digit;
+          }
+        });
+      },
+
+      // 返回已发现数字数组（按发现顺序）
+      getRevealedDigits: function () {
+        return Array.from(this.digits);
+      },
+
+      // 清空记录（返回主菜单 / 重玩时用）
+      reset: function () {
+        this.digits.clear();
+      }
+    });
+
+    // 全局单例：同一时间只允许一个画作处于高亮 + 提示状态
+    var activeClueHover = null;
+
+    AFRAME.registerComponent('clue-hover', {
+      schema: {
+        hoverColor: { type: 'color', default: '#ffaa00' },
+        intensity: { type: 'number', default: 0.5 },
+        // 提示文字相对画作中心的世界坐标偏移（y 向上、z 朝房间内）
+        textOffset: { type: 'vec3', default: { x: 0, y: 0.55, z: 0.08 } }
+      },
+
+      init: function () {
+        this.labelEl = null;
+        this.savedMaterial = null;
+        this.hideTimer = null;
+        this.onEnter = this.onEnter.bind(this);
+        this.onLeave = this.onLeave.bind(this);
+        this.onClick = this.onClick.bind(this);
+        this.el.addEventListener('mouseenter', this.onEnter);
+        this.el.addEventListener('mouseleave', this.onLeave);
+        // 头显里没有 mouseenter，用射线点按（click）也能查看线索
+        this.el.addEventListener('click', this.onClick);
+      },
+
+      onEnter: function () {
+        if (activeClueHover === this) return;
+
+        // 先强制收起上一个画作的提示，避免同时存在两个文字实体
+        if (activeClueHover) {
+          activeClueHover.deactivate();
+        }
+        activeClueHover = this;
+        this.activate();
+        this.markClue();
+      },
+
+      onClick: function () {
+        // VR 射线 / PC 点击：显示当前画作线索，其它画作收起
+        if (activeClueHover && activeClueHover !== this) {
+          activeClueHover.deactivate();
+        }
+        activeClueHover = this;
+        if (!this.labelEl) this.activate();
+        this.markClue();
+
+        // 8 秒后自动收起，避免提示长期占用空间
+        var self = this;
+        clearTimeout(this.hideTimer);
+        this.hideTimer = setTimeout(function () {
+          if (activeClueHover === self) {
+            self.deactivate();
+            activeClueHover = null;
+          }
+        }, 8000);
+      },
+
+      markClue: function () {
+        if (window.jiemi) {
+          window.jiemi.S.steps.clue = true;
+          window.jiemi.S.progress = Math.max(window.jiemi.S.progress, 10);
+          window.jiemi.S.feedback = '线索：' + (this.el.dataset.clue || '');
+        }
+      },
+
+      onLeave: function () {
+        // 已被别的画作接管时，忽略迟到的 mouseleave
+        if (activeClueHover !== this) return;
+        this.deactivate();
+        activeClueHover = null;
+      },
+
+      activate: function () {
+        var el = this.el;
+        var mat = el.getAttribute('material') || {};
+
+        // 记录原始材质，离开时精确还原
+        this.savedMaterial = {
+          emissive: mat.emissive || '#000000',
+          emissiveIntensity:
+            mat.emissiveIntensity !== undefined ? mat.emissiveIntensity : 1
+        };
+
+        el.setAttribute('material', 'emissive', this.data.hoverColor);
+        el.setAttribute('material', 'emissiveIntensity', this.data.intensity);
+
+        // 读取 data-clue，用 Canvas 纹理绘制中文（离线可用、无需外部字体）
+        var clue = el.dataset.clue || '';
+        var label = document.createElement('a-plane');
+        label.setAttribute('width', 1.6);
+        label.setAttribute('height', 0.5);
+        label.setAttribute('material', {
+          shader: 'flat', transparent: true, side: 'double', color: '#ffffff'
+        });
+        label.setAttribute('canvas-text', {
+          value: clue,
+          color: '#ffffff',
+          cw: 512,
+          ch: 160,
+          fontSize: 46,
+          bg: 'rgba(10, 16, 26, 0.86)',
+          pad: 18
+        });
+
+        // 放到世界空间：位置 = 画作世界坐标 + 偏移，朝向与画作一致
+        var worldPos = new AFRAME.THREE.Vector3();
+        var worldQuat = new AFRAME.THREE.Quaternion();
+        el.object3D.getWorldPosition(worldPos);
+        el.object3D.getWorldQuaternion(worldQuat);
+
+        label.setAttribute('position', {
+          x: worldPos.x + this.data.textOffset.x,
+          y: worldPos.y + this.data.textOffset.y,
+          z: worldPos.z + this.data.textOffset.z
+        });
+        label.object3D.quaternion.copy(worldQuat);
+
+        el.sceneEl.appendChild(label);
+        this.labelEl = label;
+      },
+
+      deactivate: function () {
+        var el = this.el;
+
+        if (this.savedMaterial) {
+          el.setAttribute('material', 'emissive', this.savedMaterial.emissive);
+          el.setAttribute('material', 'emissiveIntensity',
+            this.savedMaterial.emissiveIntensity);
+          this.savedMaterial = null;
+        }
+
+        if (this.labelEl) {
+          if (this.labelEl.parentNode) {
+            this.labelEl.parentNode.removeChild(this.labelEl);
+          }
+          this.labelEl = null;
+        }
+      },
+
+      remove: function () {
+        this.el.removeEventListener('mouseenter', this.onEnter);
+        this.el.removeEventListener('mouseleave', this.onLeave);
+        this.el.removeEventListener('click', this.onClick);
+        clearTimeout(this.hideTimer);
+        if (activeClueHover === this) {
+          activeClueHover = null;
+        }
+        this.deactivate();
+      }
+    });
+  </script>
+  <script>
+    // 挂在手柄上：通过 triggerdown / triggerup 控制手电筒聚光灯
+    AFRAME.registerComponent('flashlight-toggle', {
+      schema: {
+        flashlight: { type: 'selector' }, // 手电筒实体（可抓取物体）
+        spot: { type: 'selector' },       // 手柄下的聚光灯实体
+        intensity: { type: 'number', default: 1.5 } // 点亮时的光强
+      },
+
+      init: function () {
+        this.held = false;
+        this.onGrabStart = this.onGrabStart.bind(this);
+        this.onGrabEnd = this.onGrabEnd.bind(this);
+        this.onTriggerDown = this.onTriggerDown.bind(this);
+        this.onTriggerUp = this.onTriggerUp.bind(this);
+
+        this.el.addEventListener('triggerdown', this.onTriggerDown);
+        this.el.addEventListener('triggerup', this.onTriggerUp);
+
+        if (this.data.flashlight) {
+          this.data.flashlight.addEventListener('grab-start', this.onGrabStart);
+          this.data.flashlight.addEventListener('grab-end', this.onGrabEnd);
+        }
+
+        this.setSpot(false);
+      },
+
+      onGrabStart: function (evt) {
+        // evt.detail.hand 是发起抓取的手柄实体
+        if (evt.detail.hand !== this.el) return;
+        this.held = true;
+      },
+
+      onGrabEnd: function (evt) {
+        if (evt.detail.hand && evt.detail.hand !== this.el) return;
+        this.held = false;
+        this.setSpot(false);
+      },
+
+      onTriggerDown: function () {
+        if (!this.held) return; // 只有当前手柄抓着手电筒时才点亮
+        this.setSpot(true);
+      },
+
+      onTriggerUp: function () {
+        this.setSpot(false);
+      },
+
+      setSpot: function (on) {
+        if (!this.data.spot) return;
+        // 用 intensity 开关（0 = 关闭），clue-reveal 通过 intensity > 0 判断是否亮着
+        this.data.spot.setAttribute('light', 'intensity',
+          on ? this.data.intensity : 0);
+      },
+
+      remove: function () {
+        this.el.removeEventListener('triggerdown', this.onTriggerDown);
+        this.el.removeEventListener('triggerup', this.onTriggerUp);
+        if (this.data.flashlight) {
+          this.data.flashlight.removeEventListener('grab-start', this.onGrabStart);
+          this.data.flashlight.removeEventListener('grab-end', this.onGrabEnd);
+        }
+      }
+    });
+  </script>
+  <script>
+    // 密码盘：抓取后只绕本地 Y 轴旋转
+    AFRAME.registerComponent('dial-rotate', {
+      schema: {
+        sensitivity: { type: 'number', default: 1 }
+      },
+
+      init: function () {
+        this.grabbingHand = null;
+        this.startHandAngle = 0;   // 抓取瞬间手柄在密码盘父坐标系中的角度（弧度）
+        this.startRotationY = 0;   // 抓取瞬间密码盘自身的 rotation.y（弧度）
+        this.appliedDelta = 0;     // 已应用的角度差，用于跨 ±180° 展开
+
+        this.handWorld = new THREE.Vector3();
+        this.dialLocalPos = this.el.object3D.position.clone();
+
+        this.onGrabStart = this.onGrabStart.bind(this);
+        this.onGrabMove = this.onGrabMove.bind(this);
+        this.onGrabEnd = this.onGrabEnd.bind(this);
+        this.blockGrabbableMove = this.blockGrabbableMove.bind(this);
+
+        this.el.addEventListener('grab-start', this.onGrabStart);
+        this.el.addEventListener('grab-move', this.onGrabMove);
+        this.el.addEventListener('grab-end', this.onGrabEnd);
+
+        // 在父节点捕获阶段拦下 grab-start，阻止 grabbable 把密码盘拖离保险箱。
+        // 事件被 preventDefault 后，super-hands 会视为“抓取已被接受”。
+        this.el.parentNode.addEventListener('grab-start', this.blockGrabbableMove, true);
+      },
+
+      blockGrabbableMove: function (evt) {
+        if (evt.target !== this.el) return;
+        evt.preventDefault();
+      },
+
+      onGrabStart: function (evt) {
+        var hand = evt.detail.hand;
+        if (!hand) return;
+        this.grabbingHand = hand;
+        this.startHandAngle = this.getHandAngle(hand);
+        this.startRotationY = THREE.MathUtils.degToRad(
+          this.el.getAttribute('rotation').y || 0
+        );
+        this.appliedDelta = 0;
+      },
+
+      onGrabMove: function () {
+        this.updateRotation();
+      },
+
+      onGrabEnd: function () {
+        if (!this.grabbingHand) return;
+        this.grabbingHand = null;
+
+        // 保留当前 rotation.y，不做复位
+        this.el.emit('dial-changed', { angle: this.getAngle() });
+
+        if (window.jiemi) {
+          window.jiemi.S.steps.dialAngle = this.getAngle();
+          window.jiemi.S.progress = Math.max(window.jiemi.S.progress, 20);
+          window.jiemi.S.feedback =
+            '密码盘停在 ' + this.getAngle().toFixed(0) + '°';
+        }
+      },
+
+      // super-hands 3.x 不会派发 grab-move，用 tick 保证抓取期间每帧跟随
+      tick: function () {
+        if (this.grabbingHand) this.updateRotation();
+      },
+
+      updateRotation: function () {
+        if (!this.grabbingHand) return;
+
+        var current = this.getHandAngle(this.grabbingHand);
+        var rawDelta = current - this.startHandAngle;
+
+        // 把相对初始角度的差值展开到上一次的累计值附近，
+        // 跨越 ±180° 不会跳变，同时支持连续转多圈
+        while (rawDelta - this.appliedDelta > Math.PI) rawDelta -= Math.PI * 2;
+        while (rawDelta - this.appliedDelta < -Math.PI) rawDelta += Math.PI * 2;
+        this.appliedDelta = rawDelta;
+
+        var targetY = this.startRotationY + rawDelta * this.data.sensitivity;
+
+        // 只允许 Y 轴旋转，X / Z 始终为 0
+        this.el.setAttribute('rotation', {
+          x: 0,
+          y: THREE.MathUtils.radToDeg(targetY),
+          z: 0
+        });
+      },
+
+      getHandAngle: function (handEl) {
+        var parent = this.el.object3D.parent;
+        if (!parent) return 0;
+
+        // 转到密码盘父级坐标系：密码盘自身旋转不会影响测量结果
+        handEl.object3D.getWorldPosition(this.handWorld);
+        parent.worldToLocal(this.handWorld);
+
+        return Math.atan2(
+          this.handWorld.x - this.dialLocalPos.x,
+          this.handWorld.z - this.dialLocalPos.z
+        );
+      },
+
+      // 供密码验证逻辑调用：返回 0–360 度
+      getAngle: function () {
+        var deg = this.el.getAttribute('rotation').y || 0;
+        deg = deg % 360;
+        if (deg < 0) deg += 360;
+        return deg;
+      },
+
+      remove: function () {
+        this.el.removeEventListener('grab-start', this.onGrabStart);
+        this.el.removeEventListener('grab-move', this.onGrabMove);
+        this.el.removeEventListener('grab-end', this.onGrabEnd);
+        if (this.el.parentNode) {
+          this.el.parentNode.removeEventListener(
+            'grab-start', this.blockGrabbableMove, true
+          );
+        }
+      }
+    });
+  </script>
+  <script>
+    // 数字键盘：挂在保险箱根实体上，监听子按键的 click
+    AFRAME.registerComponent('keypad-input', {
+      schema: {
+        maxLength: { type: 'int', default: 3 },
+        display: { type: 'selector', default: '#keypadDisplay' }
+      },
+
+      init: function () {
+        this.input = [];
+        this.onButtonClick = this.onButtonClick.bind(this);
+
+        // 子按键的 click 由 cursor / super-hands 派发，且不一定冒泡，
+        // 因此逐个绑定，而不是只在根实体上做事件委托
+        this.buttons = Array.prototype.slice.call(
+          this.el.querySelectorAll('.keypad-btn')
+        );
+        for (var i = 0; i < this.buttons.length; i++) {
+          this.buttons[i].addEventListener('click', this.onButtonClick);
+          // 让手柄射线/近距离也能点按（super-hands 的 clickable 把 grab-start 转成 click）
+          this.buttons[i].setAttribute('clickable', '');
+        }
+
+        this.updateDisplay();
+      },
+
+      onButtonClick: function (evt) {
+        var digit = evt.currentTarget.dataset.digit;
+        if (digit === undefined || this.input.length >= this.data.maxLength) {
+          return;
+        }
+
+        this.input.push(digit);
+        this.updateDisplay();
+
+        if (window.jiemi) {
+          window.jiemi.S.steps.code = this.input.join('');
+          window.jiemi.S.progress = Math.max(window.jiemi.S.progress, 30);
+          window.jiemi.S.feedback = '已输入 ' + this.input.length + ' / ' +
+            this.data.maxLength + ' 位';
+        }
+
+        if (this.input.length === this.data.maxLength) {
+          this.el.emit('password-submit', {
+            value: this.input.join('')
+          });
+        }
+      },
+
+      updateDisplay: function () {
+        if (!this.data.display) return;
+
+        var chars = [];
+        for (var i = 0; i < this.data.maxLength; i++) {
+          chars.push(i < this.input.length ? '*' : '_');
+        }
+        this.data.display.setAttribute('canvas-text', {
+          value: chars.join(' '),
+          color: '#8fe28f'
+        });
+      },
+
+      clear: function () {
+        this.input.length = 0;
+        this.updateDisplay();
+
+        if (window.jiemi) {
+          window.jiemi.S.steps.code = '';
+          window.jiemi.S.feedback = '密码输入已清空';
+        }
+      },
+
+      remove: function () {
+        for (var i = 0; i < this.buttons.length; i++) {
+          this.buttons[i].removeEventListener('click', this.onButtonClick);
+        }
+      }
+    });
+  </script>
+  <script>
+    // 密码校验 + 保险箱门开合
+    AFRAME.registerComponent('safe-open', {
+      schema: {
+        code: { type: 'string', default: '042' },
+        openAngle: { type: 'number', default: -105 },
+        duration: { type: 'number', default: 1200 },
+        requireClues: { type: 'boolean', default: true } // 调试时可设为 false 跳过线索门槛
+      },
+
+      init: function () {
+        this.door = null;
+        this.animating = false;
+        this.pendingOpen = false;
+        this.startAngle = 0;
+        this.targetAngle = 0;
+        this.animStart = 0;
+
+        var self = this;
+
+        this.findDoor = function () {
+          var visual = document.querySelector('#safeVisual');
+          var root = visual && visual.getObject3D('mesh');
+          if (!root) return;
+          root.traverse(function (obj) {
+            if (obj.name === 'office-safe_door') self.door = obj;
+          });
+          if (self.door && self.pendingOpen) {
+            self.pendingOpen = false;
+            self.open();
+          }
+        };
+
+        this.el.addEventListener('password-submit', function (evt) {
+          // 线索门槛：未找齐时一律不接受（即使密码正确）
+          if (self.data.requireClues && !self.hasAllClues()) {
+            self.clueInsufficient();
+            return;
+          }
+          if (evt.detail.value === self.data.code) self.open();
+          else self.fail();
+        });
+
+        var visualEl = document.querySelector('#safeVisual');
+        if (visualEl) {
+          visualEl.addEventListener('model-loaded', this.findDoor);
+        }
+        this.findDoor();
+
+        if (window.jiemi) window.jiemi.S.steps.safeOpen = false;
+      },
+
+      open: function () {
+        if (!this.door) {
+          this.pendingOpen = true;
+          return;
+        }
+        if (this.animating) return;
+
+        this.startAngle = this.door.rotation.y;
+        this.targetAngle = THREE.MathUtils.degToRad(this.data.openAngle);
+        this.animStart = performance.now();
+        this.animating = true;
+
+        var keypad = this.el.components['keypad-input'];
+        if (keypad) keypad.clear();
+
+        if (window.jiemi) {
+          var S = window.jiemi.S;
+          S.steps.safeOpen = true;
+          S.progress = Math.max(S.progress, 60);
+          S.feedback = '密码正确，保险箱已打开';
+        }
+
+        this.el.emit('safe-opened', {});
+      },
+
+      fail: function () {
+        var keypad = this.el.components['keypad-input'];
+        var display = document.querySelector('#keypadDisplay');
+        if (keypad) keypad.clear();
+
+        if (display) {
+          display.setAttribute('canvas-text', { value: 'ERR', color: '#ff5a5a' });
+          setTimeout(function () {
+            if (keypad) keypad.updateDisplay();
+          }, 800);
+        }
+
+        if (window.jiemi) window.jiemi.S.feedback = '密码错误，请重试';
+      },
+
+      // 已发现的线索数字是否包含密码的全部三位
+      hasAllClues: function () {
+        var tracker = this.el.sceneEl.components['clue-tracker'];
+        if (!tracker) return true; // 没有 clue-tracker 时不强制门槛
+        var found = tracker.getRevealedDigits();
+        var digits = this.data.code.split('');
+        for (var i = 0; i < digits.length; i++) {
+          if (found.indexOf(digits[i]) === -1) return false;
+        }
+        return true;
+      },
+
+      // 没找齐线索就输入密码：提示“线索不足”，1.5 秒后恢复输入显示
+      clueInsufficient: function () {
+        var keypad = this.el.components['keypad-input'];
+        var display = document.querySelector('#keypadDisplay');
+        if (keypad) keypad.clear();
+
+        if (display) {
+          display.setAttribute('canvas-text', { value: '线索不足', color: '#ffcf5a' });
+          clearTimeout(this.clueWarnTimer);
+          this.clueWarnTimer = setTimeout(function () {
+            if (keypad) keypad.updateDisplay();
+          }, 1500);
+        }
+
+        if (window.jiemi) window.jiemi.S.feedback = '你还没找齐线索';
+      },
+
+      tick: function () {
+        if (!this.animating || !this.door) return;
+
+        var t = Math.min(
+          1,
+          (performance.now() - this.animStart) / this.data.duration
+        );
+        var eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        this.door.rotation.y =
+          this.startAngle + (this.targetAngle - this.startAngle) * eased;
+
+        if (t >= 1) this.animating = false;
+      },
+
+      close: function () {
+        this.pendingOpen = false;
+        this.animating = false;
+        if (this.door) this.door.rotation.y = 0;
+        if (window.jiemi) window.jiemi.S.steps.safeOpen = false;
+      }
+    });
+  </script>
+  <script>
+    // 注视宝石 3 秒通关
+    AFRAME.registerComponent('gaze-victory', {
+      schema: {
+        maxDistance: { type: 'number', default: 2 },
+        duration: { type: 'number', default: 3 }
+      },
+
+      init: function () {
+        this.cameraEl = document.querySelector('#camera');
+        this.raycaster = new THREE.Raycaster();
+        this.raycaster.far = this.data.maxDistance;
+
+        this.origin = new THREE.Vector3();
+        this.direction = new THREE.Vector3();
+        this.quat = new THREE.Quaternion();
+        this.gazeTime = 0;
+        this.won = false;
+
+        this.gemEls = Array.prototype.slice.call(
+          document.querySelectorAll('.gem')
+        );
+        this.gemObjects = null;
+      },
+
+      tick: function (time, delta) {
+        if (this.won || !this.cameraEl || this.gemEls.length === 0) return;
+
+        // 保险箱未打开时不累计注视时间
+        if (window.jiemi && !window.jiemi.S.steps.safeOpen) {
+          this.gazeTime = 0;
+          return;
+        }
+
+        // 延迟到实体 object3D 就绪后再缓存
+        if (!this.gemObjects) {
+          var objs = [];
+          for (var i = 0; i < this.gemEls.length; i++) {
+            if (this.gemEls[i].object3D) objs.push(this.gemEls[i].object3D);
+          }
+          if (objs.length !== this.gemEls.length) return;
+          this.gemObjects = objs;
+        }
+
+        var camObj = this.cameraEl.object3D;
+        camObj.getWorldPosition(this.origin);
+        // 相机实体的 object3D 是 Group，直接用它的世界朝向取 -Z 作为视线
+        camObj.getWorldQuaternion(this.quat);
+        this.direction.set(0, 0, -1).applyQuaternion(this.quat).normalize();
+
+        this.raycaster.set(this.origin, this.direction);
+        this.raycaster.far = this.data.maxDistance;
+
+        // 直接用宝石实体自带几何体做射线检测，宝石被拿在手里移动也能命中
+        var hits = this.raycaster.intersectObjects(this.gemObjects, true);
+
+        if (hits.length > 0) {
+          this.gazeTime += delta / 1000;
+          if (this.gazeTime >= this.data.duration) {
+            this.onVictory();
+          }
+        } else {
+          this.gazeTime = 0;
+        }
+      },
+
+      onVictory: function () {
+        this.won = true;
+        this.gazeTime = 0;
+
+        this.el.emit('victory', { duration: this.data.duration });
+
+        if (window.jiemi) {
+          window.jiemi.S.steps.victory = true;
+          window.jiemi.S.progress = 100;
+          window.jiemi.S.feedback = '通关：成功取出宝石';
+        }
+
+        // 优先调用 safe-logic 的 reset()，没有则仅停止计时
+        var safe = document.querySelector('#safeProxy');
+        var safeLogic = safe && safe.components && safe.components['safe-logic'];
+        if (safeLogic && typeof safeLogic.reset === 'function') {
+          safeLogic.reset();
+        }
+
+        this.showPanel();
+      },
+
+      showPanel: function () {
+        var panel = document.querySelector('#victoryPanel');
+        var plane = document.querySelector('#victoryPlane');
+        if (!panel || !plane) return;
+
+        // 用 Canvas 绘制“通关”，避免默认 MSDF 字体缺中文字形
+        var canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 256;
+        var ctx = canvas.getContext('2d');
+        ctx.fillStyle = 'rgba(6, 24, 14, 0.94)';
+        ctx.fillRect(0, 0, 512, 256);
+        ctx.strokeStyle = '#57e389';
+        ctx.lineWidth = 8;
+        ctx.strokeRect(8, 8, 496, 240);
+        ctx.fillStyle = '#7dffa1';
+        ctx.font = 'bold 112px "Microsoft YaHei", "PingFang SC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('通关', 256, 112);
+        ctx.fillStyle = '#c9ffdd';
+        ctx.font = '34px sans-serif';
+        ctx.fillText('VICTORY', 256, 200);
+
+        var texture = new THREE.CanvasTexture(canvas);
+        if (THREE.SRGBColorSpace) {
+          texture.colorSpace = THREE.SRGBColorSpace;
+        } else if (THREE.sRGBEncoding) {
+          texture.encoding = THREE.sRGBEncoding;
+        }
+
+        var mesh = plane.getObject3D('mesh');
+        if (mesh) {
+          mesh.material.map = texture;
+          mesh.material.needsUpdate = true;
+        }
+
+        // 面板放到相机前方 1.5m，并正对相机
+        var camPos = new THREE.Vector3();
+        this.cameraEl.object3D.getWorldPosition(camPos);
+        this.cameraEl.object3D.getWorldQuaternion(this.quat);
+        var forward = new THREE.Vector3(0, 0, -1)
+          .applyQuaternion(this.quat)
+          .normalize();
+
+        var pos = camPos.clone().add(forward.multiplyScalar(1.5));
+        panel.setAttribute('position', { x: pos.x, y: pos.y, z: pos.z });
+        panel.object3D.position.copy(pos);
+        panel.object3D.lookAt(camPos);
+        panel.setAttribute('visible', true);
+      }
+    });
+  </script>
+  <script>
+    // 返回主菜单：把场景恢复到初始状态
+    AFRAME.registerComponent('scene-reset', {
+      schema: {
+        button: { type: 'selector', default: '#menuButton' }
+      },
+
+      init: function () {
+        this.onButtonClick = this.onButtonClick.bind(this);
+        this.drawButton = this.drawButton.bind(this);
+
+        this.initial = {
+          gem: this.snapshot('#gem'),
+          flashlight: this.snapshot('#flashlight')
+        };
+
+        if (this.data.button) {
+          this.data.button.addEventListener('click', this.onButtonClick);
+        }
+
+        if (this.el.hasLoaded) this.drawButton();
+        else this.el.addEventListener('loaded', this.drawButton);
+      },
+
+      snapshot: function (selector) {
+        var el = document.querySelector(selector);
+        if (!el) return null;
+        return {
+          el: el,
+          position: el.getAttribute('position') || { x: 0, y: 0, z: 0 },
+          rotation: el.getAttribute('rotation') || { x: 0, y: 0, z: 0 }
+        };
+      },
+
+      onButtonClick: function () {
+        this.reset();
+      },
+
+      reset: function () {
+        // 1. 所有密码盘回到 0 度
+        var dials = document.querySelectorAll('[dial-rotate]');
+        for (var i = 0; i < dials.length; i++) {
+          dials[i].setAttribute('rotation', { x: 0, y: 0, z: 0 });
+        }
+
+        // 2. 清空键盘输入，显示回到 _ _ _
+        var safe = document.querySelector('#safeProxy');
+        var keypad = safe && safe.components && safe.components['keypad-input'];
+        if (keypad && typeof keypad.clear === 'function') keypad.clear();
+
+        // 保险箱门关回去
+        var safeOpenComp = safe && safe.components && safe.components['safe-open'];
+        if (safeOpenComp) safeOpenComp.close();
+
+        // 3. 保险箱门恢复锁定（没有 #safeDoor 时自动跳过）
+        var door = document.querySelector('#safeDoor');
+        if (door) {
+          door.classList.add('locked');
+          if (door.hasAttribute('grabbable')) door.removeAttribute('grabbable');
+          door.setAttribute('rotation', { x: 0, y: 0, z: 0 });
+        }
+
+        // 4. 强制松手：手柄、宝石、手电筒都发一次 grab-end
+        var hands = document.querySelectorAll('[super-hands]');
+        for (var j = 0; j < hands.length; j++) {
+          hands[j].emit('grab-end', { hand: hands[j] });
+        }
+        if (this.initial.gem) this.initial.gem.el.emit('grab-end', {});
+        if (this.initial.flashlight) {
+          this.initial.flashlight.el.emit('grab-end', {});
+        }
+
+        // 5. 宝石放回保险箱内，并复位旋转
+        if (this.initial.gem) {
+          this.initial.gem.el.setAttribute(
+            'position', this.initial.gem.position
+          );
+          this.initial.gem.el.setAttribute(
+            'rotation', this.initial.gem.rotation
+          );
+        }
+
+        // 6. 手电筒放回桌上，同时关掉两只手的聚光灯
+        if (this.initial.flashlight) {
+          this.initial.flashlight.el.setAttribute(
+            'position', this.initial.flashlight.position
+          );
+          this.initial.flashlight.el.setAttribute(
+            'rotation', this.initial.flashlight.rotation
+          );
+        }
+        this.setSpot('#leftSpot', false);
+        this.setSpot('#rightSpot', false);
+        var torchToggle = document.querySelectorAll('[flashlight-toggle]');
+        for (var k = 0; k < torchToggle.length; k++) {
+          if (torchToggle[k].components['flashlight-toggle']) {
+            torchToggle[k].components['flashlight-toggle'].held = false;
+          }
+        }
+
+        // 7. 隐藏胜利面板，并允许再次触发通关
+        var panel = document.querySelector('#victoryPanel');
+        if (panel) panel.setAttribute('visible', false);
+
+        // 玩家位置/朝向复位（一键重置）
+        var rig = document.querySelector('#rig');
+        if (rig) {
+          rig.object3D.position.set(0, 0, 0);
+          rig.object3D.rotation.set(0, 0, 0);
+        }
+
+        var gaze = this.el.components['gaze-victory'];
+        if (gaze) {
+          gaze.won = false;
+          gaze.gazeTime = 0;
+        }
+
+        if (window.jiemi) {
+          var S = window.jiemi.S;
+          S.progress = 0;
+          S.steps.clue = false;
+          S.steps.dialAngle = 0;
+          S.steps.code = '';
+          S.steps.safeOpen = false;
+          S.steps.gemTaken = false;
+          S.steps.victory = false;
+          S.feedback = '已返回主菜单';
+          S.startedAt = Date.now();
+        }
+      },
+
+      setSpot: function (selector, on) {
+        var spot = document.querySelector(selector);
+        // 与 flashlight-toggle 一致，用 intensity 开关（0 = 关闭）
+        if (spot) spot.setAttribute('light', 'intensity', on ? 1.5 : 0);
+      },
+
+      drawButton: function () {
+        var button = this.data.button;
+        if (!button) return;
+        var mesh = button.getObject3D('mesh');
+        if (!mesh) return;
+
+        // 按钮文字同样用 Canvas 绘制，保证中文正常显示
+        var canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 160;
+        var ctx = canvas.getContext('2d');
+        ctx.fillStyle = 'rgba(42, 12, 16, 0.95)';
+        ctx.fillRect(0, 0, 512, 160);
+        ctx.strokeStyle = '#ff6b6b';
+        ctx.lineWidth = 8;
+        ctx.strokeRect(8, 8, 496, 144);
+        ctx.fillStyle = '#ffd7d7';
+        ctx.font = 'bold 64px "Microsoft YaHei", "PingFang SC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('返回主菜单', 256, 82);
+
+        var texture = new THREE.CanvasTexture(canvas);
+        if (THREE.SRGBColorSpace) {
+          texture.colorSpace = THREE.SRGBColorSpace;
+        } else if (THREE.sRGBEncoding) {
+          texture.encoding = THREE.sRGBEncoding;
+        }
+        mesh.material.map = texture;
+        mesh.material.needsUpdate = true;
+      },
+
+      remove: function () {
+        if (this.data.button) {
+          this.data.button.removeEventListener('click', this.onButtonClick);
+        }
+        this.el.removeEventListener('loaded', this.drawButton);
+      }
+    });
+  </script>
+  <script>
+    // 实时性能面板：FPS / DrawCall / 三角面 / 眼高 / 进度 / 休息提醒
+    AFRAME.registerComponent('perf-hud', {
+      init: function () {
+        this.hud = document.getElementById('perfHud');
+        this.frames = 0;
+        this.elapsed = 0;
+        this.fps = 0;
+        this.sessionStart = performance.now();
+      },
+
+      tick: function (time, delta) {
+        this.frames++;
+        this.elapsed += delta;
+        if (this.elapsed < 500) return;
+
+        this.fps = Math.round(this.frames * 1000 / this.elapsed);
+        this.frames = 0;
+        this.elapsed = 0;
+
+        if (!this.hud || !this.el.renderer) return;
+
+        var info = this.el.renderer.info.render;
+        var cameraEl = document.querySelector('#camera');
+        var eyeHeight = cameraEl
+          ? cameraEl.object3D.getWorldPosition(new THREE.Vector3()).y
+          : 0;
+        var S = window.jiemi && window.jiemi.S;
+
+        var lines = [
+          'FPS ' + this.fps,
+          'DrawCall ' + info.calls + '   Triangles ' + info.triangles,
+          '眼高 ' + eyeHeight.toFixed(2) + ' m'
+        ];
+
+        if (S) {
+          lines.push('进度 ' + S.progress + '%');
+          lines.push('目标：' + S.goal);
+          if (S.feedback) lines.push('反馈：' + S.feedback);
+        }
+
+        var minutes = Math.floor((performance.now() - this.sessionStart) / 60000);
+        if (minutes >= 10) {
+          lines.push('已体验 ' + minutes + ' 分钟，请休息一下');
+        }
+
+        this.hud.textContent = lines.join('\n');
+      }
+    });
+  </script>
+  <script>
+    // 舒适移动：右摇杆 Snap 45° 转身，左摇杆分步传送（瞬移）；
+    // 每次移动/转身触发一次「眨眼/隧道视野」，缓解晕动。
+    window.jiemi = window.jiemi || {};
+    window.jiemi.blink = function () {
+      var v = document.getElementById('vignette');
+      if (!v) return;
+      v.style.transition = 'opacity 80ms ease';
+      v.style.opacity = '0.9';
+      clearTimeout(window.jiemi._blinkTimer);
+      window.jiemi._blinkTimer = setTimeout(function () {
+        v.style.transition = 'opacity 260ms ease';
+        v.style.opacity = '0';
+      }, 90);
+    };
+
+    AFRAME.registerComponent('comfort-locomotion', {
+      schema: {
+        leftHand: { type: 'selector' },
+        rightHand: { type: 'selector' },
+        snapDeg: { type: 'number', default: 45 },
+        step: { type: 'number', default: 0.9 },
+        threshold: { type: 'number', default: 0.7 }
+      },
+
+      init: function () {
+        this.turnLatched = false;
+        this.moveLatched = false;
+        this.bound = false;
+        this.onLeft = this.onLeft.bind(this);
+        this.onRight = this.onRight.bind(this);
+        this.bind = this.bind.bind(this);
+
+        if (this.el.sceneEl && !this.el.sceneEl.hasLoaded) {
+          this.el.sceneEl.addEventListener('loaded', this.bind);
+        } else {
+          this.bind();
+        }
+      },
+
+      bind: function () {
+        if (this.bound) return;
+        this.bound = true;
+        var left = this.data.leftHand || document.querySelector('#leftHand');
+        var right = this.data.rightHand || document.querySelector('#rightHand');
+        if (left) left.addEventListener('axismove', this.onLeft);
+        if (right) right.addEventListener('axismove', this.onRight);
+        this.left = left;
+        this.right = right;
+      },
+
+      axisX: function (evt) {
+        var a = evt.detail.axis || [];
+        return a.length > 3 ? a[2] : (a[0] || 0);
+      },
+
+      axisY: function (evt) {
+        var a = evt.detail.axis || [];
+        return a.length > 3 ? a[3] : (a[1] || 0);
+      },
+
+      onRight: function (evt) {
+        var x = this.axisX(evt);
+        if (Math.abs(x) < this.data.threshold) {
+          this.turnLatched = false;
+          return;
+        }
+        if (this.turnLatched) return;
+        this.turnLatched = true;
+
+        var dir = x > 0 ? -1 : 1;
+        this.el.object3D.rotation.y +=
+          THREE.MathUtils.degToRad(this.data.snapDeg * dir);
+        if (window.jiemi.blink) window.jiemi.blink();
+      },
+
+      onLeft: function (evt) {
+        var y = this.axisY(evt);
+        if (Math.abs(y) < this.data.threshold) {
+          this.moveLatched = false;
+          return;
+        }
+        if (this.moveLatched) return;
+        this.moveLatched = true;
+
+        var cam = document.querySelector('#camera');
+        if (!cam) return;
+        var q = new THREE.Quaternion();
+        cam.object3D.getWorldQuaternion(q);
+        var fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(q);
+        fwd.y = 0;
+        if (fwd.lengthSq() < 1e-6) return;
+        fwd.normalize();
+
+        var sign = y < 0 ? 1 : -1; // 左摇杆向前（y 为负）前进
+        var p = this.el.object3D.position;
+        p.x = THREE.MathUtils.clamp(
+          p.x + fwd.x * this.data.step * sign, -3.5, 3.5
+        );
+        p.z = THREE.MathUtils.clamp(
+          p.z + fwd.z * this.data.step * sign, -0.3, 3.5
+        );
+        if (window.jiemi.blink) window.jiemi.blink();
+      },
+
+      remove: function () {
+        if (this.left) this.left.removeEventListener('axismove', this.onLeft);
+        if (this.right) this.right.removeEventListener('axismove', this.onRight);
+      }
+    });
+  </script>
+</head>
+<body>
+  <div id="perfHud"></div>
+  <div id="vignette"></div>
+  <a-scene
+    renderer="antialias: true; colorManagement: true"
+    webxr="optionalFeatures: local-floor, bounded-floor"
+    background="color: #1c2230"
+    fog="type: exponential; color: #1c2230; density: 0.06"
+    gaze-victory
+    clue-tracker
+    desktop-flashlight
+    scene-reset
+    perf-hud
+  >
+    <!-- ================= 资源预加载 ================= -->
+    <a-assets timeout="15000">
+      <!-- 大模型只在这里预加载，不直接挂到实体上 -->
+      <a-asset-item id="safeGltf" src="assets/safe.glb"></a-asset-item>
+
+      <!-- 三幅画的普通贴图 / 显影贴图 -->
+      <img id="painting1-normal" src="assets/painting1-normal.jpg">
+      <img id="painting1-reveal" src="assets/painting1-reveal.webp">
+      <img id="painting2-normal" src="assets/painting2-normal.jpg">
+      <img id="painting2-reveal" src="assets/painting2-reveal.jpg">
+      <img id="painting3-normal" src="assets/painting3-normal.jpg">
+      <img id="painting3-reveal" src="assets/painting3-reveal.webp">
+    </a-assets>
+
+    <!-- 灯光 -->
+    <a-entity light="type: ambient; color: #ffffff; intensity: 0.65"></a-entity>
+    <a-entity light="type: directional; color: #ffffff; intensity: 0.9"
+              position="2 4 2"></a-entity>
+
+    <!-- 地面 -->
+    <a-plane position="0 0 0" rotation="-90 0 0" width="8" height="8"
+             color="#2a3140" shadow="receive: true"></a-plane>
+
+    <!-- 桌子（桌面顶部 y = 0.77） -->
+    <a-entity id="table">
+      <a-box position="0 0.74 -1.05" width="1.6" height="0.06" depth="0.9"
+             color="#7a5a3a" shadow="cast: true; receive: true"></a-box>
+      <a-box position="-0.72 0.36 -0.68" width="0.08" height="0.72" depth="0.08"
+             color="#5e432b" shadow="cast: true"></a-box>
+      <a-box position="0.72 0.36 -0.68" width="0.08" height="0.72" depth="0.08"
+             color="#5e432b" shadow="cast: true"></a-box>
+      <a-box position="-0.72 0.36 -1.42" width="0.08" height="0.72" depth="0.08"
+             color="#5e432b" shadow="cast: true"></a-box>
+      <a-box position="0.72 0.36 -1.42" width="0.08" height="0.72" depth="0.08"
+             color="#5e432b" shadow="cast: true"></a-box>
+    </a-entity>
+
+    <!-- 后墙 -->
+    <a-box position="0 1.6 -2.8" width="8" height="3.2" depth="0.1"
+           color="#39414f" shadow="receive: true"></a-box>
+    <!-- 左墙 / 右墙（三幅画分别挂在后、左、右三面墙上） -->
+    <a-box position="-4 1.6 -0.2" width="0.1" height="3.2" depth="5.2"
+           color="#39414f" shadow="receive: true"></a-box>
+    <a-box position="4 1.6 -0.2" width="0.1" height="3.2" depth="5.2"
+           color="#39414f" shadow="receive: true"></a-box>
+
+    <!-- 返回主菜单按钮（文字由 scene-reset 用 Canvas 绘制） -->
+    <a-plane id="menuButton" class="interactive"
+      position="1.05 1.45 -2.73"
+      width="0.55" height="0.17"
+      material="shader: flat; transparent: true; side: double"
+      clickable></a-plane>
+
+    <!-- ================= 线索画作 =================
+         - 三幅画分别挂在后墙 / 左墙 / 右墙，位置分散，需转头才能看全
+         - 每幅 0.8m × 1.0m，中心距地面约 1.5m
+         - data-normal-src / data-reveal-src：普通 / 显影贴图 selector
+         - data-clue-digit：这幅画对应的密码数字（密码 042）
+         - clue-reveal：显影交互组件（当前为占位，逻辑下一步实现）
+    ============================================= -->
+    <!-- 后墙：密码第二位 4 -->
+    <a-plane
+      class="interactive clue-painting"
+      data-normal-src="#painting1-normal"
+      data-reveal-src="#painting1-reveal"
+      data-clue-digit="4"
+      src="#painting1-normal"
+      material="shader: flat"
+      position="0 1.5 -2.74"
+      width="0.8" height="1.0"
+      clue-reveal></a-plane>
+
+    <!-- 左墙：密码第一位 0（法线朝 +X，需向左转头；风景画被手电照到后显出数字 0） -->
+    <a-plane
+      class="interactive clue-painting"
+      data-normal-src="#painting2-normal"
+      data-reveal-src="#painting2-reveal"
+      data-clue-digit="0"
+      src="#painting2-normal"
+      material="shader: flat"
+      position="-3.94 1.5 -1.2"
+      rotation="0 90 0"
+      width="0.8" height="1.0"
+      clue-reveal></a-plane>
+
+    <!-- 右墙：密码第三位 2（法线朝 -X，需向右转头） -->
+    <a-plane
+      class="interactive clue-painting"
+      data-normal-src="#painting3-normal"
+      data-reveal-src="#painting3-reveal"
+      data-clue-digit="2"
+      src="#painting3-normal"
+      material="shader: flat"
+      position="3.94 1.5 -1.2"
+      rotation="0 -90 0"
+      width="0.8" height="1.0"
+      clue-reveal></a-plane>
+
+    <!-- ================= 保险箱：碰撞代理 =================
+         - class="interactive"：唯一可被 super-hands 射线/碰撞命中的目标
+         - data-raycast-proxy：标记这是代理，供自定义逻辑识别
+         - 不能用 visible="false"，否则子节点视觉模型也会被隐藏；
+           这里改用透明材质，几何体仍参与射线检测
+         - sphere-collider 挂在代理上（按需求），实际抓取判定
+           由手部的 sphere-collider 读取 .interactive 目标
+    ==================================================== -->
+    <a-entity
+      id="safeProxy"
+      class="interactive"
+      data-raycast-proxy
+      position="0 1.08 -1.05"
+      geometry="primitive: box; width: 0.55; height: 0.62; depth: 0.5"
+      material="color: #ffffff; transparent: true; opacity: 0; depthWrite: false"
+      shadow="cast: false; receive: false"
+      sphere-collider="objects: .interactive; radius: 0.5"
+      hoverable
+      clickable
+      keypad-input
+      safe-open
+    >
+      <!-- 视觉模型：作为代理子实体，不挂 interactive，不参与射线检测 -->
+      <a-entity id="safeVisual" position="0 0 0"></a-entity>
+
+      <!-- 保险箱内的发光宝石：可抓取，注视 3 秒触发通关 -->
+      <a-entity id="gem" class="interactive gem"
+        position="0 0.02 -0.03"
+        geometry="primitive: sphere; radius: 0.055; segmentsWidth: 24; segmentsHeight: 18"
+        material="color: #7dffd4; emissive: #33ffcc; emissiveIntensity: 1.6; metalness: 0.2; roughness: 0.25"
+        grabbable
+        hoverable>
+        <a-entity light="type: point; color: #33ffcc; intensity: 0.7; distance: 1.5; decay: 2"></a-entity>
+      </a-entity>
+
+      <!-- 密码盘：挂在保险箱代理上，只绕本地 Y 轴旋转 -->
+      <a-entity id="safeDial"
+        class="interactive"
+        position="0 0.05 0.28"
+        geometry="primitive: cylinder; radius: 0.09; height: 0.06; segmentsRadial: 32"
+        material="color: #b8bcc4; metalness: 0.85; roughness: 0.35; transparent: true; opacity: 0; depthWrite: false"
+        dial-rotate
+        grabbable="maxGrabbers: 1"></a-entity>
+
+      <!-- 密码输入显示：_ _ _ → * * *（Canvas 纹理，离线 + 中文友好） -->
+      <a-plane id="keypadDisplay"
+        position="-0.165 0.005 0.262"
+        width="0.17" height="0.05"
+        material="shader: flat; transparent: true; side: double; color: #ffffff"
+        canvas-text="value: _ _ _; color: #8fe28f; cw: 256; ch: 72; fontSize: 44; pad: 6"></a-plane>
+
+      <!-- ============ 数字按键 1-9，0 ============ -->
+      <a-box class="interactive keypad-btn" data-digit="1"
+        position="-0.215 -0.0475 0.265"
+        width="0.04" height="0.04" depth="0.012"
+        material="color: #20262d; metalness: 0.1; roughness: 0.7; emissive: #0a0d10">
+        <a-plane canvas-text="value: 1; color: #dfe7ee; cw: 128; ch: 128; fontSize: 92; pad: 4"
+                 width="0.04" height="0.04"
+                 material="shader: flat; transparent: true; side: double; color: #ffffff"
+                 position="0 0 0.0075"></a-plane>
+      </a-box>
+      <a-box class="interactive keypad-btn" data-digit="2"
+        position="-0.165 -0.0475 0.265"
+        width="0.04" height="0.04" depth="0.012"
+        material="color: #20262d; metalness: 0.1; roughness: 0.7; emissive: #0a0d10">
+        <a-plane canvas-text="value: 2; color: #dfe7ee; cw: 128; ch: 128; fontSize: 92; pad: 4"
+                 width="0.04" height="0.04"
+                 material="shader: flat; transparent: true; side: double; color: #ffffff"
+                 position="0 0 0.0075"></a-plane>
+      </a-box>
+      <a-box class="interactive keypad-btn" data-digit="3"
+        position="-0.115 -0.0475 0.265"
+        width="0.04" height="0.04" depth="0.012"
+        material="color: #20262d; metalness: 0.1; roughness: 0.7; emissive: #0a0d10">
+        <a-plane canvas-text="value: 3; color: #dfe7ee; cw: 128; ch: 128; fontSize: 92; pad: 4"
+                 width="0.04" height="0.04"
+                 material="shader: flat; transparent: true; side: double; color: #ffffff"
+                 position="0 0 0.0075"></a-plane>
+      </a-box>
+      <a-box class="interactive keypad-btn" data-digit="4"
+        position="-0.215 -0.1025 0.265"
+        width="0.04" height="0.04" depth="0.012"
+        material="color: #20262d; metalness: 0.1; roughness: 0.7; emissive: #0a0d10">
+        <a-plane canvas-text="value: 4; color: #dfe7ee; cw: 128; ch: 128; fontSize: 92; pad: 4"
+                 width="0.04" height="0.04"
+                 material="shader: flat; transparent: true; side: double; color: #ffffff"
+                 position="0 0 0.0075"></a-plane>
+      </a-box>
+      <a-box class="interactive keypad-btn" data-digit="5"
+        position="-0.165 -0.1025 0.265"
+        width="0.04" height="0.04" depth="0.012"
+        material="color: #20262d; metalness: 0.1; roughness: 0.7; emissive: #0a0d10">
+        <a-plane canvas-text="value: 5; color: #dfe7ee; cw: 128; ch: 128; fontSize: 92; pad: 4"
+                 width="0.04" height="0.04"
+                 material="shader: flat; transparent: true; side: double; color: #ffffff"
+                 position="0 0 0.0075"></a-plane>
+      </a-box>
+      <a-box class="interactive keypad-btn" data-digit="6"
+        position="-0.115 -0.1025 0.265"
+        width="0.04" height="0.04" depth="0.012"
+        material="color: #20262d; metalness: 0.1; roughness: 0.7; emissive: #0a0d10">
+        <a-plane canvas-text="value: 6; color: #dfe7ee; cw: 128; ch: 128; fontSize: 92; pad: 4"
+                 width="0.04" height="0.04"
+                 material="shader: flat; transparent: true; side: double; color: #ffffff"
+                 position="0 0 0.0075"></a-plane>
+      </a-box>
+      <a-box class="interactive keypad-btn" data-digit="7"
+        position="-0.215 -0.1575 0.265"
+        width="0.04" height="0.04" depth="0.012"
+        material="color: #20262d; metalness: 0.1; roughness: 0.7; emissive: #0a0d10">
+        <a-plane canvas-text="value: 7; color: #dfe7ee; cw: 128; ch: 128; fontSize: 92; pad: 4"
+                 width="0.04" height="0.04"
+                 material="shader: flat; transparent: true; side: double; color: #ffffff"
+                 position="0 0 0.0075"></a-plane>
+      </a-box>
+      <a-box class="interactive keypad-btn" data-digit="8"
+        position="-0.165 -0.1575 0.265"
+        width="0.04" height="0.04" depth="0.012"
+        material="color: #20262d; metalness: 0.1; roughness: 0.7; emissive: #0a0d10">
+        <a-plane canvas-text="value: 8; color: #dfe7ee; cw: 128; ch: 128; fontSize: 92; pad: 4"
+                 width="0.04" height="0.04"
+                 material="shader: flat; transparent: true; side: double; color: #ffffff"
+                 position="0 0 0.0075"></a-plane>
+      </a-box>
+      <a-box class="interactive keypad-btn" data-digit="9"
+        position="-0.115 -0.1575 0.265"
+        width="0.04" height="0.04" depth="0.012"
+        material="color: #20262d; metalness: 0.1; roughness: 0.7; emissive: #0a0d10">
+        <a-plane canvas-text="value: 9; color: #dfe7ee; cw: 128; ch: 128; fontSize: 92; pad: 4"
+                 width="0.04" height="0.04"
+                 material="shader: flat; transparent: true; side: double; color: #ffffff"
+                 position="0 0 0.0075"></a-plane>
+      </a-box>
+      <a-box class="interactive keypad-btn" data-digit="0"
+        position="-0.165 -0.2125 0.265"
+        width="0.04" height="0.04" depth="0.012"
+        material="color: #20262d; metalness: 0.1; roughness: 0.7; emissive: #0a0d10">
+        <a-plane canvas-text="value: 0; color: #dfe7ee; cw: 128; ch: 128; fontSize: 92; pad: 4"
+                 width="0.04" height="0.04"
+                 material="shader: flat; transparent: true; side: double; color: #ffffff"
+                 position="0 0 0.0075"></a-plane>
+      </a-box>
+    </a-entity>
+
+    <!-- ================= 手电筒 ================= -->
+    <a-entity id="flashlight"
+      class="interactive"
+      position="0.5 0.81 -0.85"
+      rotation="90 0 0"
+      geometry="primitive: cylinder; radius: 0.035; height: 0.22"
+      material="color: #e0b000; metalness: 0.7; roughness: 0.35"
+      shadow="cast: true"
+      grabbable
+      hoverable
+      clickable></a-entity>
+
+    <!-- ================= 交互装置 ================= -->
+    <!-- 头显 / 桌面视角 -->
+    <a-entity id="rig"
+      comfort-locomotion="leftHand: #leftHand; rightHand: #rightHand; snapDeg: 45">
+      <a-entity id="camera" camera look-controls position="0 1.6 0">
+        <!-- 桌面端鼠标射线，只命中 .interactive（即代理） -->
+        <a-entity cursor="rayOrigin: mouse"
+                  raycaster="objects: .interactive; far: 10"></a-entity>
+        <!-- 桌面调试手电：按 F 开关，视线即手电（不影响 VR 手柄手电） -->
+        <a-entity id="desktopSpot" class="flashlight-spot"
+          light="type: spot; color: #fff2c4; intensity: 0; angle: 32; distance: 9; penumbra: 0.3; decay: 1; target: #desktopSpotTarget"
+          position="0 0 0"></a-entity>
+        <a-entity id="desktopSpotTarget" position="0 0 -1"></a-entity>
+      </a-entity>
+    </a-entity>
+
+    <!-- 手柄：射线 + 球形碰撞都只命中代理；super-hands 负责抓取 -->
+    <a-entity id="rightHand"
+      hand-controls="hand: right"
+      raycaster="objects: .interactive; far: 4"
+      sphere-collider="objects: .interactive; radius: 0.08"
+      super-hands
+      flashlight-toggle="flashlight: #flashlight; spot: #rightSpot"
+      position="0.4 1.2 -0.4">
+      <!-- SpotLight：手柄子实体，位于手电筒前端附近，朝向手柄前方(-Z) -->
+      <a-entity id="rightSpot" class="flashlight-spot"
+        light="type: spot; color: #fff2c4; intensity: 0; angle: 30; distance: 5; penumbra: 0.25; decay: 1; target: #rightSpotTarget"
+        position="0 0 -0.12"></a-entity>
+      <a-entity id="rightSpotTarget" position="0 0 -1"></a-entity>
+    </a-entity>
+
+    <a-entity id="leftHand"
+      hand-controls="hand: left"
+      raycaster="objects: .interactive; far: 4"
+      sphere-collider="objects: .interactive; radius: 0.08"
+      super-hands
+      flashlight-toggle="flashlight: #flashlight; spot: #leftSpot"
+      position="-0.4 1.2 -0.4">
+      <a-entity id="leftSpot" class="flashlight-spot"
+        light="type: spot; color: #fff2c4; intensity: 0; angle: 30; distance: 5; penumbra: 0.25; decay: 1; target: #leftSpotTarget"
+        position="0 0 -0.12"></a-entity>
+      <a-entity id="leftSpotTarget" position="0 0 -1"></a-entity>
+    </a-entity>
+
+    <!-- 通关面板：世界空间，默认隐藏，victory 时摆到相机前方 -->
+    <a-entity id="victoryPanel" visible="false">
+      <a-plane id="victoryPlane" width="1.2" height="0.6"
+        material="shader: flat; transparent: true; side: double"></a-plane>
+    </a-entity>
+  </a-scene>
+
+  <script>
+    (function () {
+      var assets = document.querySelector('a-assets');
+      var safeVisual = document.querySelector('#safeVisual');
+      var modelRequested = false;
+
+      // 等 <a-assets> 全部加载完成后再解析大模型，避免阻塞场景初始化
+      function loadSafeModel() {
+        if (modelRequested) return;
+        modelRequested = true;
+
+        // 只给视觉模型设置 gltf-model，代理实体本身保持轻量 Box
+        safeVisual.setAttribute('gltf-model', '#safeGltf');
+
+        safeVisual.addEventListener('model-loaded', function () {
+          // 不同 GLB 的原点/单位差异很大，按代理盒自动居中并等比缩放到
+          // 0.55 x 0.62 x 0.5 的代理体积内，保证钥匙盘/按键贴在门面上
+          var proxy = document.querySelector('#safeProxy');
+          var box = new THREE.Box3().setFromObject(safeVisual.object3D);
+          var inv = new THREE.Matrix4().copy(proxy.object3D.matrixWorld).invert();
+          box.applyMatrix4(inv);
+
+          var size = new THREE.Vector3();
+          var center = new THREE.Vector3();
+          box.getSize(size);
+          box.getCenter(center);
+
+          var s = Math.min(0.55 / size.x, 0.62 / size.y, 0.5 / size.z) * 0.98;
+
+          safeVisual.setAttribute('scale', { x: s, y: s, z: s });
+          safeVisual.setAttribute('position', {
+            x: -center.x * s,
+            y: -0.31 - box.min.y * s,
+            z: -center.z * s
+          });
+        });
+      }
+
+      if (assets.hasLoaded) {
+        // 脚本执行时资源可能已经加载完毕
+        loadSafeModel();
+      } else {
+        assets.addEventListener('loaded', loadSafeModel);
+      }
+    })();
+  </script>
+</body>
+</html>
