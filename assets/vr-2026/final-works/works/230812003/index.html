@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>时之回廊 · 机关闯关</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #18120a; font-family: "Microsoft YaHei", serif; }
+  #gl { width: 100%; height: 100%; display: block; }
+  #overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(16,10,4,0.88); z-index: 10; }
+  #overlay h1 { color: #e8c96a; font-size: 44px; letter-spacing: 12px; margin-bottom: 6px; }
+  #overlay .en { color: #8a7648; font-size: 14px; letter-spacing: 3px; margin-bottom: 34px; }
+  .lvbtn { width: 320px; padding: 14px 20px; margin: 7px 0; background: #2a1f0e; color: #f2e3b6; border: 1px solid #c9a227; border-radius: 8px; font-size: 18px; cursor: pointer; text-align: left; }
+  .lvbtn:hover { background: #3a2c12; }
+  .lvbtn .best { float: right; color: #9db4c0; font-size: 13px; }
+  #btnVR { width: 320px; padding: 14px; margin-top: 22px; background: #c9a227; color: #2a1c08; border: none; border-radius: 8px; font-size: 19px; font-weight: bold; cursor: pointer; letter-spacing: 4px; }
+  #btnVR:hover { background: #e0b839; }
+  #status { margin-top: 14px; font-size: 13px; color: #a08a5a; min-height: 18px; }
+  #tips { margin-top: 10px; font-size: 12px; color: #6a5a38; line-height: 1.9; text-align: center; }
+  #hud { position: absolute; top: 16px; left: 18px; color: #e8c96a; font-size: 15px; z-index: 5; display: none; text-shadow: 0 1px 3px #000; line-height: 1.7; }
+  #flash { position: absolute; inset: 0; background: #a32d2d; opacity: 0; pointer-events: none; transition: opacity 0.18s; z-index: 8; }
+  #reticle { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px; z-index: 6; pointer-events: none; display: none; }
+  #reticle::before, #reticle::after { content: ''; position: absolute; background: #e8c96a; }
+  #reticle::before { left: 6px; top: 0; width: 2px; height: 14px; }
+  #reticle::after { left: 0; top: 6px; width: 14px; height: 2px; }
+  #dhint { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); color: #8a7648; font-size: 13px; z-index: 5; display: none; text-shadow: 0 1px 3px #000; }
+  #btnPause { position: absolute; top: 14px; right: 16px; z-index: 7; padding: 6px 16px; background: rgba(42,31,14,0.85); color: #e8c96a; border: 1px solid #c9a227; border-radius: 6px; font-size: 14px; cursor: pointer; display: none; }
+  #btnPause:hover { background: #3a2c12; }
+  #pause { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: rgba(16,10,4,0.82); z-index: 12; }
+  #pause h2 { color: #e8c96a; font-size: 36px; letter-spacing: 10px; margin-bottom: 30px; }
+  #pause button { width: 280px; padding: 13px 20px; margin: 8px 0; background: #2a1f0e; color: #f2e3b6; border: 1px solid #c9a227; border-radius: 8px; font-size: 17px; cursor: pointer; }
+  #pause button:hover { background: #3a2c12; }
+  #pause .pk { float: right; color: #9a8355; font-size: 12px; margin-left: 12px; }
+  #perf { position: absolute; top: 52px; right: 16px; z-index: 7; color: #9db4c0; font-size: 12px; font-family: monospace; background: rgba(16,12,6,0.7); padding: 5px 10px; border-radius: 5px; display: none; }
+  #break { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: rgba(8,6,2,0.9); z-index: 20; }
+  #break h2 { color: #f0b95e; font-size: 30px; margin-bottom: 14px; }
+  #break p { color: #cbb87e; font-size: 16px; margin-bottom: 26px; }
+  #break button { padding: 12px 34px; background: #c9a227; color: #2a1c08; border: none; border-radius: 8px; font-size: 17px; font-weight: bold; cursor: pointer; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="overlay">
+  <h1>时之回廊</h1>
+  <div class="en">THE CORRIDOR OF TIME · 机关闯关</div>
+  <button class="lvbtn" id="lv0">第一关 · 学徒试炼 <span class="best" id="best0"></span></button>
+  <button class="lvbtn" id="lv1">第二关 · 齿轮阵 <span class="best" id="best1"></span></button>
+  <button class="lvbtn" id="lv2">第三关 · 钟楼冲刺 <span class="best" id="best2"></span></button>
+  <button id="btnVR">进 入 VR</button>
+  <div id="status"></div>
+  <div id="tips">
+    VR：左摇杆移动 · 右摇杆 45° 定向转向 · A 跳 · B 蹲 · 扳机点选 · Y 暂停<br>
+    电脑：WASD 移动 · 空格跳 · C 蹲 · 鼠标转视角 · R 重置视角 · Esc 暂停
+  </div>
+</div>
+<div id="hud"></div>
+<button id="btnPause">⏸ 暂停 (Esc)</button>
+<div id="pause">
+  <h2>已暂停</h2>
+  <button id="pResume">继续游戏 <span class="pk">Esc</span></button>
+  <button id="pRetry">重新本关 <span class="pk">Enter</span></button>
+  <button id="pHome">回到主页 <span class="pk">M</span></button>
+</div>
+<div id="flash"></div>
+<div id="reticle"></div>
+<div id="dhint"></div>
+<div id="perf"></div>
+<div id="break">
+  <h2>⏰ 已连续游玩 10 分钟</h2>
+  <p>建议摘下头显休息片刻，保护视力与平衡感</p>
+  <button id="breakGo">知道了，继续</button>
+</div>
+<script src="main.js?v=16"></script>
+</body>
+</html>
