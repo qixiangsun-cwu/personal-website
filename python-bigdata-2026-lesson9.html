@@ -527,9 +527,13 @@ details.qa summary{cursor:pointer;font-weight:700;color:var(--blue-deep);font-si
 details.qa p{margin:8px 0 2px;font-size:15px;}
 .pipe-tip{font-size:13px;color:var(--ink-faint);margin:-6px 0 10px;}
 .demo-out.fig-out{background:#fff;border-top:1px solid #e7e2d4;padding:14px 16px 6px;}
+.js-warn{position:relative;z-index:60;background:#b3261e;color:#fff;font-size:13.5px;line-height:1.7;padding:10px 16px;text-align:center;}
+.js-warn b{color:#fff;text-decoration:underline;}
 .demo-out.fig-out .out-label{color:#5a6472;}
 .demo-out.fig-out .figure{margin:4px 0 8px;}
 .demo-out.fig-out .figure img{display:block;margin:0 auto;}
+.demo-out.fig-out .fig-load{display:inline;color:#8a93a3;}
+.demo.fig-ready .fig-load{display:none;}
 </style>
 </head>
 <body>
@@ -1282,7 +1286,7 @@ outer -&gt; 6 行； ['T恤', '休闲鞋', '卫衣', '围巾', '太阳帽', '运
 <div class="key"><strong>一句话记住</strong>：上下/左右拼用 <code class="inline">concat</code>；按键配用 <code class="inline">merge</code>，先查键唯一性，再选 <code class="inline">how</code>。</div>
 <h3 id="c1-table">1.3 总：九组易混概念，一张表收尾</h3>
 <div class="tbl-wrap"><table class="mini"><thead><tr><th>易混组</th><th>甲</th><th>乙</th><th>怎么选</th></tr></thead><tbody><tr><td>一维 / 二维</td><td><code class='inline'>Series</code></td><td><code class='inline'>DataFrame</code></td><td>单列数据用 Series，整表用 DataFrame</td></tr><tr><td>取列 / 取行</td><td><code class='inline'>df['列']</code></td><td><code class='inline'>df.loc[行]</code> / <code class='inline'>df.iloc[行]</code></td><td>整列用前者，按行切片用后者</td></tr><tr><td>标签 / 位置</td><td><code class='inline'>loc</code></td><td><code class='inline'>iloc</code></td><td>有名字用 loc，讲第几行用 iloc</td></tr><tr><td>删 / 填</td><td><code class='inline'>dropna</code></td><td><code class='inline'>fillna</code></td><td>缺失少且随机就删；有业务默认值就填</td></tr><tr><td>相等 / 集合 / 区间</td><td><code class='inline'>==</code></td><td><code class='inline'>isin([...])</code> / <code class='inline'>between(a,b)</code></td><td>单值用 ==，多值用 isin，区间用 between</td></tr><tr><td>排序 / 取前 N</td><td><code class='inline'>sort_values</code></td><td><code class='inline'>nlargest</code></td><td>要完整顺序用前者，只要前几名用后者</td></tr><tr><td>分组 / 透视</td><td><code class='inline'>groupby().agg()</code></td><td><code class='inline'>pivot_table</code></td><td>一维汇总用 groupby，二维交叉用透视表</td></tr><tr><td>拼 / 配</td><td><code class='inline'>concat</code></td><td><code class='inline'>merge</code></td><td>上下左右拼接用 concat，按键关联用 merge</td></tr><tr><td>原地 / 返回</td><td><code class='inline'>inplace=True</code></td><td>重新赋值</td><td>教学中统一用「重新赋值」，避免拿到 None</td></tr></tbody></table></div>
-<h3 id="c1-quiz">1.4 五题快问快答（先自己答，再点开）</h3>
+<h3 id="c1-quiz">1.4 五题快问快答</h3>
 <details class="qa"><summary>1. <code class="inline">df.shape</code> 返回什么？</summary><p>（行数, 列数）的元组，例如 310 行 7 列就是 <code class="inline">(310, 7)</code>。</p></details>
 <details class="qa"><summary>2. <code class="inline">loc</code> 和 <code class="inline">iloc</code> 什么时候结果一样？</summary><p>行索引恰好是 0、1、2…n-1 时（没有自定义索引、也没有删过行），此时「标签 2」和「第 3 个位置」重合；一旦删行或自定义索引，两者就分开了。</p></details>
 <details class="qa"><summary>3. <code class="inline">dropna()</code> 默认删什么？</summary><p>默认 <code class="inline">how='any'</code>：只要一行里<strong>任意一列</strong>有缺失，就删整行；<code class="inline">how='all'</code> 才是「整行全空才删」。</p></details>
@@ -1553,8 +1557,8 @@ plt.savefig('卫衣各周总金额.png', dpi=150)
 df.to_excel('订单结果.xlsx', index=False)</pre>
   </div>
 <div class="grid2fig">
-<figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_ex1_week5.png" alt="图 9-2　第 19 题：第 5 周各商品订购总金额（本机 matplotlib 3.11.2 生成）" loading="lazy"><figcaption>图 9-2　第 19 题：第 5 周各商品订购总金额（本机 matplotlib 3.11.2 生成）</figcaption></figure>
-<figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_ex1_weiyi_week.png" alt="图 9-3　第 20 题：卫衣各周订购总金额" loading="lazy"><figcaption>图 9-3　第 20 题：卫衣各周订购总金额</figcaption></figure>
+<figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_ex1_week5.png" alt="图 9-2　第 19 题：第 5 周各商品订购总金额（本机 matplotlib 3.11.2 生成）" loading="eager" decoding="async"><figcaption>图 9-2　第 19 题：第 5 周各商品订购总金额（本机 matplotlib 3.11.2 生成）</figcaption></figure>
+<figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_ex1_weiyi_week.png" alt="图 9-3　第 20 题：卫衣各周订购总金额" loading="eager" decoding="async"><figcaption>图 9-3　第 20 题：卫衣各周订购总金额</figcaption></figure>
 </div>
 
 <h3 id="c2-6">2.6 讲评要点（7 条）</h3>
@@ -1611,7 +1615,7 @@ plt.savefig('围巾每日订购数量.png', dpi=150)
 
 df.to_excel('订单结果.xlsx', index=False)                                          # 10</pre>
   </div>
-<figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_ex2_scarf_daily.png" alt="图 9-4　第 9 题：围巾每日订购数量（本机 matplotlib 3.11.2 生成）" loading="lazy"><figcaption>图 9-4　第 9 题：围巾每日订购数量（本机 matplotlib 3.11.2 生成）</figcaption></figure>
+<figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_ex2_scarf_daily.png" alt="图 9-4　第 9 题：围巾每日订购数量（本机 matplotlib 3.11.2 生成）" loading="eager" decoding="async"><figcaption>图 9-4　第 9 题：围巾每日订购数量（本机 matplotlib 3.11.2 生成）</figcaption></figure>
 
 <h3 id="c3-2">3.2 讲评要点（4 条）</h3>
 <ul>
@@ -1759,7 +1763,7 @@ plt.title('B组各季度产量')
 plt.ylabel('产量（万吨）')
 plt.xlabel('季度')
 plt.grid(alpha=0.3)
-plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_line_b.png" alt="图 9-6　例 9-1 实跑结果：B 组各季度产量折线图" loading="lazy"><figcaption>图 9-6　例 9-1 实跑结果：B 组各季度产量折线图</figcaption></figure></div></div><p><b>例 9-2</b> 多系列：三组一起画，用列名做图例。</p><div class="demo static">
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）<span class="fig-load"> · 图片加载中…</span></div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_line_b.png" alt="图 9-6　例 9-1 实跑结果：B 组各季度产量折线图" loading="eager" decoding="async"><figcaption>图 9-6　例 9-1 实跑结果：B 组各季度产量折线图</figcaption></figure></div></div><p><b>例 9-2</b> 多系列：三组一起画，用列名做图例。</p><div class="demo static">
     <div class="demo-head"><span class="demo-title">例 9-2　多系列折线图 + 图例</span><div class="demo-actions"><button class="btn btn-run btn-fig" type="button">▶ 运行看结果</button><button class="btn btn-copy" type="button">复制代码</button></div></div><pre class="code">import pandas as pd
 import matplotlib.pyplot as plt
 
@@ -1773,7 +1777,7 @@ plt.legend()                          # 显示图例
 plt.title('三个组各季度产量比较图')
 plt.ylabel('产量（万吨）')
 plt.grid(alpha=0.3)
-plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_line3.png" alt="图 9-7　例 9-2 实跑结果：三组产量对比折线图（带图例）" loading="lazy"><figcaption>图 9-7　例 9-2 实跑结果：三组产量对比折线图（带图例）</figcaption></figure></div></div><div class="demo" data-demo="v9-line-data">
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）<span class="fig-load"> · 图片加载中…</span></div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_line3.png" alt="图 9-7　例 9-2 实跑结果：三组产量对比折线图（带图例）" loading="eager" decoding="async"><figcaption>图 9-7　例 9-2 实跑结果：三组产量对比折线图（带图例）</figcaption></figure></div></div><div class="demo" data-demo="v9-line-data">
     <div class="demo-head">
       <span class="demo-title">先算清楚要画的值：B 组最高/最低在哪</span>
       <div class="demo-actions"><button class="btn btn-run" type="button">▶ 运行</button><button class="btn btn-copy" type="button">复制代码</button></div>
@@ -1821,7 +1825,7 @@ ax2.set_title('条形图：B组各季度产量')
 ax2.set_xlabel('产量（万吨）')
 for y, w in zip(data.index, data.values):
     ax2.text(w, y, w, va='center')
-plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_bar.png" alt="图 9-8　例 9-3 实跑结果：同一组数据的柱形图（左）与条形图（右）" loading="lazy"><figcaption>图 9-8　例 9-3 实跑结果：同一组数据的柱形图（左）与条形图（右）</figcaption></figure></div></div><div class="demo" data-demo="v9-bar-data">
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）<span class="fig-load"> · 图片加载中…</span></div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_bar.png" alt="图 9-8　例 9-3 实跑结果：同一组数据的柱形图（左）与条形图（右）" loading="eager" decoding="async"><figcaption>图 9-8　例 9-3 实跑结果：同一组数据的柱形图（左）与条形图（右）</figcaption></figure></div></div><div class="demo" data-demo="v9-bar-data">
     <div class="demo-head">
       <span class="demo-title">画柱形前先准备：每根柱的高度与合计</span>
       <div class="demo-actions"><button class="btn btn-run" type="button">▶ 运行</button><button class="btn btn-copy" type="button">复制代码</button></div>
@@ -1857,7 +1861,7 @@ data = df.sum(axis=0)                 # 每组四个季度合计
 plt.figure()
 plt.pie(data, explode=(0, 0, 0.075), labels=data.index, autopct='%0.0f%%')
 plt.title('各组总产量比例图', fontdict={'fontsize': 16, 'color': 'red'})
-plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_pie.png" alt="图 9-9　例 9-4 实跑结果：三组总产量占比饼图" loading="lazy"><figcaption>图 9-9　例 9-4 实跑结果：三组总产量占比饼图</figcaption></figure></div></div><div class="demo" data-demo="v9-pie-data">
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）<span class="fig-load"> · 图片加载中…</span></div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_pie.png" alt="图 9-9　例 9-4 实跑结果：三组总产量占比饼图" loading="eager" decoding="async"><figcaption>图 9-9　例 9-4 实跑结果：三组总产量占比饼图</figcaption></figure></div></div><div class="demo" data-demo="v9-pie-data">
     <div class="demo-head">
       <span class="demo-title">饼图前先把「合计」和「百分比」算清楚</span>
       <div class="demo-actions"><button class="btn btn-run" type="button">▶ 运行</button><button class="btn btn-copy" type="button">复制代码</button></div>
@@ -1902,7 +1906,7 @@ plt.xticks(range(1, data.size + 1))
 min_y = np.min(data)
 pos_x = np.argmin(data)
 plt.text(pos_x + 1, min_y, str(min_y) + '（最低）', color='red')
-plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_scatter.png" alt="图 9-10　例 9-5 实跑结果：学生成绩散点图（红字标出最低分）" loading="lazy"><figcaption>图 9-10　例 9-5 实跑结果：学生成绩散点图（红字标出最低分）</figcaption></figure></div></div><div class="demo" data-demo="v9-scatter-data">
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）<span class="fig-load"> · 图片加载中…</span></div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_scatter.png" alt="图 9-10　例 9-5 实跑结果：学生成绩散点图（红字标出最低分）" loading="eager" decoding="async"><figcaption>图 9-10　例 9-5 实跑结果：学生成绩散点图（红字标出最低分）</figcaption></figure></div></div><div class="demo" data-demo="v9-scatter-data">
     <div class="demo-head">
       <span class="demo-title">画散点前先看：最低分、最高分、平均分</span>
       <div class="demo-actions"><button class="btn btn-run" type="button">▶ 运行</button><button class="btn btn-copy" type="button">复制代码</button></div>
@@ -1937,7 +1941,7 @@ plt.title('各分数段的人数统计图')
 plt.ylabel('人数')
 for i, n in enumerate(nums):
     plt.text(bins[i], n, int(n))
-plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_hist.png" alt="图 9-11　例 9-6 实跑结果：成绩直方图（每段人数标在柱顶）" loading="lazy"><figcaption>图 9-11　例 9-6 实跑结果：成绩直方图（每段人数标在柱顶）</figcaption></figure></div></div><div class="demo" data-demo="v9-hist-data">
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）<span class="fig-load"> · 图片加载中…</span></div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_hist.png" alt="图 9-11　例 9-6 实跑结果：成绩直方图（每段人数标在柱顶）" loading="eager" decoding="async"><figcaption>图 9-11　例 9-6 实跑结果：成绩直方图（每段人数标在柱顶）</figcaption></figure></div></div><div class="demo" data-demo="v9-hist-data">
     <div class="demo-head">
       <span class="demo-title">先算每个分数段有几个人（直方图的数）</span>
       <div class="demo-actions"><button class="btn btn-run" type="button">▶ 运行</button><button class="btn btn-copy" type="button">复制代码</button></div>
@@ -2003,7 +2007,7 @@ df = pd.read_csv('产量.csv', index_col=0, encoding='gbk')
 df['B组'].plot()
 plt.title('B组各季度产量')
 plt.ylabel('产量（万吨）')
-plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_pandas_line.png" alt="图 9-12　例 9-7 实跑结果：一行 plot 得到的折线图" loading="lazy"><figcaption>图 9-12　例 9-7 实跑结果：一行 plot 得到的折线图</figcaption></figure></div></div><div class="demo static">
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）<span class="fig-load"> · 图片加载中…</span></div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_pandas_line.png" alt="图 9-12　例 9-7 实跑结果：一行 plot 得到的折线图" loading="eager" decoding="async"><figcaption>图 9-12　例 9-7 实跑结果：一行 plot 得到的折线图</figcaption></figure></div></div><div class="demo static">
     <div class="demo-head"><span class="demo-title">例 9-8　多列柱状（df.plot.bar()）</span><div class="demo-actions"><button class="btn btn-run btn-fig" type="button">▶ 运行看结果</button><button class="btn btn-copy" type="button">复制代码</button></div></div><pre class="code">import pandas as pd
 import matplotlib.pyplot as plt
 
@@ -2014,7 +2018,7 @@ df.plot.bar()
 plt.title('三个组各季度产量比较图')
 plt.ylabel('产量（万吨）')
 plt.xticks(rotation=20)
-plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_pandas_bar.png" alt="图 9-13　例 9-8 实跑结果：三组 × 四季度的分组柱状图" loading="lazy"><figcaption>图 9-13　例 9-8 实跑结果：三组 × 四季度的分组柱状图</figcaption></figure></div></div><h3 id="c6-3">9.3.3 条形图与饼图：先聚合，再画</h3><div class="demo static">
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）<span class="fig-load"> · 图片加载中…</span></div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_pandas_bar.png" alt="图 9-13　例 9-8 实跑结果：三组 × 四季度的分组柱状图" loading="eager" decoding="async"><figcaption>图 9-13　例 9-8 实跑结果：三组 × 四季度的分组柱状图</figcaption></figure></div></div><h3 id="c6-3">9.3.3 条形图与饼图：先聚合，再画</h3><div class="demo static">
     <div class="demo-head"><span class="demo-title">例 9-10　各商品订购总数量（groupby + sort + barh）</span><div class="demo-actions"><button class="btn btn-run btn-fig" type="button">▶ 运行看结果</button><button class="btn btn-copy" type="button">复制代码</button></div></div><pre class="code">import pandas as pd
 import matplotlib.pyplot as plt
 
@@ -2025,7 +2029,7 @@ df2 = df2.sort_values(by='数量')          # 条形图按大小排序更好读
 
 df2['数量'].plot(kind='barh')
 plt.title('商品订购总数量比较图')
-plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_barh_goods.png" alt="图 9-14　例 9-10 实跑结果：商品订购总数量条形图" loading="lazy"><figcaption>图 9-14　例 9-10 实跑结果：商品订购总数量条形图</figcaption></figure></div></div><div class="demo static">
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）<span class="fig-load"> · 图片加载中…</span></div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_barh_goods.png" alt="图 9-14　例 9-10 实跑结果：商品订购总数量条形图" loading="eager" decoding="async"><figcaption>图 9-14　例 9-10 实跑结果：商品订购总数量条形图</figcaption></figure></div></div><div class="demo static">
     <div class="demo-head"><span class="demo-title">例 9-13　各商品订购总数量占比（plot.pie）</span><div class="demo-actions"><button class="btn btn-run btn-fig" type="button">▶ 运行看结果</button><button class="btn btn-copy" type="button">复制代码</button></div></div><pre class="code">import pandas as pd
 import matplotlib.pyplot as plt
 
@@ -2037,7 +2041,7 @@ df2 = df2.sort_values(by='数量', ascending=False)
 df2['数量'].plot.pie(autopct='%0.0f%%')
 plt.title('各商品的订购总数量比例图')
 plt.ylabel('')
-plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_pie_goods.png" alt="图 9-15　例 9-13 实跑结果：商品订购总数量占比饼图" loading="lazy"><figcaption>图 9-15　例 9-13 实跑结果：商品订购总数量占比饼图</figcaption></figure></div></div><div class="demo" data-demo="v9-goods-total">
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）<span class="fig-load"> · 图片加载中…</span></div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_pie_goods.png" alt="图 9-15　例 9-13 实跑结果：商品订购总数量占比饼图" loading="eager" decoding="async"><figcaption>图 9-15　例 9-13 实跑结果：商品订购总数量占比饼图</figcaption></figure></div></div><div class="demo" data-demo="v9-goods-total">
     <div class="demo-head">
       <span class="demo-title">12 行精简订单：先 groupby 再画图的那张表</span>
       <div class="demo-actions"><button class="btn btn-run" type="button">▶ 运行</button><button class="btn btn-copy" type="button">复制代码</button></div>
@@ -2086,7 +2090,7 @@ bins = [0, 20, 40, 60, 80, 100]
 df2['数量'].plot.hist(bins=bins)
 plt.title('围巾每日订购数量的直方图')
 plt.ylabel('频数')
-plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_hist_scarf.png" alt="图 9-16　例 9-12 实跑结果：围巾每日数量直方图" loading="lazy"><figcaption>图 9-16　例 9-12 实跑结果：围巾每日数量直方图</figcaption></figure></div></div><div class="demo static">
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）<span class="fig-load"> · 图片加载中…</span></div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_hist_scarf.png" alt="图 9-16　例 9-12 实跑结果：围巾每日数量直方图" loading="eager" decoding="async"><figcaption>图 9-16　例 9-12 实跑结果：围巾每日数量直方图</figcaption></figure></div></div><div class="demo static">
     <div class="demo-head"><span class="demo-title">例 9-9　单列箱线图（df['B组'].plot.box()）</span><div class="demo-actions"><button class="btn btn-run btn-fig" type="button">▶ 运行看结果</button><button class="btn btn-copy" type="button">复制代码</button></div></div><pre class="code">import pandas as pd
 import matplotlib.pyplot as plt
 
@@ -2095,7 +2099,7 @@ df = pd.read_csv('产量.csv', index_col=0, encoding='gbk')
 
 df['B组'].plot.box()
 plt.title('B组各季度产量箱线图')
-plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_pandas_box.png" alt="图 9-17　例 9-9 实跑结果：B 组产量箱线图" loading="lazy"><figcaption>图 9-17　例 9-9 实跑结果：B 组产量箱线图</figcaption></figure></div></div><div class="demo" data-demo="v9-scarf-counts">
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）<span class="fig-load"> · 图片加载中…</span></div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_pandas_box.png" alt="图 9-17　例 9-9 实跑结果：B 组产量箱线图" loading="eager" decoding="async"><figcaption>图 9-17　例 9-9 实跑结果：B 组产量箱线图</figcaption></figure></div></div><div class="demo" data-demo="v9-scarf-counts">
     <div class="demo-head">
       <span class="demo-title">围巾 21 个有订单的日期：先描述统计，再直方图分箱</span>
       <div class="demo-actions"><button class="btn btn-run" type="button">▶ 运行</button><button class="btn btn-copy" type="button">复制代码</button></div>
@@ -2131,7 +2135,7 @@ df2 = df.pivot_table(values='数量', index='周次', columns='商品名称', ag
 df2.plot(kind='bar')
 plt.title('每周各种商品的订购总数量比较图')
 plt.legend(ncol=2)
-plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_bar_week_goods.png" alt="图 9-18　例 9-11 实跑结果：周次 × 商品的分组柱状图" loading="lazy"><figcaption>图 9-18　例 9-11 实跑结果：周次 × 商品的分组柱状图</figcaption></figure></div></div><div class="key"><strong>一句话记住</strong>：Pandas 绘图口诀：<b>先 groupby/pivot 得到「行是类别、列是系列」的表，再一行 plot(kind=…)</b>；饼图前记得 drop 掉 margins 的 All。</div><div class="sumline">✅ <b>本节小结</b>：Pandas 绘图省掉大量 Matplotlib 细节，但前提是数据表结构对：<b>索引 = x，列 = 系列</b>；聚合/透视后的结果直接 plot 就是想要的图。</div>
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）<span class="fig-load"> · 图片加载中…</span></div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_bar_week_goods.png" alt="图 9-18　例 9-11 实跑结果：周次 × 商品的分组柱状图" loading="eager" decoding="async"><figcaption>图 9-18　例 9-11 实跑结果：周次 × 商品的分组柱状图</figcaption></figure></div></div><div class="key"><strong>一句话记住</strong>：Pandas 绘图口诀：<b>先 groupby/pivot 得到「行是类别、列是系列」的表，再一行 plot(kind=…)</b>；饼图前记得 drop 掉 margins 的 All。</div><div class="sumline">✅ <b>本节小结</b>：Pandas 绘图省掉大量 Matplotlib 细节，但前提是数据表结构对：<b>索引 = x，列 = 系列</b>；聚合/透视后的结果直接 plot 就是想要的图。</div>
 </section>
 <section id="c7">
   <div class="sec-head">
@@ -2151,7 +2155,7 @@ plt.title('2月份每日订购金额变化图')
 vals = df2['金额']
 plt.text(vals.idxmin(), vals.min(), str(round(vals.min(), 2)), color='m')
 plt.text(vals.idxmax(), vals.max(), str(round(vals.max(), 2)), color='r')
-plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_line_daily.png" alt="图 9-19　例 9-14 实跑结果：2 月每日订购金额折线（标出最低/最高）" loading="lazy"><figcaption>图 9-19　例 9-14 实跑结果：2 月每日订购金额折线（标出最低/最高）</figcaption></figure></div></div><div class="demo" data-demo="v9-daily-amount">
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）<span class="fig-load"> · 图片加载中…</span></div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_line_daily.png" alt="图 9-19　例 9-14 实跑结果：2 月每日订购金额折线（标出最低/最高）" loading="eager" decoding="async"><figcaption>图 9-19　例 9-14 实跑结果：2 月每日订购金额折线（标出最低/最高）</figcaption></figure></div></div><div class="demo" data-demo="v9-daily-amount">
     <div class="demo-head">
       <span class="demo-title">先算：2 月每日金额的合计、最高、最低、平均</span>
       <div class="demo-actions"><button class="btn btn-run" type="button">▶ 运行</button><button class="btn btn-copy" type="button">复制代码</button></div>
@@ -2188,7 +2192,7 @@ df2 = df.pivot_table(values='数量', index='订单日期', columns='商品名�
 df2.plot.scatter(x='订单日期', y='运动服')
 plt.xticks(rotation=45, fontsize=8)
 plt.title('运动服的每日订购数量变化图')
-plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_scatter_daily.png" alt="图 9-20　例 9-15 实跑结果：运动服每日订购数量散点" loading="lazy"><figcaption>图 9-20　例 9-15 实跑结果：运动服每日订购数量散点</figcaption></figure></div></div><div class="note">时间做 x 轴时<b>用散点而不是折线</b>：同一天可能有多笔（聚合后一天一个点），散点能看清分布，没订单的日子是 0 而不是断线。</div><h3 id="c7-3">9.4.3 两个商品数量的关系：T恤 × 运动服（例 9-16）</h3><div class="demo static">
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）<span class="fig-load"> · 图片加载中…</span></div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_scatter_daily.png" alt="图 9-20　例 9-15 实跑结果：运动服每日订购数量散点" loading="eager" decoding="async"><figcaption>图 9-20　例 9-15 实跑结果：运动服每日订购数量散点</figcaption></figure></div></div><div class="note">时间做 x 轴时<b>用散点而不是折线</b>：同一天可能有多笔（聚合后一天一个点），散点能看清分布，没订单的日子是 0 而不是断线。</div><h3 id="c7-3">9.4.3 两个商品数量的关系：T恤 × 运动服（例 9-16）</h3><div class="demo static">
     <div class="demo-head"><span class="demo-title">例 9-16　两列散点看相关关系</span><div class="demo-actions"><button class="btn btn-run btn-fig" type="button">▶ 运行看结果</button><button class="btn btn-copy" type="button">复制代码</button></div></div><pre class="code">import pandas as pd
 import matplotlib.pyplot as plt
 
@@ -2199,7 +2203,7 @@ df2 = df.pivot_table(values='数量', index='订单日期', columns='商品名�
 
 df2.plot.scatter(x='T恤', y='运动服')
 plt.title('T恤和运动服的每日订购数量关系图')
-plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_scatter_t_scarf.png" alt="图 9-21　例 9-16 实跑结果：T恤与运动服每日数量散点" loading="lazy"><figcaption>图 9-21　例 9-16 实跑结果：T恤与运动服每日数量散点</figcaption></figure></div></div><div class="demo" data-demo="v9-corr">
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）<span class="fig-load"> · 图片加载中…</span></div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_scatter_t_scarf.png" alt="图 9-21　例 9-16 实跑结果：T恤与运动服每日数量散点" loading="eager" decoding="async"><figcaption>图 9-21　例 9-16 实跑结果：T恤与运动服每日数量散点</figcaption></figure></div></div><div class="demo" data-demo="v9-corr">
     <div class="demo-head">
       <span class="demo-title">散点之外再算一个相关系数（辅助判断）</span>
       <div class="demo-actions"><button class="btn btn-run" type="button">▶ 运行</button><button class="btn btn-copy" type="button">复制代码</button></div>
@@ -2227,7 +2231,7 @@ df2 = df.groupby('订单日期').agg({'金额': 'sum', '数量': 'sum'}).reset_i
 
 df2.plot.scatter(x='订单日期', y='金额', s=df2['数量'] * 2, c='g', alpha=0.5)
 plt.title('每日订购金额和订购数量变化图')
-plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_bubble.png" alt="图 9-22　例 9-17 实跑结果：气泡大小表示当日订购数量" loading="lazy"><figcaption>图 9-22　例 9-17 实跑结果：气泡大小表示当日订购数量</figcaption></figure></div></div><div class="note">气泡图的 <code class="inline">s</code> 是面积不是半径，数值差一个数量级时可以乘系数调整；气泡别太密，必要时加 <code class="inline">alpha</code>。</div><h3 id="c7-5">9.4.5 箱线图：各商品订单金额分布（例 9-18）</h3><div class="demo static">
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）<span class="fig-load"> · 图片加载中…</span></div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_bubble.png" alt="图 9-22　例 9-17 实跑结果：气泡大小表示当日订购数量" loading="eager" decoding="async"><figcaption>图 9-22　例 9-17 实跑结果：气泡大小表示当日订购数量</figcaption></figure></div></div><div class="note">气泡图的 <code class="inline">s</code> 是面积不是半径，数值差一个数量级时可以乘系数调整；气泡别太密，必要时加 <code class="inline">alpha</code>。</div><h3 id="c7-5">9.4.5 箱线图：各商品订单金额分布（例 9-18）</h3><div class="demo static">
     <div class="demo-head"><span class="demo-title">例 9-18　boxplot 按商品分组看金额分布（已修正课件注释 bug）</span><div class="demo-actions"><button class="btn btn-run btn-fig" type="button">▶ 运行看结果</button><button class="btn btn-copy" type="button">复制代码</button></div></div><pre class="code">import pandas as pd
 import matplotlib.pyplot as plt
 
@@ -2238,7 +2242,7 @@ df.boxplot(column='金额', by='商品名称')
 fig = plt.gcf()
 fig.suptitle('')                       # 去掉 pandas 自动加的副标题
 plt.title('商品订单金额分布图')          # 课件原注释把这行吞掉了，这里修正
-plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_box_amount.png" alt="图 9-23　例 9-18 实跑结果：各商品订单金额箱线图" loading="lazy"><figcaption>图 9-23　例 9-18 实跑结果：各商品订单金额箱线图</figcaption></figure></div></div><div class="note">箱线图读法：箱体上下边是 Q3/Q1，中间线是中位数，须线外是离群点。<b>运动服金额分布最宽、围巾最集中</b>——这类结论要靠图 + 数据一起讲。</div><h3 id="c7-6">9.4.6 收口：从图到结论的三句话</h3><div class="grid2"><div class="cell"><h4>图要回答问题</h4><p>每张图先写一句话结论（谁最高、哪天最低、有没有关系），再想「这张图能不能支撑这句话」。</p></div><div class="cell"><h4>看分布再下结论</h4><p>均值相同不代表分布相同：箱线图/直方图能看出偏态与离群点，别只报平均数。</p></div></div><div class="sumline">✅ <b>本节小结</b>：应用案例的套路：<b>业务问题 → groupby/pivot 得到表 → 选图 → 标注关键点 → 用一两句话解读</b>；图表是为结论服务的，不是为炫技。</div>
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）<span class="fig-load"> · 图片加载中…</span></div><figure class="figure"><img src="assets/python-bigdata-2026/lesson9/figs/fig_vis_box_amount.png" alt="图 9-23　例 9-18 实跑结果：各商品订单金额箱线图" loading="eager" decoding="async"><figcaption>图 9-23　例 9-18 实跑结果：各商品订单金额箱线图</figcaption></figure></div></div><div class="note">箱线图读法：箱体上下边是 Q3/Q1，中间线是中位数，须线外是离群点。<b>运动服金额分布最宽、围巾最集中</b>——这类结论要靠图 + 数据一起讲。</div><h3 id="c7-6">9.4.6 收口：从图到结论的三句话</h3><div class="grid2"><div class="cell"><h4>图要回答问题</h4><p>每张图先写一句话结论（谁最高、哪天最低、有没有关系），再想「这张图能不能支撑这句话」。</p></div><div class="cell"><h4>看分布再下结论</h4><p>均值相同不代表分布相同：箱线图/直方图能看出偏态与离群点，别只报平均数。</p></div></div><div class="sumline">✅ <b>本节小结</b>：应用案例的套路：<b>业务问题 → groupby/pivot 得到表 → 选图 → 标注关键点 → 用一两句话解读</b>；图表是为结论服务的，不是为炫技。</div>
 </section>
 <section id="download">
   <div class="sec-head">
@@ -2349,7 +2353,9 @@ plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结�
 
 <button id="toTop" title="回到顶部" aria-label="回到顶部">↑</button>
 
+<noscript><div class="js-warn">本页的动画、代码演示与交互面板需要 JavaScript。请在浏览器设置里允许 JavaScript，或改用 Chrome / Edge 打开本页。</div></noscript>
 <script>
+document.documentElement.setAttribute('data-js', 'ok');
 /* ===== 复制代码 / 运行（结果默认隐藏，点了才显示） ===== */
 document.addEventListener('DOMContentLoaded', function () {
   document.querySelectorAll('.btn-copy').forEach(function (btn) {
@@ -4083,21 +4089,46 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 
 
-/* ===== 绘图示例：点「运行看结果」再展开实测图 ===== */
+/* ===== 绘图示例：点「运行看结果」再展开实测图（图片页面加载后即预取） ===== */
 document.addEventListener('DOMContentLoaded', function () {
+  function markReady(box) {
+    if (!box) return;
+    var img = box.querySelector('.fig-out img');
+    if (img && img.complete && img.naturalWidth > 0) box.classList.add('fig-ready');
+  }
+  function prefetch(img) {
+    if (!img) return;
+    img.loading = 'eager';
+    if (img.complete) { markReady(img.closest('.demo')); return; }
+    img.addEventListener('load', function () { markReady(img.closest('.demo')); });
+    if (img.decode) { img.decode().then(function () { markReady(img.closest('.demo')); }).catch(function () {}); }
+  }
+  window.addEventListener('load', function () {
+    document.querySelectorAll('.demo.static .fig-out img').forEach(prefetch);
+  });
   document.querySelectorAll('.btn-fig').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var box = btn.closest('.demo');
       if (!box) return;
       box.classList.add('shown');
       btn.textContent = '✓ 已显示运行结果';
-      var img = box.querySelector('.fig-out img');
-      if (img) {
-        img.loading = 'eager';
-        if (img.decode) { img.decode().catch(function () {}); }
-      }
+      prefetch(box.querySelector('.fig-out img'));
+      markReady(box);
     });
   });
+});
+</script>
+
+<script>
+/* 交互脚本没跑起来时的兜底提示（常见原因：浏览器缓存了旧版本） */
+document.addEventListener('DOMContentLoaded', function () {
+  setTimeout(function () {
+    if (document.documentElement.getAttribute('data-js') === 'ok') return;
+    var bar = document.createElement('div');
+    bar.className = 'js-warn';
+    bar.innerHTML = '本页的脚本没有成功运行，动画与演示暂时点不动。请按 <b>Ctrl + F5</b> 强制刷新；如果仍然无效，请用 Chrome 或 Edge 打开本页。';
+    document.body.insertBefore(bar, document.body.firstChild);
+  }, 1200);
 });
 </script>
 </body>
