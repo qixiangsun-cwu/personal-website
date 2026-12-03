@@ -727,7 +727,7 @@ tr.grp td{background:var(--green-soft) !important;color:#215c26;}
 
   <div class="warn"><strong>先记住四句话</strong>：① 一切从“带标签”开始——<code class="inline">Series</code> 是带标签的一列，<code class="inline">DataFrame</code> 是带标签的表（<code class="inline">index</code> 行标签 + <code class="inline">columns</code> 列标签）；② 取数据先想清楚“<strong>按标签还是按位置</strong>”——<code class="inline">loc</code> 看名字、<code class="inline">iloc</code> 看座号，条件筛选用布尔索引；③ 分析四板斧：<strong>筛选 → 分组（groupby）→ 汇总（agg）→ 透视（pivot_table）</strong>；④ 数据不干净、分析全白搭：缺失 / 重复 / 异常值先处理，导出时记得 <code class="inline">index=False</code>。</div>
 
-  <div class="danger"><strong>最容易栽的六个坑</strong>：① pandas 3 里 <code class="inline">freq='M'</code> 已被删除（改 <code class="inline">'ME'</code> 月末 / <code class="inline">'MS'</code> 月初），照抄旧教材会直接报 <code class="inline">ValueError</code>；② 多条件查询 <strong>每个条件都要加括号</strong>，<code class="inline">df[(a &gt; 1) &amp; (b &lt; 2)]</code>，少括号会报错；③ <code class="inline">dropna(inplace=True)</code> 的返回值是 <code class="inline">None</code>，别写 <code class="inline">df = df.dropna(inplace=True)</code>；④ 链式赋值 <code class="inline">df[df.x &gt; 1]['y'] = 0</code> 在 pandas 3 的写时复制下<strong>不生效</strong>，要用 <code class="inline">df.loc[条件, 'y'] = 0</code>；⑤ <code class="inline">pivot_table</code> 默认聚合是 <strong>mean 不是 sum</strong>，要 <code class="inline">aggfunc='sum'</code> 就写明；⑥ <code class="inline">merge</code> 时右表连接键有重复会让行数<strong>膨胀</strong>，连接后一定核对行数。</div>
+  <div class="danger"><strong>最容易出错的六个点</strong>：① pandas 3 里 <code class="inline">freq='M'</code> 已被删除（改 <code class="inline">'ME'</code> 月末 / <code class="inline">'MS'</code> 月初），照抄旧教材会直接报 <code class="inline">ValueError</code>；② 多条件查询 <strong>每个条件都要加括号</strong>，<code class="inline">df[(a &gt; 1) &amp; (b &lt; 2)]</code>，少括号会报错；③ <code class="inline">dropna(inplace=True)</code> 的返回值是 <code class="inline">None</code>，别写 <code class="inline">df = df.dropna(inplace=True)</code>；④ 链式赋值 <code class="inline">df[df.x &gt; 1]['y'] = 0</code> 在 pandas 3 的写时复制下<strong>不生效</strong>，要用 <code class="inline">df.loc[条件, 'y'] = 0</code>；⑤ <code class="inline">pivot_table</code> 默认聚合是 <strong>mean 不是 sum</strong>，要 <code class="inline">aggfunc='sum'</code> 就写明；⑥ <code class="inline">merge</code> 时右表连接键有重复会让行数<strong>膨胀</strong>，连接后一定核对行数。</div>
 </section>
 
 <!-- ===== 模块一：Pandas 入门与 Series ===== -->
@@ -1114,7 +1114,7 @@ dtype: int64
 </pre></div>
   </div>
 
-  <p>切片这里有个容易踩的坑，必须记清楚：<strong>用标签切片时终点是包含的，用位置切片时终点不包含</strong>。上面 <code class="inline">s['数学':'英语']</code> 取到了数学和英语两门；如果写成 <code class="inline">s.iloc[1:3]</code>，也会得到数学和英语两门，但规则不同（位置 1 和 2）。两者碰巧结果一样，只是因为标签顺序刚好和位置顺序一致。把索引顺序打乱，结果就会分家——这也是为什么一定要分清“标签”和“位置”。</p>
+  <p>切片这里有个容易犯的错误，必须记清楚：<strong>用标签切片时终点是包含的，用位置切片时终点不包含</strong>。上面 <code class="inline">s['数学':'英语']</code> 取到了数学和英语两门；如果写成 <code class="inline">s.iloc[1:3]</code>，也会得到数学和英语两门，但规则不同（位置 1 和 2）。两者碰巧结果一样，只是因为标签顺序刚好和位置顺序一致。把索引顺序打乱，结果就会分家——这也是为什么一定要分清“标签”和“位置”。</p>
 
   <p>布尔筛选是数据分析里用得最多的取数方式：先做一次比较，得到一排 True/False，再把这排 True/False 当筛子丢进方括号。下一段代码演示，注意 <code class="inline">s >= 85</code> 的结果本身也是一个 Series，只是值全变成了 True/False。</p>
 
@@ -1182,7 +1182,7 @@ drop 之后还在不在： False | True
 </pre></div>
   </div>
 
-  <div class="warn"><strong>三个高频坑</strong>：① 按位置取值必须写 <code class="inline">s.iloc[1]</code>，Pandas 3 里写 <code class="inline">s[1]</code> 会直接 <code class="inline">KeyError</code>；② 标签切片 <code class="inline">s['数学':'英语']</code> <strong>含终点</strong>，而位置切片 <code class="inline">s.iloc[1:3]</code> <strong>不含终点</strong>；③ <code class="inline">drop()</code> 默认返回新 Series，原 Series 不会被改动——想真正删掉得把结果重新赋给 <code class="inline">s</code>。</div>
+  <div class="warn"><strong>三个高频易错点</strong>：① 按位置取值必须写 <code class="inline">s.iloc[1]</code>，Pandas 3 里写 <code class="inline">s[1]</code> 会直接 <code class="inline">KeyError</code>；② 标签切片 <code class="inline">s['数学':'英语']</code> <strong>含终点</strong>，而位置切片 <code class="inline">s.iloc[1:3]</code> <strong>不含终点</strong>；③ <code class="inline">drop()</code> 默认返回新 Series，原 Series 不会被改动——想真正删掉得把结果重新赋给 <code class="inline">s</code>。</div>
 
   <div class="sumline">✅ <b>本节小结</b>：按标签 <code class="inline">s['数学']</code>、按位置 <code class="inline">s.iloc[1]</code>；标签切片含终点、位置切片不含终点；<code class="inline">s[[标签1, 标签2]]</code> 一次取多个；布尔筛选 <code class="inline">s[s >= 85]</code>；改值/新增直接赋值，<code class="inline">drop()</code> 返回新对象、不改原对象。</div>
 
@@ -2370,7 +2370,7 @@ KeyError: '物理'
 </pre></div>
   </div>
 
-  <p>还有一个更隐蔽的坑：行索引是自定义的（语文、数学……）时，写 <code class="inline">df.loc[0]</code> 想取“第 0 行”是取不到的——因为 <code class="inline">loc</code> 把 0 当成<strong>行标签</strong>去找，而表里没有叫 0 的行。想看第几行，请改用 <code class="inline">iloc</code>。</p>
+  <p>还有一个更隐蔽的易错点：行索引是自定义的（语文、数学……）时，写 <code class="inline">df.loc[0]</code> 想取“第 0 行”是取不到的——因为 <code class="inline">loc</code> 把 0 当成<strong>行标签</strong>去找，而表里没有叫 0 的行。想看第几行，请改用 <code class="inline">iloc</code>。</p>
 
   <div class="demo" data-demo="k3-pos-err" data-expect-error="1">
     <div class="demo-head">
@@ -2410,7 +2410,7 @@ KeyError: 0
     <div class="anim-status"><span class="anim-text"></span><span class="anim-progress"></span></div>
   </div>
 
-  <div class="warn"><strong>loc / iloc 的四个坑</strong>：① <code class="inline">loc</code> 的切片<strong>含终点</strong>，<code class="inline">iloc</code> 的切片<strong>不含终点</strong>；② <code class="inline">loc</code> 找不到标签抛 <code class="inline">KeyError</code>，<code class="inline">iloc</code> 位置越界抛 <code class="inline">IndexError</code>；③ 行索引是自定义标签时，<code class="inline">df.loc[0]</code> 会 <code class="inline">KeyError</code>，取第几行要用 <code class="inline">df.iloc[0]</code>；④ <code class="inline">df[0]</code> 也不是“第 0 行”，而是“列名叫 0 的那一列”，同样会 <code class="inline">KeyError</code>。</div>
+  <div class="warn"><strong>loc / iloc 的四个易错点</strong>：① <code class="inline">loc</code> 的切片<strong>含终点</strong>，<code class="inline">iloc</code> 的切片<strong>不含终点</strong>；② <code class="inline">loc</code> 找不到标签抛 <code class="inline">KeyError</code>，<code class="inline">iloc</code> 位置越界抛 <code class="inline">IndexError</code>；③ 行索引是自定义标签时，<code class="inline">df.loc[0]</code> 会 <code class="inline">KeyError</code>，取第几行要用 <code class="inline">df.iloc[0]</code>；④ <code class="inline">df[0]</code> 也不是“第 0 行”，而是“列名叫 0 的那一列”，同样会 <code class="inline">KeyError</code>。</div>
 
   <div class="sumline">✅ <b>本节小结</b>：<code class="inline">df.loc[行标签, 列标签]</code> 按名字取、<code class="inline">df.iloc[行位置, 列位置]</code> 按位置取；<code class="inline">:</code> 表示全选，列表表示多选；<code class="inline">loc</code> 切片含终点、<code class="inline">iloc</code> 切片不含终点；<strong>loc 看名字，iloc 看座号</strong>。</div>
 
@@ -2757,7 +2757,7 @@ Python    92    75
 </pre></div>
   </div>
 
-  <div class="warn"><strong>改数据的三个坑</strong>：① 加列时 <code class="inline">df['li'] = [...]</code> 的列表<strong>长度必须等于行数</strong>，否则报错；② <code class="inline">drop()</code> 默认<strong>返回新表</strong>，原表不会少一列——想真正删掉要写 <code class="inline">df = df.drop(...)</code>（它也有 <code class="inline">inplace</code> 参数，但本课统一用重新赋值，少用 inplace，避免“忘了返回值”的坑）；③ <strong>不要用链式赋值</strong>，例如 <code class="inline">df[df['wang'] &gt; 80]['zhao'] = 0</code>，在 pandas 3 的写时复制（CoW）机制下这种写法不会生效，正确写法是 <code class="inline">df.loc[df['wang'] &gt; 80, 'zhao'] = 0</code>（第 8.5 节细讲）。</div>
+  <div class="warn"><strong>改数据的三个易错点</strong>：① 加列时 <code class="inline">df['li'] = [...]</code> 的列表<strong>长度必须等于行数</strong>，否则报错；② <code class="inline">drop()</code> 默认<strong>返回新表</strong>，原表不会少一列——想真正删掉要写 <code class="inline">df = df.drop(...)</code>（它也有 <code class="inline">inplace</code> 参数，但本课统一用重新赋值，少用 inplace，避免“忘了返回值”这类错误）；③ <strong>不要用链式赋值</strong>，例如 <code class="inline">df[df['wang'] &gt; 80]['zhao'] = 0</code>，在 pandas 3 的写时复制（CoW）机制下这种写法不会生效，正确写法是 <code class="inline">df.loc[df['wang'] &gt; 80, 'zhao'] = 0</code>（第 8.5 节细讲）。</div>
 
   <div class="sumline">✅ <b>本节小结</b>：改值用 <code class="inline">df.loc[行, 列] = 新值</code>；加列用 <code class="inline">df['新列名'] = 列表</code>（长度必须一致）；<code class="inline">df.T</code> 转置、行列互换；<code class="inline">df.drop(columns=[...])</code> 删列、<code class="inline">df.drop(index=[...])</code> 删行，<strong>默认返回新表</strong>。</div>
 
@@ -3477,7 +3477,7 @@ with tempfile.TemporaryDirectory() as td:
 </pre></div>
   </div>
 
-  <div class="note"><strong>导出的索引，读回来要认得出来</strong>：如果忘了写 <code class="inline">index=False</code>，CSV 第一列会多出 <code class="inline">0,1,2,3</code>，Excel 里则是一列没名字的索引；下次 <code class="inline">read_csv()</code> 读回来，这列会变成名叫 <code class="inline">Unnamed: 0</code> 的普通列。补救办法是读的时候写 <code class="inline">index_col=0</code>，把它认回行索引。<strong>写的时候少一列，读的时候就少一个坑。</strong></div>
+  <div class="note"><strong>导出的索引，读回来要认得出来</strong>：如果忘了写 <code class="inline">index=False</code>，CSV 第一列会多出 <code class="inline">0,1,2,3</code>，Excel 里则是一列没名字的索引；下次 <code class="inline">read_csv()</code> 读回来，这列会变成名叫 <code class="inline">Unnamed: 0</code> 的普通列。补救办法是读的时候写 <code class="inline">index_col=0</code>，把它认回行索引。<strong>写的时候少一列，读的时候就少一个易错点。</strong></div>
 
   <div class="sumline">✅ <b>本节小结</b>：<code class="inline">to_excel()</code> / <code class="inline">to_csv()</code> 与读入函数一一对应；<code class="inline">columns</code> 挑列、<code class="inline">header=False</code> 去表头、<code class="inline">sheet_name</code> 指定工作表，<strong>导出必写 <code class="inline">index=False</code></strong>。</div>
 
@@ -3584,7 +3584,7 @@ with tempfile.TemporaryDirectory() as td:
 
   <div class="warn"><strong>中文乱码的两个方向</strong>：UTF-8 文件用 <code class="inline">encoding='gbk'</code> 读，会读出“锟斤拷”之类的乱码但不报错；GBK 文件用默认 UTF-8 读，通常直接抛 <code class="inline">UnicodeDecodeError</code>。所以<strong>报错比乱码好排查</strong>——看到乱码，反而不容易发现读错了编码。经验法：Windows 上 Excel 另存的 CSV 大概率是 GBK，程序生成的文件默认 UTF-8。</div>
 
-  <div class="sumline">✅ <b>本节小结</b>：导入导出五类坑——<strong>路径、编码、引擎、表头、索引列</strong>。排查口诀：<strong>先看报错类型，再查文件在哪，再对编码，再校表头，最后对导出 shape</strong>。绝对路径能不用就不用。</div>
+  <div class="sumline">✅ <b>本节小结</b>：导入导出五类易错点——<strong>路径、编码、引擎、表头、索引列</strong>。排查口诀：<strong>先看报错类型，再查文件在哪，再对编码，再校表头，最后对导出 shape</strong>。绝对路径能不用就不用。</div>
 
   <div class="vid"><span class="vtag">配套视频</span><a href="https://www.bilibili.com/video/BV1qW4y1a7fU/?p=124" target="_blank" rel="noopener">黑马程序员 · 第 124 集 数据分析案例步骤1-文件读取</a><span class="vmeta">该集是课程配套的数据分析案例总览（JSON 读取方向），本课 Pandas 的导入思路与之相同：先把文件读成表，再谈分析。</span></div>
 </section>
@@ -5433,7 +5433,7 @@ print('行数：', result.shape[0], ' 金额合计：', round(result['金额'].s
     <tr><td>字符串条件查询</td><td><code class="inline">df.query('金额 &gt;= 4000')</code></td><td>写起来像 SQL，列名不用加引号，适合复杂条件</td></tr>
   </table></div>
 
-  <p>现在说这节课<strong>最重要的一个坑</strong>：链式赋值。有些同学想“给金额超过 4000 的订单加一个标记列”，会写成 <code class="inline">df[df['金额'] &gt;= 4000]['标记'] = '大单'</code>。这行代码<strong>不会报错，但也不会生效</strong>——原表里根本不会出现“标记”列。原因是第一个方括号返回的已经是原表的一个<strong>副本</strong>，你对副本加列，原表当然不知道。</p>
+  <p>现在说这节课<strong>最重要的一个易错点</strong>：链式赋值。有些同学想“给金额超过 4000 的订单加一个标记列”，会写成 <code class="inline">df[df['金额'] &gt;= 4000]['标记'] = '大单'</code>。这行代码<strong>不会报错，但也不会生效</strong>——原表里根本不会出现“标记”列。原因是第一个方括号返回的已经是原表的一个<strong>副本</strong>，你对副本加列，原表当然不知道。</p>
 
   <div class="demo" data-demo="k6-cow">
     <div class="demo-head">
@@ -5477,7 +5477,7 @@ print('其余行标记为 NaN：', df['标记'].isnull().sum(), '行')</pre>
 
   <div class="warn"><strong>pandas 3 的写时复制（Copy-on-Write）让链式赋值彻底失效</strong>：<code class="inline">df[条件]['列'] = 值</code> 这种写法，在 pandas 3 里一定会收到 <code class="inline">ChainedAssignmentError</code> 的提示（旧版是 <code class="inline">SettingWithCopyWarning</code>），而且<strong>真的不会改到原表</strong>。正确写法只有一种：<strong>把定位和赋值写进同一个 <code class="inline">loc</code></strong>——<code class="inline">df.loc[条件, '列'] = 值</code>。同理，修改单个格子写 <code class="inline">df.loc[行标签, '列'] = 值</code>，不要 <code class="inline">df['列'][行] = 值</code>。</div>
 
-  <div class="note"><strong><code class="inline">df.列名</code> 和 <code class="inline">df['列名']</code> 的区别</strong>：<code class="inline">df['商品名称']</code> 永远有效；<code class="inline">df.商品名称</code> 只是语法糖，遇到列名带空格、以数字开头、或者和 DataFrame 自带方法同名（比如列名叫 <code class="inline">count</code>、<code class="inline">sum</code>、<code class="inline">mean</code>）就会失效或取到方法本身。<strong>统一写方括号</strong>，少踩一类坑。另外 <code class="inline">df.query()</code> 适合把条件写成字符串，列名里有中文时直接用反引号包住即可，例如 <code class="inline">df.query('`金额` &gt;= 4000')</code>。</div>
+  <div class="note"><strong><code class="inline">df.列名</code> 和 <code class="inline">df['列名']</code> 的区别</strong>：<code class="inline">df['商品名称']</code> 永远有效；<code class="inline">df.商品名称</code> 只是语法糖，遇到列名带空格、以数字开头、或者和 DataFrame 自带方法同名（比如列名叫 <code class="inline">count</code>、<code class="inline">sum</code>、<code class="inline">mean</code>）就会失效或取到方法本身。<strong>统一写方括号</strong>，少犯一类错误。另外 <code class="inline">df.query()</code> 适合把条件写成字符串，列名里有中文时直接用反引号包住即可，例如 <code class="inline">df.query('`金额` &gt;= 4000')</code>。</div>
 
   <div class="sumline">✅ <b>本节小结</b>：查询优先用 <code class="inline">df.loc[行条件, 列]</code> 一步到位；<strong>链式赋值 <code class="inline">df[条件]['列'] = 值</code> 在 pandas 3 的 CoW 下一定不生效</strong>，改数据只认 <code class="inline">df.loc[条件, '列'] = 值</code>；列名统一用方括号访问，属性访问只在列名合法时才是语法糖。</div>
 </section>
@@ -6111,7 +6111,7 @@ T恤    43.0  2592.52
     </tbody>
   </table></div>
 
-  <div class="key"><strong>为什么本页统一 <code class="inline">right=False</code>（左闭右开）</strong>：区间 <code class="inline">[0, 400)</code> 包含 0、不包含 400；下一个是 <code class="inline">[400, 1000)</code>。这样每个数<strong>只属于一个区间、不会重复也不会漏</strong>，而且 0 元这一天能落进第一档。如果按默认的 <code class="inline">right=True</code>（左开右闭）写 <code class="inline">[0, 400]</code>，那么 0 元会被排除在区间外，<code class="inline">cut</code> 直接给 NaN——这是分箱最常见的坑。</div>
+  <div class="key"><strong>为什么本页统一 <code class="inline">right=False</code>（左闭右开）</strong>：区间 <code class="inline">[0, 400)</code> 包含 0、不包含 400；下一个是 <code class="inline">[400, 1000)</code>。这样每个数<strong>只属于一个区间、不会重复也不会漏</strong>，而且 0 元这一天能落进第一档。如果按默认的 <code class="inline">right=True</code>（左开右闭）写 <code class="inline">[0, 400]</code>，那么 0 元会被排除在区间外，<code class="inline">cut</code> 直接给 NaN——这是分箱最常见的易错点。</div>
 
   <div class="figsvg">
     <svg viewBox="0 0 900 440" width="900" height="440" role="img" aria-label="pd.cut 分箱示意图：左边是每日总金额，右边是数轴上的四个左闭右开区间，以及区间开闭对 0 元的影响">
@@ -6318,7 +6318,7 @@ Name: count, dtype: int64
 </pre></div>
   </div>
 
-  <div class="warn"><strong>两个坑</strong>：① <strong>区间没盖住的值会变成 NaN</strong>——如果上界只写 5000，而某天总金额是 5205.20，这一天就会落到所有区间之外，<code class="inline">cut</code> 给 NaN，统计时被 <code class="inline">value_counts()</code> 悄悄丢掉；② <strong>不要用默认的 right=True 还从 0 开始切</strong>——<code class="inline">[0, 400]</code> 是左开右闭，0 元不在区间里，也会变 NaN。最稳的写法是像本页这样：<strong>bins 的首尾把 min 和 max 都包住，并且统一 <code class="inline">right=False</code></strong>。</div>
+  <div class="warn"><strong>两个易错点</strong>：① <strong>区间没盖住的值会变成 NaN</strong>——如果上界只写 5000，而某天总金额是 5205.20，这一天就会落到所有区间之外，<code class="inline">cut</code> 给 NaN，统计时被 <code class="inline">value_counts()</code> 悄悄丢掉；② <strong>不要用默认的 right=True 还从 0 开始切</strong>——<code class="inline">[0, 400]</code> 是左开右闭，0 元不在区间里，也会变 NaN。最稳的写法是像本页这样：<strong>bins 的首尾把 min 和 max 都包住，并且统一 <code class="inline">right=False</code></strong>。</div>
 
   <div class="anim" data-anim="cutbins">
     <div class="anim-head">
@@ -6382,7 +6382,7 @@ print('周期起始日（就是结果的索引）：', week.index.tolist())</pre
 
   <p>结果只有 4 行，是因为 2021-02-01 到 2021-02-28 这 28 天正好切成 4 个 7 天周期：02-01~02-07、02-08~02-14、02-15~02-21、02-22~02-28。索引是每个周期的<strong>起始日</strong>（<code class="inline">label</code> 默认取左端）。这里还能看出重采样和 <code class="inline">pd.cut</code>、groupby 周次的差别：groupby 周次用的是“自然周（ISO 周）”，resample('7D') 用的是“从第一天起每 7 天”，两者重合纯属这份数据凑巧。</p>
 
-  <div class="warn"><strong>pandas 3 的坑：<code class="inline">freq='M'</code> 已经删除了</strong>。旧教材和课件里常见的 <code class="inline">resample('M')</code>、<code class="inline">pd.date_range(freq='M')</code> 在 pandas 3 里会直接抛 <code class="inline">ValueError: Invalid frequency: M ... Please use 'ME' instead</code>。<strong>月末改成 <code class="inline">'ME'</code>、月初用 <code class="inline">'MS'</code></strong>，其他的 <code class="inline">'D'</code>（天）、<code class="inline">'W'</code>（周）、<code class="inline">'h'</code>（小时）、<code class="inline">'7D'</code>（7 天）都不变。下面这段故意不写对，让你看看报错长什么样——考试和作业里遇到 <code class="inline">freq='M'</code> 的旧代码，先把它改成 <code class="inline">'ME'</code>。</div>
+  <div class="warn"><strong>pandas 3 的易错点：<code class="inline">freq='M'</code> 已经删除了</strong>。旧教材和课件里常见的 <code class="inline">resample('M')</code>、<code class="inline">pd.date_range(freq='M')</code> 在 pandas 3 里会直接抛 <code class="inline">ValueError: Invalid frequency: M ... Please use 'ME' instead</code>。<strong>月末改成 <code class="inline">'ME'</code>、月初用 <code class="inline">'MS'</code></strong>，其他的 <code class="inline">'D'</code>（天）、<code class="inline">'W'</code>（周）、<code class="inline">'h'</code>（小时）、<code class="inline">'7D'</code>（7 天）都不变。下面这段故意不写对，让你看看报错长什么样——考试和作业里遇到 <code class="inline">freq='M'</code> 的旧代码，先把它改成 <code class="inline">'ME'</code>。</div>
 
   <div class="demo" data-demo="k7-resample-m">
     <div class="demo-head">
@@ -6409,7 +6409,7 @@ Freq: ME, dtype: int64
 </pre></div>
   </div>
 
-  <p>把这个坑记住，比记住语法更重要：<strong>报错信息本身已经给了答案</strong>——它明说 “Please use 'ME' instead”。pandas 3 把时间频率的别名统一了一遍，'M'（月末）和 'MS'（月初）、'Q'→'QE'、'Y'→'YE' 都改了名。写代码时遇到，按提示改就对了。</p>
+  <p>把这个易错点记住，比记住语法更重要：<strong>报错信息本身已经给了答案</strong>——它明说 “Please use 'ME' instead”。pandas 3 把时间频率的别名统一了一遍，'M'（月末）和 'MS'（月初）、'Q'→'QE'、'Y'→'YE' 都改了名。写代码时遇到，按提示改就对了。</p>
 
   <div class="sumline">✅ <b>本节小结</b>：<code class="inline">resample(rule, on, closed, label)</code> 是<strong>按时间周期分组</strong>，写法和 groupby 一样（先 resample 再 agg）；<code class="inline">'7D'</code> 表示每 7 天、索引默认取周期起始日；<strong>pandas 3 删除了 <code class="inline">freq='M'</code></strong>，月末必须写 <code class="inline">'ME'</code>、月初写 <code class="inline">'MS'</code>。</div>
 
@@ -7633,11 +7633,11 @@ one-hot 之后：一件商品一列，是它填 1、不是填 0
     </div>
   </div>
 
-  <div class="warn"><strong>上机与考试最容易踩的 8 个坑（按出错率排）</strong>：① <code class="inline">inplace=True</code> 之后又去接返回值（得到 None）；② groupby 之后忘了 <code class="inline">reset_index()</code> / <code class="inline">as_index=False</code>，分组键变成索引后没法当列用；③ <code class="inline">pivot_table</code> 不写 <code class="inline">aggfunc</code>，默认是 <strong>'mean'</strong> 不是 sum；④ 多条件查询不加小括号，<code class="inline">&amp;</code> 的优先级高于比较运算符；⑤ <code class="inline">pd.cut</code> 的 bins 没把最大值包住，出现 NaN；⑥ merge 前不查重复键，连接后行数莫名变多；⑦ 以为 <code class="inline">df['列']</code> 总能改值（pandas 3 的 CoW 下要写 <code class="inline">df.loc[条件, '列'] = 值</code>）；⑧ 还在写 <code class="inline">freq='M'</code>——pandas 3 已删除，要写 <code class="inline">'ME'</code>。</div>
+  <div class="warn"><strong>上机与考试最容易出错的 8 个点（按出错率排）</strong>：① <code class="inline">inplace=True</code> 之后又去接返回值（得到 None）；② groupby 之后忘了 <code class="inline">reset_index()</code> / <code class="inline">as_index=False</code>，分组键变成索引后没法当列用；③ <code class="inline">pivot_table</code> 不写 <code class="inline">aggfunc</code>，默认是 <strong>'mean'</strong> 不是 sum；④ 多条件查询不加小括号，<code class="inline">&amp;</code> 的优先级高于比较运算符；⑤ <code class="inline">pd.cut</code> 的 bins 没把最大值包住，出现 NaN；⑥ merge 前不查重复键，连接后行数莫名变多；⑦ 以为 <code class="inline">df['列']</code> 总能改值（pandas 3 的 CoW 下要写 <code class="inline">df.loc[条件, '列'] = 值</code>）；⑧ 还在写 <code class="inline">freq='M'</code>——pandas 3 已删除，要写 <code class="inline">'ME'</code>。</div>
 
   <div class="key"><strong>把这一章压缩成一句话</strong>：Pandas 就是把“带标签的表格”一路加工成“结论”的工具箱——<strong>读进来（导入）→ 洗干净（预处理）→ 挑出来（查询）→ 压下去（聚合 / 分组 / 透视）→ 拼起来（合并 / 连接）→ 交出去（导出 / 可视化）</strong>。每个方法都只是这句话里某个动词的实现，考试考的是“<strong>知道什么时候用哪个动词</strong>”，而不是背 API。</div>
 
-  <div class="sumline">✅ <b>本节小结</b>：本章三条主线——<strong>数据结构</strong>（Series / DataFrame 的三部分）、<strong>预处理与查询</strong>（清洗脏数据后再筛行选列）、<strong>分析与整合</strong>（groupby 分组、pivot_table 透视、concat / merge 拼表）；八个高频坑集中在 inplace、索引、aggfunc 默认值、括号、bins 边界、重复键和 pandas 3 的 <code class="inline">'ME'</code> 上。<strong>数据分析是 AI 的前置工序</strong>，这一章练的就是那道工序。</div>
+  <div class="sumline">✅ <b>本节小结</b>：本章三条主线——<strong>数据结构</strong>（Series / DataFrame 的三部分）、<strong>预处理与查询</strong>（清洗脏数据后再筛行选列）、<strong>分析与整合</strong>（groupby 分组、pivot_table 透视、concat / merge 拼表）；八个高频易错点集中在 inplace、索引、aggfunc 默认值、括号、bins 边界、重复键和 pandas 3 的 <code class="inline">'ME'</code> 上。<strong>数据分析是 AI 的前置工序</strong>，这一章练的就是那道工序。</div>
 
   <div class="vid"><span class="vtag">配套视频</span><a href="https://www.bilibili.com/video/BV1qW4y1a7fU/?p=126" target="_blank" rel="noopener">黑马程序员 · 第 126 集 数据分析案例步骤3-可视化开发</a><span class="vmeta">B站 · 课程配套案例的可视化收尾，本课综合案例的下一步就是它：把透视出来的结果画成图，写进报告</span></div>
 </section>
@@ -7653,7 +7653,7 @@ one-hot 之后：一件商品一列，是它填 1、不是填 0
 
   <div class="inter">
     <h4>演示一：Series 创建与访问</h4>
-    <p>对应 1.2—1.4 节。选一种创建方式、填数据，点按钮同时看到三件事：Series 的 <code class="inline">index → value</code> 结构、<code class="inline">s[标签]</code> 与 <code class="inline">s[位置]</code> 的区别、布尔筛选 <code class="inline">s[s &gt;= 80]</code> 的结果。方式一用列表（默认 0..n-1 索引，此时“标签 1”和“第 2 个位置”恰好重合）；方式二用字典（键直接变成索引）；方式三自己指定标签——<b>一旦自定义 index，<code class="inline">s[1]</code> 就会被当成“标签 1”去找，找不到就报 KeyError，要按位置取必须写 <code class="inline">s.iloc[1]</code></b>。这正是 1.4 节反复强调的坑。</p>
+    <p>对应 1.2—1.4 节。选一种创建方式、填数据，点按钮同时看到三件事：Series 的 <code class="inline">index → value</code> 结构、<code class="inline">s[标签]</code> 与 <code class="inline">s[位置]</code> 的区别、布尔筛选 <code class="inline">s[s &gt;= 80]</code> 的结果。方式一用列表（默认 0..n-1 索引，此时“标签 1”和“第 2 个位置”恰好重合）；方式二用字典（键直接变成索引）；方式三自己指定标签——<b>一旦自定义 index，<code class="inline">s[1]</code> 就会被当成“标签 1”去找，找不到就报 KeyError，要按位置取必须写 <code class="inline">s.iloc[1]</code></b>。这正是 1.4 节反复强调的易错点。</p>
     <div class="inter-row">
       <label>创建方式：<select id="sr-kind">
         <option value="list" selected>列表 pd.Series([...])</option>
@@ -7760,7 +7760,7 @@ one-hot 之后：一件商品一列，是它填 1、不是填 0
 
   <div class="inter">
     <h4>演示七：透视表构造器（pivot_table）</h4>
-    <p>对应 7.7 节。选行（index）、列（columns）、值（values）、聚合函数（aggfunc）以及是否加合计行列（margins），看透视表怎么把长表“摊”成矩阵。三个要点：<b>aggfunc 默认是 'mean'</b>（不写就是求平均，不是求和，最容易踩的坑）；<b>没有数据的格子显示 NaN</b>；<b>默认 dropna=True</b>，整行都是空的行会被整行丢掉（按订单日期做行时，2021-02-15 只有一条商品名称为空的订单，这一天会消失）。加 <code class="inline">margins=True</code> 会在最右和最后多出 All 行/列，mean 的合计是对该行/列所有原始值求平均，不是几个格子的平均数再平均。</p>
+    <p>对应 7.7 节。选行（index）、列（columns）、值（values）、聚合函数（aggfunc）以及是否加合计行列（margins），看透视表怎么把长表“摊”成矩阵。三个要点：<b>aggfunc 默认是 'mean'</b>（不写就是求平均，不是求和，最容易出错的点）；<b>没有数据的格子显示 NaN</b>；<b>默认 dropna=True</b>，整行都是空的行会被整行丢掉（按订单日期做行时，2021-02-15 只有一条商品名称为空的订单，这一天会消失）。加 <code class="inline">margins=True</code> 会在最右和最后多出 All 行/列，mean 的合计是对该行/列所有原始值求平均，不是几个格子的平均数再平均。</p>
     <div class="inter-row">
       <label>行 index：<select id="pv-index">
         <option value="周次" selected>周次</option>
@@ -8184,7 +8184,7 @@ one-hot 之后：一件商品一列，是它填 1、不是填 0
       <li><code class="inline">df.loc['语文', 'zhao']</code> 和 <code class="inline">df.iloc[0, 0]</code> 什么时候结果相同、什么时候不同？</li>
       <li><code class="inline">pd.date_range(start='2025-01-01', periods=12, freq='ME')</code> 生成几个时间点？第一个和最后一个分别是哪天？</li>
       <li><code class="inline">read_csv</code> 的 <code class="inline">index_col=0</code>、<code class="inline">header=None</code>、<code class="inline">usecols</code> 各解决什么问题？</li>
-      <li><code class="inline">dropna(how='any')</code> 和 <code class="inline">dropna(how='all')</code> 的区别？<code class="inline">inplace=True</code> 的坑是什么？</li>
+      <li><code class="inline">dropna(how='any')</code> 和 <code class="inline">dropna(how='all')</code> 的区别？<code class="inline">inplace=True</code> 的易错点是什么？</li>
       <li><code class="inline">df[df.金额 &gt; 3000]</code> 里那个布尔表达式返回什么？为什么能用来“挑行”？</li>
       <li><code class="inline">groupby('商品名称').agg({'金额': 'sum'})</code> 和 <code class="inline">pivot_table(values='金额', index='商品名称', aggfunc='sum')</code> 结果有什么关系？</li>
       <li><code class="inline">merge</code> 的 <code class="inline">how='inner'</code> 与 <code class="inline">how='outer'</code> 保留哪些记录？为什么连接后要核对行数？</li>
@@ -8784,11 +8784,11 @@ var ANIMS = {
       return [
         { cap: '第 1 帧 · 先按文件格式选函数：.xlsx → read_excel，.csv → read_csv，.txt → read_table。', s: { step: 1 } },
         { cap: '第 2 帧 · read_csv 的常用参数：文件、分隔符、表头行、列名、行索引、取哪些列、编码。', s: { step: 2 } },
-        { cap: '第 3 帧 · header=None 的坑：第一行数据被当数据，列名退化成 0、1、2…，要用 names 补。', s: { step: 3 } },
+        { cap: '第 3 帧 · header=None 的易错点：第一行数据被当数据，列名退化成 0、1、2…，要用 names 补。', s: { step: 3 } },
         { cap: '第 4 帧 · usecols 只读需要的列、index_col 把某列设为行索引，表更窄更省事。', s: { step: 4 } },
         { cap: '第 5 帧 · 读进来先检查：shape、head(3)、dtypes，确认行数、表头、类型都对。', s: { step: 5 } },
         { cap: '第 6 帧 · 导出时 index=False：不写行索引，否则文件里会多出一列 0—11。', s: { step: 6 } },
-        { cap: '第 7 帧 · 五个常见坑：路径、编码、Excel 引擎、空值 NaN、表头行错位。', s: { step: 7 } },
+        { cap: '第 7 帧 · 五个常见易错点：路径、编码、Excel 引擎、空值 NaN、表头行错位。', s: { step: 7 } },
         { cap: '第 8 帧 · 结论：文件 → read_*（选对函数和参数）→ DataFrame（先检查）→ to_*（index=False）。', s: { step: 8 } }
       ];
     },
@@ -8865,7 +8865,7 @@ var ANIMS = {
         h += row('Excel', '<div class=\'chips\'>' + chip('read_excel 需要 openpyxl 引擎', 'no') + '</div>');
         h += row('空值', '<div class=\'chips\'>' + chip('空格 / 空单元格 → NaN', 'no') + '</div>');
         h += row('表头', '<div class=\'chips\'>' + chip('表头不在第 1 行 → header=1', 'no') + '</div>');
-        h += '<div class=\'anote\'>这五个坑占了导入导出问题的大多数，报错时先按这张清单排查。</div>';
+        h += '<div class=\'anote\'>这五个易错点占了导入导出问题的大多数，报错时先按这张清单排查。</div>';
       }
       if (st === 8) {
         h += pipe([['文件', ''], ['read_*', 'on'], ['DataFrame', 'done'], ['to_*', 'done']]);
@@ -8980,7 +8980,7 @@ var ANIMS = {
         { cap: '第 3 帧 · 策略二 均值：用这一列非空值的平均数 171 ÷ 11 ≈ 15.55 来填。', s: { step: 3 } },
         { cap: '第 4 帧 · 策略三 前向填充：ffill 用上一行的值来补，商品名称补成 T恤、数量补成 5.0。', s: { step: 4 } },
         { cap: '第 5 帧 · 同一行（302009）三种策略的结果对照：填什么取决于业务含义，不是挑代码短的。', s: { step: 5 } },
-        { cap: '第 6 帧 · 四个坑：默认返回新表、整表 fillna(0)、inplace 的返回值、填充后列变浮点。', s: { step: 6 } },
+        { cap: '第 6 帧 · 四个易错点：默认返回新表、整表 fillna(0)、inplace 的返回值、填充后列变浮点。', s: { step: 6 } },
         { cap: '第 7 帧 · 结论：固定值最直接、均值保住列平均、ffill 适合有顺序的数据；填之前先想清楚这个缺失代表什么。', s: { step: 7 } }
       ];
     },
@@ -9171,7 +9171,7 @@ var ANIMS = {
         { cap: '第 3 帧 · 条件 B：df[商品名称] == 运动服，逐行比较，3 行命中。', s: { step: 3 } },
         { cap: '第 4 帧 · A & B 逐行“与”：同一行两个都是 True 才算命中 → 只剩 2 行。', s: { step: 4 } },
         { cap: '第 5 帧 · df[A & B]：把合成后的掩码当筛子，挑出 302002、302004 两行。', s: { step: 5 } },
-        { cap: '第 6 帧 · 优先级坑：不加括号会先算 &，1000 & df[商品名称] 直接 TypeError。', s: { step: 6 } },
+        { cap: '第 6 帧 · 优先级易错点：不加括号会先算 &，1000 & df[商品名称] 直接 TypeError。', s: { step: 6 } },
         { cap: '第 7 帧 · | 是逐行“或”、~ 是逐行取反；同样每个条件都要括号。', s: { step: 7 } },
         { cap: '第 8 帧 · 结论：每个条件先算出一列掩码，再用 & | ~ 合成，最后 df[掩码] 挑行。', s: { step: 8 } }
       ];
@@ -9270,7 +9270,7 @@ var ANIMS = {
         { cap: '第 3 帧 · 算：每组内部各自对 金额 求和。', s: { step: 3 } },
         { cap: '第 4 帧 · groupby(...).sum() 返回一个 Series：索引是分组键，值是聚合结果。', s: { step: 4 } },
         { cap: '第 5 帧 · 拼：加 reset_index() 把结果变回一张 DataFrame。', s: { step: 5 } },
-        { cap: '第 6 帧 · 关键坑：NaN 组被丢，5 组合计 17800.72 比全表 18340.72 少了 540.0。', s: { step: 6 } },
+        { cap: '第 6 帧 · 关键易错点：NaN 组被丢，5 组合计 17800.72 比全表 18340.72 少了 540.0。', s: { step: 6 } },
         { cap: '第 7 帧 · agg：同一张结果表里给不同列指定不同函数（金额 sum、数量 max）。', s: { step: 7 } },
         { cap: '第 8 帧 · 结论：groupby 就是“拆 → 算 → 拼”，NaN 分组默认丢弃要先处理。', s: { step: 8 } }
       ];
@@ -9353,7 +9353,7 @@ var ANIMS = {
         h += row('df[金额].sum()', chips(['18340.72'], 'ph'));
         h += row('差额', chips(['540.0 = 302009 的金额（商品名称 NaN，没进任何组）'], 'no'));
         h += row('组内行数', chips(['2 + 3 + 3 + 2 + 1 = 11 行，12 行里少了 302009'], 'ph'));
-        h += note('这是 groupby 最容易被忽略的坑：合计比全表少 540.0；要保留这一组，先 df[&#39;商品名称&#39;].fillna(&#39;未知&#39;) 再分组。');
+        h += note('这是 groupby 最容易被忽略的易错点：合计比全表少 540.0；要保留这一组，先 df[&#39;商品名称&#39;].fillna(&#39;未知&#39;) 再分组。');
       }
       if (st === 7) {
         h += mat(['金额', '数量'], [
@@ -9498,7 +9498,7 @@ var ANIMS = {
         { cap: '第 2 帧 · bins=[0, 1000, 3000, 5000]：4 个边界点围出 3 个区间，right=False 左闭右开。', s: { step: 2 } },
         { cap: '第 3 帧 · 逐行归箱：259.2 进第一箱、1470.0 进第二箱、4284.0 进第三箱。', s: { step: 3 } },
         { cap: '第 4 帧 · value_counts() 统计每箱笔数：6 + 4 + 2 = 12，一笔不落。', s: { step: 4 } },
-        { cap: '第 5 帧 · 坑：默认 right=True 时区间是 (0, 1000]，金额 0.0 不在任何箱里，直接变 NaN。', s: { step: 5 } },
+        { cap: '第 5 帧 · 易错点：默认 right=True 时区间是 (0, 1000]，金额 0.0 不在任何箱里，直接变 NaN。', s: { step: 5 } },
         { cap: '第 6 帧 · labels=[低, 中, 高]：只把区间名换成人话，边界一个都没动。', s: { step: 6 } },
         { cap: '第 7 帧 · 结论：cut 按边界把连续值分箱，right 参数决定边界属于哪一侧，统计连续值之前先想清楚。', s: { step: 7 } }
       ];
@@ -9675,7 +9675,7 @@ var ANIMS = {
         { cap: '第 2 帧 · pd.concat([A, B]) 默认 axis=0：上下摞成 6 行，索引出现 0、1、2、0、1、2。', s: { step: 2 } },
         { cap: '第 3 帧 · ignore_index=True：只重建行索引 0—5，数据和列名一个没动。', s: { step: 3 } },
         { cap: '第 4 帧 · axis=1：把同一批订单拆成两半再横着拼回来，按行索引对齐 → 3 行 4 列。', s: { step: 4 } },
-        { cap: '第 5 帧 · 坑：axis=1 时行索引对不上，会取并集并补 NaN → 3 行变 6 行。', s: { step: 5 } },
+        { cap: '第 5 帧 · 易错点：axis=1 时行索引对不上，会取并集并补 NaN → 3 行变 6 行。', s: { step: 5 } },
         { cap: '第 6 帧 · 对照：axis=0 行数相加、列不变；axis=1 列数相加、行按索引对齐。', s: { step: 6 } },
         { cap: '第 7 帧 · 结论：concat 只按轴拼接、不做键匹配；纵向用 ignore_index，横向先对齐索引。', s: { step: 7 } }
       ];
@@ -11095,7 +11095,7 @@ function pvRun() {
         '（例：' + idx + ' ' + pvIndexLabel(firstKey) + ' 的 All = ' + ex + '）。');
     }
     out.push('aggfunc 默认就是 mean：不写 aggfunc 时 pivot_table 求的是平均值，' +
-      '不是求和，这是最容易踩的坑。');
+      '不是求和，这是最容易出错的点。');
   } else {
     out.push('这里显式写了 aggfunc=' + q(fn) + '；不写 aggfunc 时 pivot_table 默认求平均值' +
       '（mean），不会自动求和。');
