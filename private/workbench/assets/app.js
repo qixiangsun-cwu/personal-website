@@ -1841,7 +1841,7 @@ function flowNodeBlock(p, stageKey) {
 
 /* ---------------- 报销台账 ---------------- */
 let LEDGER = null;
-let LEDGER_ALL = false;
+let LEDGER_ALL = true;
 
 async function loadLedger() {
   if (LEDGER) return LEDGER;
@@ -1968,6 +1968,22 @@ async function viewLedger(code) {
         </div>
       </div>
     </div>
+    <div class="grid g2 mt16">
+      <div class="card">
+        <div class="card-head"><h3>科目趋势</h3>
+          <span class="sub">按科目看各期走势，找异常高值与漏报期</span>
+          <div class="right"><select id="lgCatSel" class="mini-sel">
+            ${(LEDGER.cats || []).filter((cat) => periods.some((c) => Number(LEDGER.data[c]?.[cat]) > 0))
+              .map((cat) => `<option>${esc(cat)}</option>`).join("")}
+          </select></div></div>
+        <div class="card-body"><div id="lgTrend"></div>
+          <div class="muted" id="lgTrendNote" style="font-size:11.5px;margin-top:8px"></div></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>每期支出（万元）</h3><span class="sub">柱高为支出，低于汇款的期需说明</span></div>
+        <div class="card-body"><div id="lgPeriods"></div></div>
+      </div>
+    </div>
     ${code ? ledgerPeriodCard(code, all) : ""}`;
 
   $("#lgToggle").addEventListener("click", () => { LEDGER_ALL = !LEDGER_ALL; viewLedger(code); });
@@ -1981,6 +1997,24 @@ async function viewLedger(code) {
     inp.addEventListener("change", () => ledgerSaveCell(inp.dataset.c, inp.dataset.k, inp.value));
     inp.addEventListener("keydown", (e) => { if (e.key === "Enter") inp.blur(); });
   });
+  const catSel = $("#lgCatSel");
+  if (catSel) {
+    const draw = (cat) => {
+      const data = periods.map((c) => ({ label: c.replace("YY26-", ""), value: Math.round((Number(LEDGER.data[c]?.[cat]) || 0) / 1000) / 10 }));
+      lineChart($("#lgTrend"), data, { height: 200 });
+      const sum = periods.reduce((s, c) => s + (Number(LEDGER.data[c]?.[cat]) || 0), 0);
+      const nz = data.filter((d) => d.value > 0);
+      $("#lgTrendNote").innerHTML = `合计 <b>¥ ${money0(sum)}</b> · 有支出 ${nz.length} 期 · 有支出期平均 ¥ ${money0(nz.length ? Math.round(sum / nz.length) : 0)}　（纵轴单位：万元）`;
+    };
+    draw(catSel.value);
+    catSel.addEventListener("change", () => draw(catSel.value));
+  }
+  const pEl = $("#lgPeriods");
+  if (pEl) bars(pEl, periods.map((c) => ({
+    label: c.replace("YY26-", ""),
+    value: Math.round(ledgerTotal(c) / 1000) / 10,
+    color: LEDGER.meta[c]?.remit && ledgerTotal(c) > Number(LEDGER.meta[c].remit) ? "#b8433a" : "",
+  })), { height: 200 });
   if (code) {
     const card = $("#lgPeriod");
     if (card && card.scrollIntoView) card.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -2133,13 +2167,17 @@ function ledgerCheckSheet(projects) {
 
 /* ---------------- 模板与合同 ---------------- */
 let LIB_MANIFEST = null;
-const LIB_GROUPS = [
-  ["tpl", "合同与表单模板", "签订、用章、领票、宴请与礼品说明——需要哪张表直接下载"],
-  ["contract", "2026 已签总合同（盖章版）", "京内酒店、培训材料、摄影、翻译、京内用车；审计与财务要材料时直接调取"],
-  ["std", "费用标准与制度依据", "财行〔2021〕16 号配套口径、住宿限额、税率、结算材料完备性"],
-  ["flow", "流程与核算范本", "分工、审核要点、资金管理、核算范本、应急预案"],
-  ["plan", "日程与年度安排", "A 进 A 出 / A 进 B 出 两套 14 天模板、44 期总表、日程样例"],
-  ["data", "原始数据", "已制单业务数据（台账来源）"],
+const LIB_SECTIONS = [
+  { key: "contract", name: "合同库", desc: "两级：先调 2026 年度总合同，再按单班模板改写逐班签订",
+    subs: [
+      ["contract", "2026 年度总合同（已盖章）", "京内酒店、培训材料、摄影、翻译、京内用车；审计要材料时直接调取"],
+      ["class", "单班合同与模板", "逐班签订：酒店会议、参观考察、用车、翻译、摄像、个人劳务"],
+    ] },
+  { key: "tpl", name: "表单与申请", desc: "签合同、用章、领发票、写说明要用的表", subs: [["tpl", "表单", ""]] },
+  { key: "std", name: "费用标准与制度依据", desc: "财行〔2021〕16 号配套口径、住宿限额、税率、结算材料完备性", subs: [["std", "", ""]] },
+  { key: "flow", name: "流程与核算范本", desc: "分工、审核要点、资金管理、核算范本、应急预案", subs: [["flow", "", ""]] },
+  { key: "plan", name: "日程与年度安排", desc: "A 进 A 出 / A 进 B 出 两套 14 天模板、44 期总表、日程样例", subs: [["plan", "", ""]] },
+  { key: "data", name: "原始数据", desc: "已制单业务数据（台账来源）", subs: [["data", "", ""]] },
 ];
 
 async function viewLibrary() {
@@ -2151,24 +2189,34 @@ async function viewLibrary() {
   }
   const items = LIB_MANIFEST.items || [];
   const link = (f) => `${WB_BASE}/lib/${encodeURI(f.replace("assets/library/", ""))}?key=${encodeURIComponent(WB_KEY())}`;
+  const row = (i) => `<a class="lib-row" href="${link(i.file)}" download>
+      <span class="lib-ico">${(i.file.split(".").pop() || "").toUpperCase()}</span>
+      <span class="lib-name"><b>${esc(i.name)}</b><small>${esc(i.note || "")}</small></span>
+      <span class="lib-size">${fileSize(i.size)}</span>
+      <span class="lib-dl">${icon("down")}</span></a>`;
   $("#view").innerHTML = `
     <div class="page-head">
       <div><div class="eyebrow">Templates & Contracts</div>
         <h2>模板与合同资料库</h2>
-        <p>合同、表单、标准、日程集中在这里。下载走登录校验，链接不外泄；材料卡片里的「模板」按钮直达对应文件。</p></div>
-      <div class="right"><span class="badge b-gold">${items.length} 份</span></div>
+        <p>合同分两级：<b>年度总合同</b>直接调取盖章版；<b>单班合同</b>按模板改写后逐班签订。下载走登录校验。</p></div>
+      <div class="right">
+        <span class="badge b-gold">${items.length} 份</span>
+        <a class="btn btn-sm" href="#/flow">在全流程里看用在哪 →</a>
+      </div>
     </div>
-    ${LIB_GROUPS.map(([k, name, desc]) => {
-      const list = items.filter((i) => i.group === k);
-      if (!list.length) return "";
-      return `<div class="card" style="margin-bottom:14px">
-        <div class="card-head"><h3>${name}</h3><span class="sub">${desc}</span></div>
-        <div class="card-body" style="padding:6px 0">
-          ${list.map((i) => `<a class="lib-row" href="${link(i.file)}" download>
-            <span class="lib-ico">${(i.file.split(".").pop() || "").toUpperCase()}</span>
-            <span class="lib-name"><b>${esc(i.name)}</b><small>${esc(i.note || "")}</small></span>
-            <span class="lib-size">${fileSize(i.size)}</span>
-            <span class="lib-dl">${icon("down")}</span></a>`).join("")}
+    ${LIB_SECTIONS.map((sec) => {
+      const total = sec.subs.reduce((s, [k]) => s + items.filter((i) => i.group === k).length, 0);
+      if (!total) return "";
+      return `<div class="card lib-sec">
+        <div class="card-head"><h3>${esc(sec.name)}</h3><span class="sub">${esc(sec.desc)}</span>
+          <div class="right"><span class="muted" style="font-size:11.5px">${total} 份</span></div></div>
+        <div class="card-body" style="padding:4px 0 6px">
+          ${sec.subs.map(([k, subName, subDesc]) => {
+            const list = items.filter((i) => i.group === k);
+            if (!list.length) return "";
+            return `${subName ? `<div class="lib-sub"><b>${esc(subName)}</b><span>${esc(subDesc || "")}</span><i>${list.length}</i></div>` : ""}
+              ${list.map(row).join("")}`;
+          }).join("")}
         </div>
       </div>`;
     }).join("")}
