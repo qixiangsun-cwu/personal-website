@@ -613,6 +613,7 @@ function renderStage(p, stageKey) {
       </div>
     </div>`;
   bindMaterials(p);
+  bindHow();
 }
 
 function matCard(m) {
@@ -632,7 +633,9 @@ function matCard(m) {
       </div>
     </div>
     <div class="mat-body">
+      ${tplLinks(m.def_code)}
       <div class="point"><b>填报要点：</b>${esc(m.points)}<br><b>产出物：</b>${esc(m.deliverable)}</div>
+      ${howBlock(m.def_code)}
       <div class="form-row">
         <div class="field"><label>状态</label>
           <select data-f="status">${META.statuses.map((s) => `<option ${s === m.status ? "selected" : ""}>${s}</option>`).join("")}</select>
@@ -1742,6 +1745,110 @@ function openSheet(title, body, width = 720) {
 }
 
 /* ---------------- 全流程（五阶段 × 时间节点 合并） ---------------- */
+/* ---------------- 模板与填写说明 ---------------- */
+function libHref(rel) {
+  const p = String(rel || "").split("/").map((x) => encodeURIComponent(x)).join("/");
+  const k = WB_KEY();
+  return `${WB_BASE}/lib/${p}${k ? "?key=" + encodeURIComponent(k) : ""}`;
+}
+function tplInfo(code) {
+  return ((window.WB_TPL || {}).defs || {})[code] || {};
+}
+function stageTplInfo(k) {
+  return ((window.WB_TPL || {}).stage || {})[k] || {};
+}
+function howBlock(code) {
+  const t = tplInfo(code);
+  if (!(t.what || t.rule)) return "";
+  return `<div class="mat-how" id="how-${esc(code)}" hidden>
+      ${t.src ? `<div class="hv"><dt>数据来源</dt><dd>${esc(t.src)}</dd></div>` : ""}
+      ${t.rule ? `<div class="hv"><dt>口径与算法</dt><dd>${esc(t.rule)}</dd></div>` : ""}
+      ${t.sign ? `<div class="hv"><dt>签字盖章</dt><dd>${esc(t.sign)}</dd></div>` : ""}
+      ${(t.bad || []).length ? `<div class="hv"><dt>常见退回</dt><dd><ul class="hv-bad">${t.bad.map((b) => `<li>${esc(b)}</li>`).join("")}</ul></dd></div>` : ""}
+      ${t.demo ? `<div class="hv"><dt>填写示例</dt><dd class="hv-demo">${esc(t.demo)}</dd></div>` : ""}
+      ${t.sys ? `<div class="hv"><dt>系统入口</dt><dd>${esc(t.sys)}</dd></div>` : ""}
+    </div>`;
+}
+function defCard(d) {
+  const t = tplInfo(d.code);
+  const links = (t.tpl || []).map(([f, n]) =>
+    `<a class="btn btn-sm" href="${libHref(f)}" download title="${esc(f)}">${icon("down")}${esc(n || f.split("/").pop())}</a>`).join("");
+  const hasHow = !!(t.what || t.rule);
+  return `<div class="mat ${d.required ? "req" : ""}">
+    <div class="mat-h">
+      <span class="mat-code">${esc(d.code)}</span>
+      <b>${esc(d.name)}</b>
+      ${d.required ? `<span class="badge b-gold">必备</span>` : `<span class="badge b-gray">按需</span>`}
+      <span class="mat-cond">${esc(d.condition || "")}</span>
+      <div class="mat-act">
+        ${links}
+        ${t.sys ? `<span class="mat-sys" title="${esc(t.sys)}">系统生成</span>` : ""}
+        ${hasHow ? `<button class="btn btn-sm btn-ghost" data-how="${esc(d.code)}">填写说明</button>` : ""}
+      </div>
+    </div>
+    ${t.what ? `<div class="mat-brief">${esc(t.what)}</div>` : ""}
+    ${hasHow ? howBlock(d.code) : ""}
+  </div>`;
+}
+function tplLinks(code) {
+  const t = tplInfo(code);
+  const links = (t.tpl || []).map(([f, n]) =>
+    `<a class="btn btn-sm" href="${libHref(f)}" download title="${esc(f)}">${icon("down")}${esc(n || f.split("/").pop())}</a>`).join("");
+  if (!links && !t.sys && !t.what) return "";
+  return `<div class="mat-tpl">
+      ${links ? `<b>模板</b>${links}` : ""}
+      ${t.sys ? `<span class="mat-sys">${esc(t.sys)}</span>` : ""}
+      ${t.what ? `<button class="btn btn-sm btn-ghost" data-how="${esc(code)}">填写说明</button>` : ""}
+    </div>`;
+}
+function bindHow() {
+  $$("[data-how]").forEach((b) => {
+    b.addEventListener("click", () => {
+      const el = document.getElementById("how-" + b.dataset.how);
+      if (!el) return;
+      el.hidden = !el.hidden;
+      b.classList.toggle("on", !el.hidden);
+      b.textContent = el.hidden ? "填写说明" : "收起说明";
+    });
+  });
+}
+/* 导出《填报手册》Markdown，便于发给同事或打印 */
+function exportHowDoc() {
+  const L = [];
+  L.push("# 援外培训财务工作台 · 填报手册", "", "中华女子学院 · " + new Date().toISOString().slice(0, 10), "");
+  L.push("> 按五个阶段排列，每份材料给出：填什么、数据来源、口径与算法、签字盖章、常见退回、填写示例。", "");
+  (META.flow || []).forEach((s, i) => {
+    const st = stageTplInfo(s.key);
+    L.push(`## 0${i + 1} ${s.name}`, "");
+    if (st.lead) L.push(`- 谁牵头：${st.lead}`);
+    if (st.when) L.push(`- 时间窗口：${st.when}`);
+    if (st.out) L.push(`- 本阶段产出：${st.out}`);
+    L.push("");
+    (st.key || []).forEach((k) => L.push(`- 要点：${k}`));
+    if ((st.key || []).length) L.push("");
+    META.defs.filter((d) => d.stage === s.key).forEach((d) => {
+      const t = tplInfo(d.code);
+      L.push(`### ${d.code} · ${d.name}${d.required ? "（必备）" : "（按需）"}`, "");
+      if (d.condition) L.push(`适用：${d.condition}`, "");
+      if (t.what) L.push(`**填什么**：${t.what}`, "");
+      if (t.src) L.push(`**数据来源**：${t.src}`, "");
+      if (t.rule) L.push(`**口径与算法**：${t.rule}`, "");
+      if (t.sign) L.push(`**签字盖章**：${t.sign}`, "");
+      if ((t.bad || []).length) L.push("**常见退回**：" + t.bad.map((b) => "\n- " + b).join(""), "");
+      if (t.demo) L.push(`**填写示例**：${t.demo}`, "");
+      if ((t.tpl || []).length) L.push("**模板**：" + t.tpl.map(([, n]) => n).join("、"), "");
+      if (t.sys) L.push(`**系统入口**：${t.sys}`, "");
+    });
+  });
+  const blob = new Blob([L.join("\n")], { type: "text/markdown;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "援外培训填报手册.md";
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
 function viewFlow(key) {
   const stages = META.flow || [];
   const active = stages.some((s) => s.key === key) ? key : stages[0]?.key;
@@ -1752,6 +1859,7 @@ function viewFlow(key) {
         <h2>全流程：五个阶段 · 时间节点 · 交付材料</h2>
         <p>${esc(META.flowNote || "")} 节点日期以开班日 / 结班日为基准自动推算，进入任一班级后显示实际日期与逾期状态。</p></div>
       <div class="right">
+        <button class="btn" id="howDocBtn">${icon("down")}导出手册</button>
         <a class="btn" href="#/projects">${icon("list")}按班级看</a>
         <a class="btn btn-gold" href="#/budget">${icon("money")}预算测算</a>
       </div>
@@ -1785,13 +1893,31 @@ function viewFlow(key) {
             ${g.goal ? `<div class="side-block"><h4>阶段目标</h4><div style="font-size:12.5px;color:var(--ink-2);line-height:1.8">${esc(g.goal)}</div></div>` : ""}
             ${g.steps ? `<div class="side-block"><h4>操作步骤</h4>
               <ol class="mini-ol">${g.steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol></div>` : ""}
-            <div class="side-block"><h4>交付材料</h4>
-              <div class="flex wrap" style="gap:6px">${defs.map((d) => `<a class="chip ${d.required ? "gold" : ""}" href="#/projects">${esc(d.code)} · ${esc(d.name)}</a>`).join("")}</div>
-            </div>
             ${g.basis ? `<div class="side-block"><h4>依据</h4><div class="basis">${esc(g.basis)}</div></div>` : ""}
             ${g.risks ? `<div class="side-block"><h4>易错点</h4><ul class="risk-list">${g.risks.map((r) => `<li>${esc(r)}</li>`).join("")}</ul></div>` : ""}
           </div>
         </div>
+        ${(() => {
+          const t = stageTplInfo(s.key);
+          const hasFile = defs.some((d) => (tplInfo(d.code).tpl || []).length);
+          const nTpl = defs.reduce((n, d) => n + (tplInfo(d.code).tpl || []).length, 0);
+          return `<div class="stage-mats">
+            <div class="sm-head">
+              <h4>本阶段材料 · 模板下载 · 填写说明</h4>
+              <span class="muted">${defs.length} 项材料，${nTpl} 份可下载模板；点「填写说明」看逐栏口径</span>
+              ${hasFile ? `<a class="btn btn-sm btn-gold" href="${libHref(t.pack || "")}" download>${icon("down")}打包下载本阶段模板</a>` : ""}
+            </div>
+            ${t.lead || t.key ? `<div class="sm-meta">
+              ${t.lead ? `<div><span>谁牵头</span><b>${esc(t.lead)}</b></div>` : ""}
+              ${t.when ? `<div><span>时间窗口</span><b>${esc(t.when)}</b></div>` : ""}
+              ${t.out ? `<div><span>本阶段产出</span><b>${esc(t.out)}</b></div>` : ""}
+            </div>` : ""}
+            ${(t.key || []).length ? `<div class="sm-key">
+              ${t.key.map((x) => `<div class="sm-k"><i>要点</i><span>${esc(x)}</span></div>`).join("")}
+            </div>` : ""}
+            <div class="mat-list">${defs.map(defCard).join("")}</div>
+          </div>`;
+        })()}
       </div>`;
     }).join("")}
     <div class="card mt16">
@@ -1809,6 +1935,9 @@ function viewFlow(key) {
     const el = document.getElementById(`flow-${active}`);
     if (el && key && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "start" });
   }
+  bindHow();
+  const hd = $("#howDocBtn");
+  if (hd) hd.addEventListener("click", exportHowDoc);
 }
 function stageWindow(key) {
   const s = META.stages.find((x) => x.key === key);
@@ -2173,6 +2302,8 @@ const LIB_SECTIONS = [
       ["contract", "2026 年度总合同（已盖章）", "京内酒店、培训材料、摄影、翻译、京内用车；审计要材料时直接调取"],
       ["class", "单班合同与模板", "逐班签订：酒店会议、参观考察、用车、翻译、摄像、个人劳务"],
     ] },
+  { key: "form", name: "结算套表（空白模板）", desc: "附件1/3/13/17/18/19 空白模板，格式与原表一致，直接填写", subs: [["form", "", ""]] },
+  { key: "sample", name: "已填样例（可对照）", desc: "YY26-32 非遗班的真实填写结果，金额与算式可照着推", subs: [["sample", "", ""]] },
   { key: "tpl", name: "表单与申请", desc: "签合同、用章、领发票、写说明要用的表", subs: [["tpl", "表单", ""]] },
   { key: "std", name: "费用标准与制度依据", desc: "财行〔2021〕16 号配套口径、住宿限额、税率、结算材料完备性", subs: [["std", "", ""]] },
   { key: "flow", name: "流程与核算范本", desc: "分工、审核要点、资金管理、核算范本、应急预案", subs: [["flow", "", ""]] },
