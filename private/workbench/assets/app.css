@@ -864,3 +864,119 @@ table.tbl .num { font-variant-numeric: tabular-nums; text-align: right; }
   .content { padding: 0; max-width: none; }
   .card { box-shadow: none; break-inside: avoid; }
 }
+
+/* ============ 2026-12 升级：全流程 / 台账 / 资料库 / 弹层 ============ */
+.sheet-mask{position:fixed;inset:0;background:rgba(16,27,43,.42);backdrop-filter:blur(2px);z-index:120;display:flex;align-items:flex-start;justify-content:center;padding:6vh 16px;overflow:auto}
+.sheet{background:var(--card);border-radius:14px;width:100%;box-shadow:0 24px 60px rgba(16,27,43,.24);animation:sheetIn .18s ease-out}
+@keyframes sheetIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line-2)}
+.sheet-head b{font-size:14.5px}
+.sheet-x{border:0;background:none;font-size:22px;line-height:1;color:var(--ink-3);cursor:pointer}
+.sheet-body{padding:18px 20px 20px;max-height:74vh;overflow:auto}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}
+.form-grid label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--ink-3)}
+.form-grid label.span2{grid-column:1/-1}
+.form-grid input,.form-grid select{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 10px;font-size:13px;color:var(--ink);font-family:inherit}
+.form-grid input:focus,.form-grid select:focus{outline:none;border-color:var(--brass-2);box-shadow:0 0 0 3px rgba(201,166,107,.16)}
+.paste{width:100%;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:12.5px;line-height:1.7;font-family:inherit;resize:vertical}
+
+/* 全流程 */
+.flow-rail{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px}
+.fr-item{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);text-decoration:none;color:var(--ink)}
+.fr-item .fr-no{font-size:10.5px;letter-spacing:.12em;color:var(--brass)}
+.fr-item b{font-size:13.5px}
+.fr-item small{font-size:11px;color:var(--ink-3)}
+.fr-item.on,.fr-item:hover{border-color:var(--brass-2);background:var(--brass-soft)}
+.stage-block{margin-bottom:14px;overflow:hidden}
+.sb-head{display:flex;align-items:center;gap:10px;padding:15px 20px;border-bottom:1px solid var(--line-2);flex-wrap:wrap}
+.sb-head h3{margin:0;font-size:16px}
+.sb-no{font-size:10.5px;letter-spacing:.14em;color:var(--brass);border:1px solid var(--brass-2);border-radius:99px;padding:2px 8px}
+.sb-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:0}
+.sb-nodes{padding:14px 20px 18px;border-right:1px solid var(--line-2)}
+.sb-side{padding:14px 18px 18px;background:var(--paper-2)}
+.mini-ol{margin:6px 0 0;padding-left:17px;font-size:12px;color:var(--ink-2);line-height:1.85}
+.fnodes{display:flex;flex-direction:column;gap:2px}
+.fnode{display:grid;grid-template-columns:88px 1fr auto;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px dashed var(--line-2)}
+.fnode:last-child{border-bottom:0}
+.fnode .fd{display:flex;flex-direction:column;line-height:1.3}
+.fnode .fd b{font-size:12px;color:var(--ink);font-variant-numeric:tabular-nums}
+.fnode .fd small{font-size:10.5px;color:var(--ink-4)}
+.fnode .fx{display:flex;flex-direction:column;gap:2px;min-width:0}
+.fnode .fx b{font-size:12.5px;font-weight:600}
+.fnode .fx span{font-size:11px;color:var(--ink-3)}
+.fnode .fs{font-size:11px;color:var(--ink-4);white-space:nowrap}
+.fnode.over .fd b{color:var(--red)}
+.fnode.over .fs{color:var(--red)}
+.fnode.now .fs{color:var(--brass)}
+.fnode.soon .fs{color:var(--amber)}
+.fnode.done .fs{color:var(--green)}
+.axis{display:grid;grid-template-columns:repeat(5,1fr);gap:0;position:relative}
+.axis-seg{position:relative;padding:22px 12px 0;border-top:2px solid var(--line)}
+.axis-dot{position:absolute;top:-6px;left:12px;width:10px;height:10px;border-radius:50%;background:var(--brass)}
+.axis-seg b{font-size:12.5px;display:block;margin-bottom:6px}
+.axis-nodes{display:flex;flex-wrap:wrap;gap:4px}
+.axis-chip{font-size:10.5px;border:1px solid var(--line);border-radius:99px;padding:1px 7px;color:var(--ink-2);background:#fff}
+
+/* 报销台账 */
+.lg-wrap{overflow:auto;max-height:70vh}
+.lg-tbl{border-collapse:separate;border-spacing:0;font-size:11.5px;min-width:100%}
+.lg-tbl th,.lg-tbl td{border-bottom:1px solid var(--line-2);border-right:1px solid var(--line-2);padding:4px 6px;text-align:right;white-space:nowrap}
+.lg-tbl thead th{position:sticky;top:0;background:#f4f1ea;z-index:3;font-weight:600;color:var(--ink-2);padding:8px 6px}
+.lg-tbl thead th a{color:var(--ink);text-decoration:none;font-variant-numeric:tabular-nums}
+.lg-tbl thead th a:hover{color:var(--brass)}
+.lg-tbl .lg-st{display:block;font-size:9.5px;color:var(--ink-4);font-weight:400}
+.lg-tbl .lg-per.on{background:var(--brass-soft)}
+.lg-tbl .lg-cat,.lg-tbl thead th.lg-cat{position:sticky;left:0;background:var(--card);text-align:left;z-index:4;min-width:132px;font-weight:600;color:var(--ink)}
+.lg-tbl thead th.lg-cat{z-index:5;background:#f4f1ea}
+.lg-tbl tbody tr:hover .lg-cat{background:var(--brass-soft)}
+.lg-in{width:78px;border:1px solid transparent;border-radius:5px;padding:4px 5px;text-align:right;font-size:11.5px;font-variant-numeric:tabular-nums;background:transparent;color:var(--ink);font-family:inherit}
+.lg-in:hover{border-color:var(--line)}
+.lg-in:focus{outline:none;border-color:var(--brass-2);background:#fff;box-shadow:0 0 0 2px rgba(201,166,107,.18)}
+.lg-tbl .lg-sum,.lg-tbl thead th.lg-sum{position:sticky;right:0;background:#faf7f1;font-weight:600;z-index:3;min-width:92px}
+.lg-tbl tfoot td{background:#fbf9f5;font-weight:600}
+.lg-tbl tfoot tr.lg-foot td{color:var(--ink)}
+.catbar{display:grid;grid-template-columns:110px 1fr 88px;gap:10px;align-items:center;padding:5px 0;font-size:12px}
+.catbar .cb-name{color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.catbar .cb-bar{height:8px;border-radius:99px;background:var(--line-2);overflow:hidden}
+.catbar .cb-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--brass-2),var(--brass))}
+.catbar b{text-align:right;font-weight:600}
+
+/* 资料库 */
+.lib-row{display:grid;grid-template-columns:56px 1fr 72px 28px;gap:12px;align-items:center;padding:10px 18px;border-bottom:1px solid var(--line-2);text-decoration:none;color:var(--ink)}
+.lib-row:hover{background:var(--brass-soft)}
+.lib-ico{font-size:9.5px;letter-spacing:.06em;color:var(--brass);border:1px solid var(--brass-2);border-radius:6px;text-align:center;padding:5px 0;background:#fff}
+.lib-name{display:flex;flex-direction:column;min-width:0}
+.lib-name b{font-size:12.5px;font-weight:600}
+.lib-name small{font-size:11px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lib-size{font-size:11px;color:var(--ink-4);text-align:right}
+.lib-dl{color:var(--ink-3)}
+.lib-row:hover .lib-dl{color:var(--brass)}
+
+/* 年度基础信息 */
+.base-tbl input{width:100%;border:1px solid transparent;background:transparent;border-radius:6px;padding:5px 6px;font-size:11.5px;color:var(--ink);font-family:inherit}
+.base-tbl input:hover{border-color:var(--line)}
+.base-tbl input:focus{outline:none;border-color:var(--brass-2);background:#fff}
+
+/* 首页提醒条 */
+.alert-bar{display:flex;align-items:center;gap:14px;margin-top:16px;padding:12px 18px;border:1px solid var(--brass-2);border-radius:12px;background:var(--brass-soft)}
+.alert-bar.is-over{border-color:#e8c7c3;background:#fdf3f2}
+.ab-ico{width:34px;height:34px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;color:var(--brass);flex:none}
+.alert-bar.is-over .ab-ico{color:var(--red)}
+.ab-tx{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ab-tx b{font-size:13px}
+.ab-tx span{font-size:11.5px;color:var(--ink-3)}
+.ab-act{margin-left:auto;display:flex;gap:8px;flex:none}
+
+/* 学员名单弹层 */
+.trav-tbl input{width:100%;border:1px solid var(--line-2);border-radius:5px;padding:4px 5px;font-size:11.5px;font-family:inherit}
+.trav-tbl input:focus{outline:none;border-color:var(--brass-2)}
+.x-btn{border:0;background:none;color:var(--ink-4);font-size:16px;cursor:pointer;line-height:1}
+.x-btn:hover{color:var(--red)}
+
+@media (max-width:1100px){
+  .flow-rail{grid-template-columns:repeat(2,1fr)}
+  .sb-grid{grid-template-columns:1fr}
+  .sb-nodes{border-right:0;border-bottom:1px solid var(--line-2)}
+  .axis{grid-template-columns:1fr}
+  .form-grid{grid-template-columns:1fr}
+}

@@ -132,6 +132,32 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS wb_file_chunks (
      file_id TEXT NOT NULL, idx INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(file_id, idx))`,
   `CREATE INDEX IF NOT EXISTS idx_files_project ON wb_files(project_code, def_code)`,
+  `CREATE TABLE IF NOT EXISTS wb_invoice (
+     project_code TEXT PRIMARY KEY, status TEXT DEFAULT '待开票', invoice_no TEXT DEFAULT '',
+     invoice_date TEXT DEFAULT '', amount REAL DEFAULT 0, buyer TEXT DEFAULT '',
+     seller TEXT DEFAULT '中华女子学院', tax_rate REAL DEFAULT 0.03, invoice_type TEXT DEFAULT '电子发票（普通发票）',
+     issued_by TEXT DEFAULT '', note TEXT DEFAULT '', updated_at TEXT)`,
+  `CREATE TABLE IF NOT EXISTS wb_claims (
+     project_code TEXT NOT NULL, category TEXT NOT NULL, amount REAL, note TEXT DEFAULT '',
+     updated_at TEXT, PRIMARY KEY(project_code, category))`,
+  `CREATE TABLE IF NOT EXISTS wb_claim_meta (
+     project_code TEXT PRIMARY KEY, status TEXT DEFAULT '待报销', submit_date TEXT DEFAULT '',
+     posting_no TEXT DEFAULT '', remit REAL, ppl INTEGER, site TEXT DEFAULT '',
+     note TEXT DEFAULT '', agent TEXT DEFAULT '', updated_at TEXT)`,
+  `CREATE TABLE IF NOT EXISTS wb_base (
+     project_code TEXT PRIMARY KEY, mofcom_no TEXT DEFAULT '', training_no TEXT DEFAULT '',
+     budget_code TEXT DEFAULT '', task_no TEXT DEFAULT '', contract_no TEXT DEFAULT '',
+     updated_at TEXT)`,
+];
+
+/* 兼容旧库：后加的列用 ALTER 兜底，失败即视为已存在 */
+const ALTERS = [
+  'ALTER TABLE wb_files ADD COLUMN ver INTEGER DEFAULT 1',
+  'ALTER TABLE wb_files ADD COLUMN active INTEGER DEFAULT 1',
+  'ALTER TABLE wb_trainees ADD COLUMN insured INTEGER DEFAULT 1',
+  'ALTER TABLE wb_trainees ADD COLUMN transit REAL DEFAULT 0',
+  'ALTER TABLE wb_trainees ADD COLUMN note TEXT DEFAULT \'\'',
+  'ALTER TABLE wb_claim_meta ADD COLUMN agent TEXT DEFAULT \'\'',
 ];
 
 let readyPromise = null;
@@ -147,6 +173,9 @@ async function ensureReady(env) {
   readyPromise = (async () => {
     // 只建表；业务数据由 wrangler d1 execute 单独导入，不进公开仓库
     await db.batch(SCHEMA.map((sql) => db.prepare(sql)));
+    for (const sql of ALTERS) {
+      try { await db.prepare(sql).run(); } catch (e) { /* 列已存在 */ }
+    }
   })();
   try { await readyPromise; } catch (e) { readyPromise = null; throw e; }
   return readyPromise;
@@ -275,21 +304,23 @@ function fileMeta(f) {
   return {
     id: f.id, stage: f.stage || '', def_code: f.def_code || '', filename: f.filename,
     mime: f.mime || '', size: f.size || 0, note: f.note || '',
+    ver: Number(f.ver) || 1, active: f.active === 0 || f.active === '0' ? 0 : 1,
     uploaded_by: f.uploaded_by || '', created_at: f.created_at,
   };
 }
 
-async function listFiles(db, code, defCode) {
+async function listFiles(db, code, defCode, all = false) {
+  const live = all ? '' : ' AND COALESCE(active,1) = 1';
   const sql = defCode
-    ? 'SELECT * FROM wb_files WHERE project_code = ? AND def_code = ? ORDER BY created_at DESC'
-    : 'SELECT * FROM wb_files WHERE project_code = ? ORDER BY created_at DESC';
+    ? `SELECT * FROM wb_files WHERE project_code = ? AND def_code = ?${live} ORDER BY created_at DESC`
+    : `SELECT * FROM wb_files WHERE project_code = ?${live} ORDER BY created_at DESC`;
   const rows = defCode
     ? await db.prepare(sql).bind(code, defCode).all()
     : await db.prepare(sql).bind(code).all();
   return (rows.results || []).map(fileMeta);
 }
 
-async function storeFile(db, { projectCode, stage, defCode, file, note }) {
+async function storeFile(db, { projectCode, stage, defCode, file, note, replace }) {
   const filename = cleanFilename(file.name);
   const size = Number(file.size) || 0;
   if (!size) throw new Error('文件为空');
@@ -297,6 +328,15 @@ async function storeFile(db, { projectCode, stage, defCode, file, note }) {
   const mime = cleanMime(file.type);
   const bytes = new Uint8Array(await file.arrayBuffer());
   const id = crypto.randomUUID();
+  let ver = 1;
+  if (replace) {
+    // 同一定义下换版：旧的置为历史版本，不物理删除，便于追溯
+    const old = await db.prepare('SELECT * FROM wb_files WHERE id = ?').bind(replace).first();
+    if (old && old.project_code === projectCode) {
+      ver = (Number(old.ver) || 1) + 1;
+      await db.prepare('UPDATE wb_files SET active = 0 WHERE project_code = ? AND def_code = ?').bind(projectCode, defCode || old.def_code).run();
+    }
+  }
   const chunkRows = [];
   for (let i = 0; i < bytes.length; i += CHUNK_BYTES) {
     chunkRows.push(bytesToBase64(bytes.subarray(i, i + CHUNK_BYTES)));
@@ -307,13 +347,13 @@ async function storeFile(db, { projectCode, stage, defCode, file, note }) {
         db.prepare('INSERT INTO wb_file_chunks(file_id,idx,data) VALUES(?,?,?)').bind(id, i + j, data)));
     }
     const now = new Date().toISOString();
-    await db.prepare(`INSERT INTO wb_files(id,project_code,stage,def_code,filename,mime,size,chunks,note,uploaded_by,created_at)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?)`)
+    await db.prepare(`INSERT INTO wb_files(id,project_code,stage,def_code,filename,mime,size,chunks,note,uploaded_by,created_at,ver,active)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,1)`)
       .bind(id, projectCode, stage || '', defCode || '', filename, mime, size, chunkRows.length,
-        String(note || '').slice(0, 240), '财务老师', now).run();
+        String(note || '').slice(0, 240), '财务老师', now, ver).run();
     await db.prepare('INSERT INTO wb_logs(project_code,actor,action,detail,created_at) VALUES(?,?,?,?,?)')
-      .bind(projectCode, '财务老师', '附件上传', `${defCode || stage || '班级'} · ${filename}`, now).run();
-    return { id, stage: stage || '', def_code: defCode || '', filename, mime, size, note: String(note || '').slice(0, 240), uploaded_by: '财务老师', created_at: now };
+      .bind(projectCode, '财务老师', replace ? '附件换版' : '附件上传', `${defCode || stage || '班级'} · ${filename}${ver > 1 ? ` · 第 ${ver} 版` : ''}`, now).run();
+    return { id, stage: stage || '', def_code: defCode || '', filename, mime, size, ver, active: 1, note: String(note || '').slice(0, 240), uploaded_by: '财务老师', created_at: now };
   } catch (e) {
     try { await db.prepare('DELETE FROM wb_file_chunks WHERE file_id = ?').bind(id).run(); } catch (e2) { /* 清理失败不覆盖原错误 */ }
     throw e;
@@ -355,11 +395,113 @@ async function handle(request, env, path) {
     return json({
       stages: META.stages, defs: META.defs, standards: META.standards, guide: META.guide,
       manual: META.manual, today: today(), statuses: META.statuses,
+      flow: META.flow, flowNote: META.flowNote, claimCats: META.claimCats, claimStatus: META.claimStatus,
     });
   }
 
   if (method === 'GET' && seg[0] === 'stats') {
     return json(await buildStats(db));
+  }
+
+  /* 报销台账：全量读出（含未制单期），前端与静态种子做覆盖合并 */
+  if (seg[0] === 'ledger' && seg.length === 1) {
+    if (method === 'GET') return json(await loadLedger(db));
+    return fail('不支持的接口', 404);
+  }
+
+  if (seg[0] === 'ledger' && seg.length === 2) {
+    const code = decodeURIComponent(seg[1]);
+    if (method === 'GET') {
+      const rows = (await db.prepare('SELECT * FROM wb_claims WHERE project_code = ?').bind(code).all()).results || [];
+      const meta = await db.prepare('SELECT * FROM wb_claim_meta WHERE project_code = ?').bind(code).first();
+      return json({ code, rows, meta: meta || null });
+    }
+    if (method === 'POST') {
+      const body = await request.json().catch(() => null);
+      if (!body) return fail('请求体不是合法 JSON');
+      try {
+        const saved = await saveLedger(db, code, body);
+        return json(saved);
+      } catch (e) {
+        return fail(e.message);
+      }
+    }
+    return fail('不支持的接口', 404);
+  }
+
+  /* 年度基础信息：编码 / 文号 / 合同号 批量导入 */
+  if (seg[0] === 'base') {
+    if (method === 'GET' && seg.length === 1) {
+      const rows = (await db.prepare('SELECT * FROM wb_base ORDER BY project_code').all()).results || [];
+      return json(rows);
+    }
+    if (method === 'POST' && seg.length === 1) {
+      const body = await request.json().catch(() => null);
+      const list = body && Array.isArray(body.rows) ? body.rows : null;
+      if (!list) return fail('请提交 rows 数组');
+      if (list.length > 200) return fail('一次最多导入 200 条');
+      const now = new Date().toISOString();
+      let n = 0;
+      for (const r of list) {
+        const code = String(r.code || r.project_code || '').trim().toUpperCase();
+        if (!/^YY\d{2}-\d{2}$/.test(code)) continue;
+        await db.prepare(`INSERT INTO wb_base(project_code,mofcom_no,training_no,budget_code,task_no,contract_no,updated_at)
+          VALUES(?,?,?,?,?,?,?) ON CONFLICT(project_code) DO UPDATE SET
+          mofcom_no=excluded.mofcom_no, training_no=excluded.training_no, budget_code=excluded.budget_code,
+          task_no=excluded.task_no, contract_no=excluded.contract_no, updated_at=excluded.updated_at`)
+          .bind(code, String(r.mofcom_no || '').slice(0, 60), String(r.training_no || '').slice(0, 60),
+            String(r.budget_code || '').slice(0, 60), String(r.task_no || '').slice(0, 60),
+            String(r.contract_no || '').slice(0, 60), now).run();
+        // 同步回班级主表，避免两处不一致
+        await db.prepare(`UPDATE wb_projects SET mofcom_no = COALESCE(NULLIF(?,''), mofcom_no),
+          training_no = COALESCE(NULLIF(?,''), training_no), budget_code = COALESCE(NULLIF(?,''), budget_code),
+          updated_at = ? WHERE code = ?`)
+          .bind(String(r.mofcom_no || ''), String(r.training_no || ''), String(r.budget_code || ''), now, code).run();
+        n += 1;
+      }
+      await db.prepare('INSERT INTO wb_logs(project_code,actor,action,detail,created_at) VALUES(?,?,?,?,?)')
+        .bind('', '财务老师', '基础信息导入', `批量导入 ${n} 期编码/文号/合同号`, now).run();
+      return json({ ok: true, count: n });
+    }
+    return fail('不支持的接口', 404);
+  }
+
+  /* 学员名单：整表保存（支持增删改），返回保险人数与差异 */
+  if (seg[0] === 'trainees' && seg.length === 2) {
+    const code = decodeURIComponent(seg[1]);
+    if (method === 'GET') {
+      const rows = (await db.prepare('SELECT * FROM wb_trainees WHERE project_code = ? ORDER BY seq').bind(code).all()).results || [];
+      return json(rows);
+    }
+    if (method === 'POST') {
+      const body = await request.json().catch(() => null);
+      const list = body && Array.isArray(body.rows) ? body.rows : null;
+      if (!list) return fail('请提交 rows 数组');
+      if (list.length > 300) return fail('单期学员不超过 300 人');
+      try {
+        const saved = await saveTrainees(db, code, list);
+        return json(saved);
+      } catch (e) {
+        return fail(e.message);
+      }
+    }
+    return fail('不支持的接口', 404);
+  }
+
+  /* 资料库下载：走鉴权代理，避免模板与合同被直链抓取 */
+  if (seg[0] === 'lib' && seg.length >= 2 && method === 'GET') {
+    const rel = decodeURIComponent(seg.slice(1).join('/'));
+    if (rel !== 'manifest.json' && !/^[a-z]+\/[^/\\]{1,120}$/.test(rel)) return fail('路径不合法');
+    if (!env.ASSETS) return fail('静态资源绑定缺失', 500);
+    const target = new URL(`/private/workbench/assets/library/${rel}`, url.origin);
+    const asset = await env.ASSETS.fetch(new Request(target.toString(), { method: 'GET' }));
+    if (!asset.ok) return fail('文件不存在', 404);
+    const filename = rel.split('/').pop();
+    const ascii = filename.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_') || 'file';
+    const headers = new Headers(asset.headers);
+    headers.set('Content-Disposition', `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(filename).replace(/'/g, '%27')}`);
+    headers.set('Cache-Control', 'private, max-age=600');
+    return new Response(asset.body, { status: 200, headers });
   }
 
   /* 报销口径：wb_meta 中存一份覆盖值，未维护时回落到 _meta.js 默认 */
@@ -436,7 +578,17 @@ async function handle(request, env, path) {
       await saveBudget(db, code, rows);
       return json({ ok: true, count: rows.length, total: round2(rows.reduce((s, r) => s + num(r.amount), 0)) });
     }
-    if (method === 'GET' && sub === 'files') return json(await listFiles(db, code));
+    if (method === 'POST' && sub === 'invoice') {
+      const body = await request.json().catch(() => null);
+      if (!body) return fail('请求体不是合法 JSON');
+      try {
+        const saved = await saveInvoice(db, code, body);
+        return json(saved);
+      } catch (e) {
+        return fail(e.message);
+      }
+    }
+    if (method === 'GET' && sub === 'files') return json(await listFiles(db, code, '', url.searchParams.get('all') === '1'));
     if (method === 'POST' && sub === 'files') {
       const form = await request.formData().catch(() => null);
       const file = form && form.get('file');
@@ -444,7 +596,8 @@ async function handle(request, env, path) {
       const stage = String(form.get('stage') || '').slice(0, 20);
       const defCode = String(form.get('def_code') || '').slice(0, 20);
       const note = String(form.get('note') || '').slice(0, 240);
-      const saved = await storeFile(db, { projectCode: code, stage, defCode, file, note });
+      const replace = String(form.get('replace') || '').slice(0, 60);
+      const saved = await storeFile(db, { projectCode: code, stage, defCode, file, note, replace });
       return json(saved, 201);
     }
     return fail('不支持的接口', 404);
@@ -546,6 +699,10 @@ async function getProject(db, code) {
   const budget = (await db.prepare('SELECT * FROM wb_budget WHERE project_code = ? ORDER BY id').bind(code).all()).results || [];
   const trainees = (await db.prepare('SELECT * FROM wb_trainees WHERE project_code = ? ORDER BY seq').bind(code).all()).results || [];
   const logs = (await db.prepare('SELECT * FROM wb_logs WHERE project_code = ? ORDER BY id DESC LIMIT 20').bind(code).all()).results || [];
+  const invoice = await db.prepare('SELECT * FROM wb_invoice WHERE project_code = ?').bind(code).first();
+  const claimMeta = await db.prepare('SELECT * FROM wb_claim_meta WHERE project_code = ?').bind(code).first();
+  const claimRows = (await db.prepare('SELECT * FROM wb_claims WHERE project_code = ?').bind(code).all()).results || [];
+  const base = await db.prepare('SELECT * FROM wb_base WHERE project_code = ?').bind(code).first();
 
   const required = matList.filter((m) => m.required);
   const lines = settleLines(fin);
@@ -554,9 +711,89 @@ async function getProject(db, code) {
     total: required.length,
     done: required.filter((m) => m.status === '已通过').length,
     todo: required.filter((m) => m.status === '未开始' || m.status === '需补正').length,
-    finance: fin || null, budget, trainees, logs, files,
+    finance: fin || null, budget, trainees, logs, files, invoice: invoice || null,
+    base: base || null,
+    claim: { meta: claimMeta || null, rows: claimRows },
+    insured_ppl: trainees.filter((t) => t.insured === 1 || t.insured === '1' || t.insured === null).length,
     settlement: { ...lines, upper: rmbUpper(lines.total) },
   };
+}
+
+async function loadLedger(db) {
+  const rows = (await db.prepare('SELECT * FROM wb_claims').all()).results || [];
+  const metas = (await db.prepare('SELECT * FROM wb_claim_meta').all()).results || [];
+  return { rows, metas, updated_at: new Date().toISOString() };
+}
+
+async function saveLedger(db, code, body) {
+  const now = new Date().toISOString();
+  const rows = Array.isArray(body.rows) ? body.rows.slice(0, 80) : [];
+  let n = 0;
+  for (const r of rows) {
+    const cat = String(r.category || '').slice(0, 40);
+    if (!cat) continue;
+    const amt = r.amount === null || r.amount === '' ? null : round2(num(r.amount));
+    if (amt !== null && (amt < 0 || amt > 1e9)) throw new Error(`「${cat}」金额超出合理范围`);
+    await db.prepare(`INSERT INTO wb_claims(project_code,category,amount,note,updated_at) VALUES(?,?,?,?,?)
+      ON CONFLICT(project_code,category) DO UPDATE SET amount=excluded.amount, note=excluded.note, updated_at=excluded.updated_at`)
+      .bind(code, cat, amt, String(r.note || '').slice(0, 160), now).run();
+    n += 1;
+  }
+  const m = body.meta || {};
+  const meta = {
+    status: String(m.status || '待报销').slice(0, 20),
+    submit_date: String(m.submit_date || '').slice(0, 10),
+    posting_no: String(m.posting_no || '').slice(0, 40),
+    remit: m.remit === null || m.remit === '' || m.remit === undefined ? null : round2(num(m.remit)),
+    ppl: m.ppl === null || m.ppl === '' || m.ppl === undefined ? null : Math.round(num(m.ppl)),
+    site: String(m.site || '').slice(0, 60),
+    note: String(m.note || '').slice(0, 240),
+    agent: String(m.agent || '').slice(0, 40),
+  };
+  await db.prepare(`INSERT INTO wb_claim_meta(project_code,status,submit_date,posting_no,remit,ppl,site,note,agent,updated_at)
+    VALUES(?,?,?,?,?,?,?,?,?,?)
+    ON CONFLICT(project_code) DO UPDATE SET status=excluded.status, submit_date=excluded.submit_date,
+    posting_no=excluded.posting_no, remit=excluded.remit, ppl=excluded.ppl, site=excluded.site,
+    note=excluded.note, agent=excluded.agent, updated_at=excluded.updated_at`)
+    .bind(code, meta.status, meta.submit_date, meta.posting_no, meta.remit, meta.ppl, meta.site, meta.note, meta.agent, now).run();
+  await db.prepare('INSERT INTO wb_logs(project_code,actor,action,detail,created_at) VALUES(?,?,?,?,?)')
+    .bind(code, '财务老师', '报销台账更新', `${n} 个费用科目 · 状态「${meta.status}」`, now).run();
+  const total = round2(rows.reduce((s, r) => s + (r.amount === null || r.amount === '' ? 0 : num(r.amount)), 0));
+  return { ok: true, code, count: n, total, meta, updated_at: now };
+}
+
+async function saveTrainees(db, code, list) {
+  const now = new Date().toISOString();
+  const rows = list.map((t, i) => ({
+    seq: Number(t.seq) || i + 1,
+    surname: String(t.surname || '').slice(0, 40),
+    given_name: String(t.given_name || '').slice(0, 40),
+    country: String(t.country || '').slice(0, 40),
+    level: String(t.level || '').slice(0, 20),
+    passport: String(t.passport || '').slice(0, 40),
+    arrival: String(t.arrival || '').slice(0, 10),
+    departure: String(t.departure || '').slice(0, 10),
+    days: Math.max(0, Math.round(num(t.days))),
+    insured: t.insured === 0 || t.insured === '0' || t.insured === false ? 0 : 1,
+    transit: round2(num(t.transit)),
+    note: String(t.note || '').slice(0, 120),
+  })).filter((t) => t.surname || t.given_name);
+  for (const t of rows) {
+    if (t.arrival && t.departure && t.departure < t.arrival) {
+      throw new Error(`第 ${t.seq} 位学员离华日期早于抵华日期，请检查`);
+    }
+  }
+  await db.prepare('DELETE FROM wb_trainees WHERE project_code = ?').bind(code).run();
+  for (const t of rows) {
+    await db.prepare(`INSERT INTO wb_trainees(project_code,seq,surname,given_name,country,level,passport,arrival,departure,days,insured,transit,note)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .bind(code, t.seq, t.surname, t.given_name, t.country, t.level, t.passport, t.arrival, t.departure, t.days, t.insured, t.transit, t.note).run();
+  }
+  const insured = rows.filter((t) => t.insured).length;
+  await db.prepare(`UPDATE wb_finance SET participants = ? WHERE project_code = ?`).bind(rows.length, code).run();
+  await db.prepare('INSERT INTO wb_logs(project_code,actor,action,detail,created_at) VALUES(?,?,?,?,?)')
+    .bind(code, '财务老师', '学员名单保存', `${rows.length} 人 · 投保 ${insured} 人`, now).run();
+  return { ok: true, count: rows.length, insured, rows: rows.map((t) => ({ ...t, project_code: code })) };
 }
 
 async function loadPolicy(db) {

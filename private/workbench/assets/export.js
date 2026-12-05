@@ -705,6 +705,10 @@
       if (!skip("13")) files["附件13_拨款申请表.xlsx"] = book13(p);
     }
     if (p.trainees && p.trainees.length && !skip("1")) files["附件1_食宿费明细表.xlsx"] = book1(p);
+    if (p.trainees && p.trainees.length) {
+      if (!skip("5")) files["附件5_零用费签收单.xlsx"] = book5(p);
+      if (!skip("9")) files["附件9_中转费签收单.xlsx"] = book9(p);
+    }
     files["材料清单与完成情况.xlsx"] = bookMaterials(p);
     if (p.budget && p.budget.length) {
       files["预算表.xlsx"] = bookBudget({
@@ -860,6 +864,166 @@
     },
   };
 
+/* --------- 附件5 学员零用费签收单 --------- */
+  function book5(p) {
+    const list = p.trainees || [];
+    const total = r2(p.finance?.pocket || 0);
+    const per = list.length ? r2(total / list.length) : 0;
+    const { wb, ws } = newBook("5零用费签收单", [7, 16, 24, 11, 15, 14, 13, 16, 18]);
+    title(ws, "援外培训项目学员零用费签收单", 9, 1, 15);
+    title(ws, "（附件5）", 9, 2, 10.5);
+    kv(ws, 4, [["培训班名称", p.name], ["培训班编码", p.training_no || p.code]]);
+    kv(ws, 5, [["举办时间", `${p.start_date} 至 ${p.end_date}`], ["发放日期", today()]]);
+    kv(ws, 6, [["发放标准", "150 元/人/天（副部级及以上 200 元/人/天）"], ["金额合计（元）", money2(total)]]);
+    const heads = ["序号", "姓（英文）", "名（英文）", "国家", "护照号码", "在华天数", "发放金额（元）", "签收人签字", "备注"];
+    heads.forEach((h, i) => {
+      const c = ws.getCell(8, i + 1);
+      c.value = h; c.font = F(9.5, true); c.alignment = AL(); c.border = BORDER;
+      c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: HEAD } };
+    });
+    let r = 9;
+    for (const t of list) {
+      const amt = per || r2((t.days || 0) * 150);
+      const vals = [t.seq, t.surname, t.given_name, t.country, t.passport, t.days, amt, "", ""];
+      vals.forEach((v, i) => {
+        const c = ws.getCell(r, i + 1);
+        c.value = v; c.font = F(9); c.border = BORDER;
+        c.alignment = AL(i === 1 || i === 2 ? "left" : "center");
+        if (i === 6) c.numFmt = "#,##0.00";
+      });
+      ws.getRow(r).height = 26;
+      r += 1;
+    }
+    merged(ws, r, 1, r, 6, `合计 ${list.length} 人`, { font: F(10, true), align: AL("center") });
+    const tc = ws.getCell(r, 7);
+    tc.value = total || r2(per * list.length);
+    tc.font = F(10, true); tc.numFmt = "#,##0.00"; tc.alignment = AL("right", false);
+    tc.fill = { type: "pattern", pattern: "solid", fgColor: { argb: TOT } };
+    styleRange(ws, r, 1, r, 9, {});
+    r += 2;
+    kv(ws, r, [["经办人", ""], ["财务审核", ""], ["部门负责人", ""]]);
+    kv(ws, r + 1, [["承办单位（盖章）", "中华女子学院"], ["日期", ""]]);
+    return wb;
+  }
+
+  /* --------- 附件9 学员境外中转费签收单 --------- */
+  function book9(p) {
+    const list = (p.trainees || []);
+    const total = r2(p.finance?.transit_overseas || 0);
+    const per = list.length ? r2(total / list.length) : 0;
+    const { wb, ws } = newBook("9中转费签收单", [7, 16, 24, 11, 15, 16, 14, 14, 16, 18]);
+    title(ws, "援外培训项目学员境外中转费签收单", 10, 1, 15);
+    title(ws, "（附件9）", 10, 2, 10.5);
+    kv(ws, 4, [["培训班名称", p.name], ["培训班编码", p.training_no || p.code]]);
+    kv(ws, 5, [["举办时间", `${p.start_date} 至 ${p.end_date}`], ["金额合计（元）", money2(total)]]);
+    kv(ws, 6, [["发放标准", "1400 元/人（副部级及以上 2100 元/人）；单程中转超 6 小时或累计超 8 小时"], ["发放日期", today()]]);
+    const heads = ["序号", "姓（英文）", "名（英文）", "国家", "护照号码", "中转路线", "中转时长", "发放金额（元）", "签收人签字", "备注"];
+    heads.forEach((h, i) => {
+      const c = ws.getCell(8, i + 1);
+      c.value = h; c.font = F(9.5, true); c.alignment = AL(); c.border = BORDER;
+      c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: HEAD } };
+    });
+    let r = 9;
+    for (const t of list) {
+      const amt = Number(t.transit) || per || 1400;
+      const vals = [t.seq, t.surname, t.given_name, t.country, t.passport, "", t.transit ? `${t.transit} 小时` : "", amt, "", t.note || ""];
+      vals.forEach((v, i) => {
+        const c = ws.getCell(r, i + 1);
+        c.value = v; c.font = F(9); c.border = BORDER;
+        c.alignment = AL(i === 1 || i === 2 || i === 9 ? "left" : "center");
+        if (i === 7) c.numFmt = "#,##0.00";
+      });
+      ws.getRow(r).height = 26;
+      r += 1;
+    }
+    merged(ws, r, 1, r, 7, `合计 ${list.length} 人`, { font: F(10, true), align: AL("center") });
+    const tc = ws.getCell(r, 8);
+    tc.value = total || r2(per * list.length);
+    tc.font = F(10, true); tc.numFmt = "#,##0.00"; tc.alignment = AL("right", false);
+    tc.fill = { type: "pattern", pattern: "solid", fgColor: { argb: TOT } };
+    styleRange(ws, r, 1, r, 10, {});
+    r += 2;
+    kv(ws, r, [["经办人", ""], ["财务审核", ""], ["部门负责人", ""]]);
+    kv(ws, r + 1, [["承办单位（盖章）", "中华女子学院"], ["日期", ""]]);
+    return wb;
+  }
+
+  /* --------- 报销台账 --------- */
+  function bookLedger(payload) {
+    const { periods, cats, data, meta } = payload;
+    const ncol = periods.length + 2;
+    const { wb, ws } = newBook("支出台账", [26].concat(periods.map(() => 11), [12]));
+    title(ws, "各期培训班支出明细汇总（费用分类 × 培训班期号）", ncol, 1, 14);
+    ws.getCell(2, 1).value = `数据来源：已制单业务数据 · 导出日期 ${today()}　承办单位：中华女子学院`;
+    ws.getCell(2, 1).font = F(9);
+    const hd = ["费用分类"].concat(periods.map((c) => c.replace("YY26-", "")), ["合计"]);
+    hd.forEach((h, i) => {
+      const c = ws.getCell(4, i + 1);
+      c.value = h; c.font = F(9.5, true); c.alignment = AL(); c.border = BORDER;
+      c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: HEAD } };
+    });
+    let r = 5;
+    for (const cat of cats) {
+      const vals = [cat].concat(periods.map((c) => {
+        const v = data[c]?.[cat];
+        return v === null || v === undefined ? "/" : Number(v);
+      }));
+      let sum = 0;
+      vals.forEach((v, i) => {
+        const c = ws.getCell(r, i + 1);
+        c.value = v; c.font = F(9); c.border = BORDER;
+        c.alignment = AL(i === 0 ? "left" : "center");
+        if (i > 0 && typeof v === "number") { c.numFmt = "#,##0.00"; sum += v; }
+      });
+      const tc = ws.getCell(r, ncol);
+      tc.value = r2(sum); tc.font = F(9, true); tc.numFmt = "#,##0.00"; tc.border = BORDER;
+      tc.alignment = AL("right", false); tc.fill = { type: "pattern", pattern: "solid", fgColor: { argb: TOT } };
+      r += 1;
+    }
+    const rowsDef = [
+      ["合计", (c) => cats.reduce((s, cat) => s + (Number(data[c]?.[cat]) || 0), 0), true],
+      ["商务部汇款", (c) => (meta[c]?.remit ? Number(meta[c].remit) : "/"), false],
+      ["差额（支出－汇款）", (c) => (meta[c]?.remit ? r2(cats.reduce((s, cat) => s + (Number(data[c]?.[cat]) || 0), 0) - Number(meta[c].remit)) : "/"), false],
+      ["人数", (c) => (meta[c]?.ppl || "/"), false],
+      ["考察地", (c) => (meta[c]?.site || "/"), false],
+      ["报销状态", (c) => (meta[c]?.status || "待报销"), false],
+      ["交单日期", (c) => (meta[c]?.submit_date || "/"), false],
+      ["制单号", (c) => (meta[c]?.posting_no || "/"), false],
+    ];
+    for (const [label, fn, bold] of rowsDef) {
+      const c0 = ws.getCell(r, 1);
+      c0.value = label; c0.font = F(9.5, !!bold); c0.border = BORDER; c0.alignment = AL("left");
+      c0.fill = { type: "pattern", pattern: "solid", fgColor: { argb: TOT } };
+      periods.forEach((c, i) => {
+        const cell = ws.getCell(r, i + 2);
+        cell.value = fn(c);
+        cell.font = F(9, !!bold);
+        cell.border = BORDER;
+        cell.alignment = AL(typeof cell.value === "number" ? "right" : "center", false);
+        if (typeof cell.value === "number") cell.numFmt = "#,##0.00";
+      });
+      ws.getCell(r, ncol).border = BORDER;
+      r += 1;
+    }
+    return wb;
+  }
+
+  WBX.sign5 = async (code) => {
+    await ensureLibs();
+    const p = await api(`/api/projects/${code}`);
+    save(new Blob([await buf(book5(p))], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `附件5_零用费签收单_${code}.xlsx`);
+  };
+  WBX.sign9 = async (code) => {
+    await ensureLibs();
+    const p = await api(`/api/projects/${code}`);
+    save(new Blob([await buf(book9(p))], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `附件9_中转费签收单_${code}.xlsx`);
+  };
+  WBX.ledger = async (payload) => {
+    await ensureLibs();
+    save(new Blob([await buf(bookLedger(payload))], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+      `援外培训支出台账_${today()}.xlsx`);
+  };
+  WBX._books5 = { book5, book9, bookLedger };
   window.WBX = WBX;
   // 供本地联调脚本调用（浏览器端不依赖）
   WBX._books = { book18, book19, book13, book1, bookMaterials, bookFinal, bookBudget, bookSummary };

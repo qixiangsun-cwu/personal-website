@@ -1,7 +1,7 @@
 /* 财务老师端 */
 let META = null;
 let POLICY = null;
-const state = { projects: [], current: null, tab: "overview", filter: { q: "", status: "" } };
+const state = { projects: [], current: null, tab: "overview", filter: { q: "", status: "" }, revealPassport: false };
 
 const FIN_GROUPS = [
   {
@@ -17,7 +17,7 @@ const FIN_GROUPS = [
       { k: "banquet", label: "4. 宴请费", hint: "200 元/人次，京内京外各 1 次" },
       { k: "pocket", label: "5. 零用费", hint: "150 元/人/天（副部级及以上 200）" },
       { k: "gift", label: "6. 小礼品费", hint: "200 元/人" },
-      { k: "insurance", label: "7. 保险费", hint: "学员 150 元/人 + 中方 4.8 元/人" },
+      { k: "insurance", label: "7. 保险费", hint: "学员 150 元/人；中方人员 0 元（不再单列）" },
       { k: "medical", label: "8. 医疗费", hint: "据实" },
       { k: "vip", label: "9. 贵宾室费", hint: "非部级为 0" },
     ],
@@ -119,13 +119,15 @@ async function boot() {
 function renderSidebar(active = "") {
   const nav = [
     { href: "#/home", icon: "home", text: "工作台" },
-    { href: "#/manual/apply", icon: "clock", text: "全流程时间轴" },
+    { href: "#/flow", icon: "clock", text: "全流程" },
     { href: "#/projects", icon: "list", text: "全部班级" },
-    { href: "#/budget", icon: "money", text: "预算测算" },
-    { href: "#/guide", icon: "book", text: "五阶段指引" },
-    { href: "#/standards", icon: "check", text: "报销口径" },
+    { href: "#/ledger", icon: "money", text: "报销台账" },
+    { href: "#/budget", icon: "chart", text: "预算测算" },
+    { href: "#/standards", icon: "check", text: "费用标准" },
+    { href: "#/library", icon: "book", text: "模板与合同" },
+    { href: "#/base", icon: "grid", text: "年度基础信息" },
   ];
-  const on = (h) => (h === "#/manual/apply" ? active.startsWith("#/manual") : active === h);
+  const on = (h) => (h === "#/flow" ? (active.startsWith("#/flow") || active.startsWith("#/guide") || active.startsWith("#/manual")) : active === h);
   $("#nav").innerHTML = `<div class="nav-label">Finance</div>` + nav.map((n) =>
     `<a href="${n.href}" class="${on(n.href) ? "active" : ""}">${icon(n.icon)}<span>${n.text}</span></a>`).join("");
 }
@@ -137,9 +139,13 @@ async function route() {
   const parts = h.split("/").filter(Boolean);
   if (parts[0] === "class" && parts[1]) return openClass(parts[1], parts[2] || "overview");
   if (parts[0] === "projects") { renderSidebar("#/projects"); return viewProjects(); }
-  if (parts[0] === "manual") { renderSidebar("#/manual"); return viewManual(parts[1] || "apply"); }
+  if (parts[0] === "flow") { renderSidebar("#/flow"); return viewFlow(parts[1]); }
+  if (parts[0] === "ledger") { renderSidebar("#/ledger"); return viewLedger(parts[1] ? decodeURIComponent(parts[1]) : ""); }
+  if (parts[0] === "library") { renderSidebar("#/library"); return viewLibrary(); }
+  if (parts[0] === "base") { renderSidebar("#/base"); return viewBase(); }
+  if (parts[0] === "manual") { renderSidebar("#/flow"); return viewFlow(MANUAL_STAGE_MAP[parts[1]] || parts[1]); }
   if (parts[0] === "budget") { renderSidebar("#/budget"); return viewBudget(); }
-  if (parts[0] === "guide") { renderSidebar("#/guide"); return viewGuide(parts[1]); }
+  if (parts[0] === "guide") { renderSidebar("#/flow"); return viewFlow(parts[1]); }
   if (parts[0] === "standards") { renderSidebar("#/standards"); return viewStandards(); }
   if (parts[0] === "policy") { POLICY_DRAFT = []; renderSidebar("#/standards"); return viewPolicy(); }
   renderSidebar("#/home");
@@ -149,6 +155,8 @@ async function route() {
 /* ---------------- 首页 ---------------- */
 const PROC = () => (META?.manual?.process || []);
 const PROC_STAGE = { plan: "budget", approve: "budget", procure: "prepare", prepare: "prepare", execute: "execute", settle: "settle", archive: "archive" };
+/* 旧链接（#/manual/apply 等）统一跳到合并后的全流程视图 */
+const MANUAL_STAGE_MAP = { apply: "budget", plan: "budget", approve: "budget", procure: "prepare", prepare: "prepare", execute: "execute", settle: "settle", archive: "archive" };
 
 /* 报销口径：用户维护值优先，未维护时回落到 META 默认 */
 const policyList = () => (POLICY?.standards?.length ? POLICY.standards : (META?.standards || []));
@@ -229,14 +237,16 @@ async function viewHome() {
         </div>
       </div>
       <div class="hero-act">
-        <a class="btn btn-gold" href="#/manual/apply">${icon("clock")}看全流程</a>
+        <a class="btn btn-gold" href="#/flow">${icon("clock")}看全流程</a>
         <a class="btn" href="#/projects">${icon("list")}进入班级</a>
       </div>
     </div>
 
+    ${alertBanner(stats.projects)}
+
     <div class="flow-strip mt16">
       ${META.stages.map((s, i) => `
-        <a class="fs-item" href="#/guide/${s.key}">
+        <a class="fs-item" href="#/flow/${s.key}">
           <div class="fs-no">STAGE ${String(i + 1).padStart(2, "0")}</div>
           <div class="fs-name">${esc(s.name)}</div>
           <div class="fs-win">${esc(s.window)}</div>
@@ -258,7 +268,7 @@ async function viewHome() {
       <div class="card-head">
         <h3>八节点全流程</h3>
         <span class="sub">从项目申报到财务卷归档 · 点击任一节点，查看动作、责任方与交付物</span>
-        <div class="right"><a class="btn btn-sm" href="#/manual/apply">展开完整版</a></div>
+        <div class="right"><a class="btn btn-sm" href="#/flow">展开完整版</a></div>
       </div>
       <div class="card-body" style="padding-top:10px">
         ${tlNav(procNodes, "")}
@@ -327,6 +337,11 @@ async function viewHome() {
     { label: "需补正", value: ms["需补正"] || 0, color: "#b8433a" },
     { label: "未开始", value: ms["未开始"] || 0, color: "#c9c2b4" },
   ], { center: stats.missing_total, centerLabel: "缺口项", unit: " 项" });
+
+  const ab = $("#abDetail");
+  if (ab) ab.addEventListener("click", () => alertsSheet(stats.projects));
+  const ah = $("#abHealth");
+  if (ah) ah.addEventListener("click", () => healthCheck());
 }
 
 function buildTodoRows(missing) {
@@ -424,6 +439,7 @@ async function openClass(code, tab) {
           <div><span>预算编码</span><b>${p.budget_code || "待填"}</b></div>
           <div><span>京外考察</span><b>${p.province || "—"}</b></div>
           <div><span>附件</span><b>${(p.files || []).length} 份</b></div>
+          <div><span>报销状态</span><b>${esc(p.claim?.meta?.status || "待报销")}</b></div>
           <div><span>结算合计</span><b>¥ ${money(p.settlement.total)}</b></div>
         </div>
       </div>
@@ -483,6 +499,10 @@ function renderOverview(p) {
               <b class="mono" style="margin-left:auto;font-size:18px;color:var(--ink)">¥ ${money(p.settlement.total)}</b>
             </div>
             <div class="muted" style="font-size:11.5px">${p.settlement.upper}</div>
+            <div class="flex" style="padding:10px 0 0;gap:8px;align-items:center">
+              <span class="muted" style="font-size:11.5px">报销状态</span>${claimBadge(p.claim?.meta?.status)}
+              <a class="link" style="margin-left:auto;font-size:11.5px" href="#/ledger/${p.code}">台账与制单 →</a>
+            </div>
           </div>
           <a class="btn btn-soft mt12" style="width:100%" href="#/class/${p.code}/settlement">编辑结算数据</a>
         </div>
@@ -515,19 +535,33 @@ function renderOverview(p) {
       ${p.budget.map((b) => `<tr><td>${esc(b.grp)} · ${esc(b.item)}</td><td class="num">${money(b.amount)}</td><td class="muted">${esc(b.note)}</td></tr>`).join("")}
       <tr><td><b>预算合计</b></td><td class="num"><b>${money(p.budget.reduce((s, b) => s + (b.amount || 0), 0))}</b></td><td></td></tr>
       </tbody></table></div></div></div>` : ""}
-    ${p.trainees.length ? `<div class="card mt16"><div class="card-head"><h3>学员与在华天数</h3>
-      <span class="sub">${p.trainees.length} 人 · 依据学员信息表抵离日期</span></div>
-      <div class="card-body" style="padding:0;max-height:360px;overflow:auto"><div class="tbl-wrap"><table class="tbl">
-        <thead><tr><th>#</th><th>姓名</th><th>国家</th><th>级别</th><th>护照号</th><th>抵华</th><th>离华</th><th>天数</th></tr></thead>
+    ${(() => { const tc = traineeChecks(p); return `
+    <div class="card mt16"><div class="card-head"><h3>学员名单与保险</h3>
+      <span class="sub">${p.trainees.length} 人 · 投保 ${tc.insured} 人 · 应列保险费 ¥ ${money(tc.expect)}</span>
+      <div class="right">
+        <button class="btn btn-sm" id="trEdit">${icon("edit")}编辑名单</button>
+        <button class="btn btn-sm btn-soft" id="trPeek">${state.revealPassport ? "隐藏护照号" : "显示护照号"}</button>
+      </div></div>
+      ${tc.issues.length ? `<div class="card-body" style="padding:0 16px"><div class="point" style="margin:12px 0 0;background:#fdf3f2;border-color:#e8c7c3">
+        <b>校验提示</b>　${tc.issues.map(esc).join("；")}</div></div>` : ""}
+      ${!p.trainees.length ? `<div class="card-body"><div class="empty">尚未导入学员名单。
+        <div class="mt12"><button class="btn btn-sm btn-soft" id="trEdit2">导入或录入名单</button></div></div></div>` : ""}
+      <div class="card-body" style="padding:0;max-height:380px;overflow:auto"><div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>#</th><th>姓名</th><th>国家</th><th>级别</th><th>护照号</th><th>抵华</th><th>离华</th><th>天数</th><th>投保</th></tr></thead>
         <tbody>${p.trainees.map((t) => `<tr><td class="muted">${t.seq}</td>
           <td>${esc(t.surname)} ${esc(t.given_name)}</td><td>${esc(t.country)}</td>
-          <td class="muted">${esc(t.level)}</td><td class="mono" style="font-size:11.5px">${esc(t.passport)}</td>
-          <td class="muted">${t.arrival?.slice(5)}</td><td class="muted">${t.departure?.slice(5)}</td>
-          <td class="num">${t.days}</td></tr>`).join("")}</tbody></table></div></div></div>` : ""}`;
+          <td class="muted">${esc(t.level)}</td><td class="mono" style="font-size:11.5px">${esc(maskPassport(t.passport))}</td>
+          <td class="muted">${(t.arrival || "").slice(5)}</td><td class="muted">${(t.departure || "").slice(5)}</td>
+          <td class="num">${t.days}</td>
+          <td>${t.insured === 0 ? `<span class="badge b-gray">未投</span>` : `<span class="badge b-green">已投</span>`}</td></tr>`).join("")}</tbody></table></div></div></div>`; })()}`;
   barRows($("#ovStages"), p.stages.map((s) => {
     const pend = p.materials.filter((m) => m.stage === s.key && m.required && ["已提交", "填报中", "需补正"].includes(m.status)).length;
     return { label: s.name, pct: s.progress, note: `${s.done}/${s.total} 已通过${pend ? ` · ${pend} 待审` : ""}` };
   }));
+  const trBtn = $("#trEdit") || $("#trEdit2");
+  if (trBtn) trBtn.addEventListener("click", () => traineeSheet(p));
+  const peek = $("#trPeek");
+  if (peek) peek.addEventListener("click", () => { state.revealPassport = !state.revealPassport; renderOverview(p); });
 }
 
 /* ---------------- 阶段材料 ---------------- */
@@ -549,6 +583,13 @@ function renderStage(p, stageKey) {
             <p class="muted" style="margin:6px 0 0">${s.desc}　点开材料卡片可查看或上传审批、签字、盖章后的文件。</p>
           </div>
         </div>
+        ${flowNodeBlock(p, stageKey)}
+        ${stageKey === "archive" ? `<div class="invoice-cta">
+          <div><span class="eyebrow">Invoice · 后续环节</span>
+            <b>材料报送后，进入开票</b>
+            <p>${p.invoice?.status === "已开票" ? `已开票 · ${esc(p.invoice.invoice_no || "发票号待补")}` : "登记发票号码、开票日期与价税合计，并上传发票文件归档。"}</p></div>
+          <a class="btn ${p.invoice?.status === "已开票" ? "" : "btn-primary"}" href="#/class/${p.code}/invoice">${p.invoice?.status === "已开票" ? "查看发票" : "去开票"} →</a>
+        </div>` : ""}
         <div id="matList">${req.map(matCard).join("")}</div>
         ${opt.length ? `<div class="mt16">
           <div class="flex" style="margin-bottom:8px"><b style="font-size:13px">条件适用材料</b>
@@ -738,7 +779,10 @@ function renderSettlement(p) {
     <div class="grid g-2-1">
       <div class="card">
         <div class="card-head"><h3>附件18 费用结算明细表</h3><span class="sub">金额可直接修改，管理费与税费按公式自动生成</span>
-          <div class="right"><a class="btn btn-sm btn-soft" href="#/class/${p.code}/settle">${icon("up")}结算附件 / 上传</a></div></div>
+          <div class="right">
+            <button class="btn btn-sm" onclick="WBX.sign5('${p.code}')">附件5 签收单</button>
+            <button class="btn btn-sm" onclick="WBX.sign9('${p.code}')">附件9 中转费</button>
+            <a class="btn btn-sm btn-soft" href="#/class/${p.code}/settle">${icon("up")}结算附件 / 上传</a></div></div>
         <div class="card-body">
           <div class="form-row" style="grid-template-columns:repeat(4,1fr)">
             <div class="field"><label>实际人数</label><input id="f-participants" type="number" value="${f.participants ?? ""}"></div>
@@ -1104,7 +1148,7 @@ function viewGuide(key) {
       <div><div class="eyebrow">Financial Process</div>
         <h2>五个阶段，一条主线</h2>
         <p>${esc(g.goal)}</p></div>
-      <div class="right"><a class="btn" href="#/manual/apply">八节点全流程 →</a></div>
+      <div class="right"><a class="btn" href="#/flow">八节点全流程 →</a></div>
     </div>
     <div class="card">
       <div class="card-body" style="padding:16px 24px 6px">${tlNav(nodes, active)}</div>
@@ -1119,11 +1163,11 @@ function viewGuide(key) {
               <div class="tx">${esc(x)}</div></div>`).join("")}
           </div>
           <div class="tl-foot">
-            ${idx > 0 ? `<a class="btn btn-sm" href="#/guide/${META.stages[idx - 1].key}">← 上一阶段</a>` : ""}
+            ${idx > 0 ? `<a class="btn btn-sm" href="#/flow/${META.stages[idx - 1].key}">← 上一阶段</a>` : ""}
             <span class="sp"></span>
             ${idx < META.stages.length - 1
-              ? `<a class="btn btn-sm btn-soft" href="#/guide/${META.stages[idx + 1].key}">下一阶段：${esc(META.stages[idx + 1].name)} →</a>`
-              : `<a class="btn btn-sm btn-soft" href="#/manual/apply">对照八节点全流程 →</a>`}
+              ? `<a class="btn btn-sm btn-soft" href="#/flow/${META.stages[idx + 1].key}">下一阶段：${esc(META.stages[idx + 1].name)} →</a>`
+              : `<a class="btn btn-sm btn-soft" href="#/flow">对照八节点全流程 →</a>`}
           </div>
         </div>
         <div class="tl-side">
@@ -1287,7 +1331,7 @@ function viewManual(tab) {
       <div class="right"><a class="btn btn-gold" href="#/budget">${icon("money")}预算测算</a></div>
     </div>
     <div class="flex wrap" style="gap:7px;margin-bottom:18px">
-      <a class="btn btn-sm ${isProc ? "btn-soft" : ""}" href="#/manual/apply">八节点全流程</a>
+      <a class="btn btn-sm ${isProc ? "btn-soft" : ""}" href="#/flow">八节点全流程</a>
       ${MANUAL_SUB.map((t) => `<a class="btn btn-sm ${t.k === tab ? "btn-soft" : ""}" href="#/manual/${t.k}">${t.n}</a>`).join("")}
     </div>
     ${isProc ? manualProcCard(active) : `<div id="mbody">${renderManualBody(tab, M)}</div>`}`;
@@ -1333,7 +1377,7 @@ function manualProcCard(activeKey) {
             <span class="sp"></span>
             ${idx < M.process.length - 1
               ? `<a class="btn btn-sm btn-soft" href="#/manual/${M.process[idx + 1].key}">下一步：${esc(M.process[idx + 1].name)} →</a>`
-              : `<a class="btn btn-sm btn-soft" href="#/manual/apply">回到第 1 个节点</a>`}
+              : `<a class="btn btn-sm btn-soft" href="#/flow">回到第 1 个节点</a>`}
           </div>
         </div>
         <div class="tl-side">
@@ -1643,4 +1687,744 @@ function viewBudget() {
   });
 }
 
+/* ============================================================
+   2026-12 升级模块：全流程合并视图 / 报销台账 / 模板与合同 / 年度基础信息
+   学员名单与保险校验 / 时间节点提醒 / 附件换版
+   ============================================================ */
+
+const LIB = "assets/library/";
+const CLAIM_CLASS = { "待报销": "b-gray", "已交单": "b-gold", "审核中": "b-blue", "已报销": "b-green", "已退回": "b-red" };
+const claimBadge = (s) => `<span class="badge ${CLAIM_CLASS[s] || "b-gray"}">${esc(s || "待报销")}</span>`;
+const TODAY = () => (META?.today || new Date().toISOString().slice(0, 10));
+
+function addDays(iso, d) {
+  if (!iso) return "";
+  const dt = new Date(iso + "T00:00:00");
+  if (Number.isNaN(dt.getTime())) return "";
+  dt.setDate(dt.getDate() + Number(d) || 0);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())}`;
+}
+function nodeDate(n, start, end) {
+  const base = n.anchor === "end" ? (end || start) : (start || end);
+  return addDays(base, n.d || 0);
+}
+function daysBetween(a, b) {
+  const d1 = new Date(a + "T00:00:00"), d2 = new Date(b + "T00:00:00");
+  return Math.round((d2 - d1) / 86400000);
+}
+function nodeState(date, archived) {
+  if (!date) return { cls: "", label: "待定" };
+  if (archived) return { cls: "done", label: "已完成" };
+  const gap = daysBetween(TODAY(), date);
+  if (gap < 0) return { cls: "over", label: `逾期 ${-gap} 天` };
+  if (gap === 0) return { cls: "now", label: "今天" };
+  if (gap <= 7) return { cls: "soon", label: `${gap} 天后` };
+  return { cls: "", label: `${gap} 天后` };
+}
+const flowStage = (key) => (META.flow || []).find((s) => s.key === key);
+
+/* ---------------- 通用弹层 ---------------- */
+function openSheet(title, body, width = 720) {
+  const old = $("#wbSheet");
+  if (old) old.remove();
+  const el = document.createElement("div");
+  el.id = "wbSheet";
+  el.className = "sheet-mask";
+  el.innerHTML = `<div class="sheet" style="max-width:${width}px">
+    <div class="sheet-head"><b>${esc(title)}</b><button class="sheet-x" data-close>×</button></div>
+    <div class="sheet-body">${body}</div></div>`;
+  document.body.appendChild(el);
+  el.addEventListener("click", (e) => {
+    if (e.target === el || e.target.hasAttribute("data-close")) el.remove();
+  });
+  return el;
+}
+
+/* ---------------- 全流程（五阶段 × 时间节点 合并） ---------------- */
+function viewFlow(key) {
+  const stages = META.flow || [];
+  const active = stages.some((s) => s.key === key) ? key : stages[0]?.key;
+  setCrumb("财务工作台 / <b>全流程</b>");
+  $("#view").innerHTML = `
+    <div class="page-head">
+      <div><div class="eyebrow">Financial Process</div>
+        <h2>全流程：五个阶段 · 时间节点 · 交付材料</h2>
+        <p>${esc(META.flowNote || "")} 节点日期以开班日 / 结班日为基准自动推算，进入任一班级后显示实际日期与逾期状态。</p></div>
+      <div class="right">
+        <a class="btn" href="#/projects">${icon("list")}按班级看</a>
+        <a class="btn btn-gold" href="#/budget">${icon("money")}预算测算</a>
+      </div>
+    </div>
+    <div class="flow-rail">
+      ${stages.map((s, i) => `<a class="fr-item ${s.key === active ? "on" : ""}" href="#/flow/${s.key}">
+        <span class="fr-no">0${i + 1}</span>
+        <b>${esc(s.name)}</b>
+        <small>${s.nodes.length} 个节点</small>
+      </a>`).join("")}
+    </div>
+    ${stages.map((s, i) => {
+      const g = META.guide[s.key] || {};
+      const defs = META.defs.filter((d) => d.stage === s.key);
+      return `<div class="card stage-block ${s.key === active ? "open" : ""}" id="flow-${s.key}">
+        <div class="sb-head">
+          <span class="sb-no">STAGE 0${i + 1}</span>
+          <h3>${esc(s.name)}</h3>
+          <span class="badge b-gold">${esc(stageWindow(s.key))}</span>
+          <span class="muted" style="margin-left:auto;font-size:12px">${s.nodes.length} 节点 · ${defs.length} 份材料（必备 ${defs.filter((d) => d.required).length}）</span>
+        </div>
+        <div class="sb-grid">
+          <div class="sb-nodes">
+            ${s.nodes.map((n) => `<div class="fnode">
+              <div class="fd"><b>${esc(n.t)}</b><small>${n.anchor === "end" ? "结班后" : "开班前"}</small></div>
+              <div class="fx"><b>${esc(n.title)}</b>
+                <span class="muted">${esc(n.owner)} ｜ 交付：${esc(n.out)}</span></div>
+            </div>`).join("")}
+          </div>
+          <div class="sb-side">
+            ${g.goal ? `<div class="side-block"><h4>阶段目标</h4><div style="font-size:12.5px;color:var(--ink-2);line-height:1.8">${esc(g.goal)}</div></div>` : ""}
+            ${g.steps ? `<div class="side-block"><h4>操作步骤</h4>
+              <ol class="mini-ol">${g.steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol></div>` : ""}
+            <div class="side-block"><h4>交付材料</h4>
+              <div class="flex wrap" style="gap:6px">${defs.map((d) => `<a class="chip ${d.required ? "gold" : ""}" href="#/projects">${esc(d.code)} · ${esc(d.name)}</a>`).join("")}</div>
+            </div>
+            ${g.basis ? `<div class="side-block"><h4>依据</h4><div class="basis">${esc(g.basis)}</div></div>` : ""}
+            ${g.risks ? `<div class="side-block"><h4>易错点</h4><ul class="risk-list">${g.risks.map((r) => `<li>${esc(r)}</li>`).join("")}</ul></div>` : ""}
+          </div>
+        </div>
+      </div>`;
+    }).join("")}
+    <div class="card mt16">
+      <div class="card-head"><h3>全流程一览</h3><span class="sub">一条时间轴串起申报、采购、执行、结算、归档</span>
+        <div class="right"><a class="btn btn-sm" href="#/library">模板与合同 →</a></div></div>
+      <div class="card-body"><div class="axis">
+        ${stages.map((s, i) => `<div class="axis-seg">
+          <div class="axis-dot"></div>
+          <b>0${i + 1} ${esc(s.name)}</b>
+          <div class="axis-nodes">${s.nodes.map((n) => `<span class="axis-chip" title="${esc(n.title)}">${esc(n.t)}</span>`).join("")}</div>
+        </div>`).join("")}
+      </div></div>
+    </div>`;
+  if (location.hash.includes("#flow-") === false && active) {
+    const el = document.getElementById(`flow-${active}`);
+    if (el && key && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+function stageWindow(key) {
+  const s = META.stages.find((x) => x.key === key);
+  return s ? s.window : "";
+}
+
+/* 班级页：阶段时间节点块 */
+function flowNodeBlock(p, stageKey) {
+  const st = flowStage(stageKey);
+  if (!st) return "";
+  const archived = p.status === "已归档";
+  return `<div class="card" style="margin-bottom:14px">
+    <div class="card-head"><h3>本阶段时间节点</h3>
+      <span class="sub">开班 ${p.start_date} · 结班 ${p.end_date} · 按节点自动推算</span></div>
+    <div class="card-body" style="padding:8px 20px 14px">
+      <div class="fnodes">
+        ${st.nodes.map((n) => {
+          const date = nodeDate(n, p.start_date, p.end_date);
+          const s = nodeState(date, archived);
+          return `<div class="fnode ${s.cls}">
+            <div class="fd"><b>${date ? date.slice(5) : "—"}</b><small>${esc(n.t)}</small></div>
+            <div class="fx"><b>${esc(n.title)}</b><span class="muted">${esc(n.owner)} ｜ ${esc(n.out)}</span></div>
+            <div class="fs">${s.label}</div>
+          </div>`;
+        }).join("")}
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ---------------- 报销台账 ---------------- */
+let LEDGER = null;
+let LEDGER_ALL = false;
+
+async function loadLedger() {
+  if (LEDGER) return LEDGER;
+  const [seed, db] = await Promise.all([
+    fetch(LIB + "ledger-seed.json").then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    api("/api/ledger").catch(() => ({ rows: [], metas: [] })),
+  ]);
+  const data = {}, notes = {}, meta = {};
+  const periods = (seed?.periods || []).slice();
+  const cats = (seed?.categories || META.claimCats || []).slice();
+  if (seed) {
+    for (const c of periods) {
+      data[c] = {};
+      for (const cat of cats) data[c][cat] = seed.matrix?.[cat]?.[c] ?? null;
+      meta[c] = { status: "待报销", submit_date: "", posting_no: "", remit: seed.remit?.[c] ?? null,
+        ppl: seed.ppl?.[c] ?? null, site: seed.site?.[c] ?? "", note: "", sourced: true };
+    }
+  }
+  for (const m of db.metas || []) {
+    meta[m.project_code] = Object.assign({}, meta[m.project_code] || {}, m);
+    if (!periods.includes(m.project_code)) periods.push(m.project_code);
+  }
+  for (const r of db.rows || []) {
+    (data[r.project_code] || (data[r.project_code] = {}))[r.category] = r.amount;
+    if (!periods.includes(r.project_code)) periods.push(r.project_code);
+    if (r.note) (notes[r.project_code] || (notes[r.project_code] = {}))[r.category] = r.note;
+  }
+  for (const cat of META.claimCats || []) if (!cats.includes(cat)) cats.push(cat);
+  periods.sort();
+  LEDGER = { periods, cats, data, notes, meta, seed };
+  return LEDGER;
+}
+const ledgerTotal = (code) => (LEDGER.cats || []).reduce((s, c) => s + (Number(LEDGER.data[code]?.[c]) || 0), 0);
+const ledgerFilled = (code) => ledgerTotal(code) >= 50000 || (LEDGER.cats || []).filter((c) => Number(LEDGER.data[code]?.[c]) > 0).length >= 8;
+
+async function viewLedger(code) {
+  setCrumb("财务工作台 / <b>报销台账</b>");
+  $("#view").innerHTML = `<div class="empty"><div class="skeleton" style="height:90px"></div></div>`;
+  if (!state.projects.length) state.projects = await api("/api/projects").catch(() => []);
+  await loadLedger();
+  const all = state.projects;
+  const filledPeriods = LEDGER.periods.filter((c) => ledgerFilled(c));
+  const periods = LEDGER_ALL ? LEDGER.periods : filledPeriods;
+  const totalAll = filledPeriods.reduce((s, c) => s + ledgerTotal(c), 0);
+  const remitAll = filledPeriods.reduce((s, c) => s + (Number(LEDGER.meta[c]?.remit) || 0), 0);
+  const submitted = LEDGER.periods.filter((c) => LEDGER.meta[c]?.status && LEDGER.meta[c].status !== "待报销").length;
+  const over = filledPeriods.filter((c) => Number(LEDGER.meta[c]?.remit) && ledgerTotal(c) > Number(LEDGER.meta[c].remit));
+  const statusCount = META.claimStatus.reduce((o, s) => (o[s] = LEDGER.periods.filter((c) => (LEDGER.meta[c]?.status || "待报销") === s).length, o), {});
+
+  const topCats = (LEDGER.cats || []).map((cat) => ({
+    cat, sum: filledPeriods.reduce((s, c) => s + (Number(LEDGER.data[c]?.[cat]) || 0), 0),
+  })).filter((x) => x.sum > 0).sort((a, b) => b.sum - a.sum).slice(0, 10);
+  const maxCat = topCats[0]?.sum || 1;
+
+  $("#view").innerHTML = `
+    <div class="page-head">
+      <div><div class="eyebrow">Reimbursement Ledger</div>
+        <h2>已制单业务数据 · 报销台账</h2>
+        <p>来源：<b>已制单业务数据 2026-11-04</b>。可直接改金额与状态，改动实时入库；报销状态取「已交单 / 审核中 / 已报销」。</p></div>
+      <div class="right">
+        <button class="btn" id="lgToggle">${LEDGER_ALL ? "只看已制单期" : `显示全部 ${LEDGER.periods.length} 期`}</button>
+        <button class="btn" id="lgCheck">${icon("alert")}漏报检查</button>
+        <button class="btn btn-gold" id="lgExport">${icon("down")}导出台账</button>
+      </div>
+    </div>
+    <div class="grid g4">
+      ${[
+        ["制单期数", filledPeriods.length, "期", `全部 ${LEDGER.periods.length} 期已建列`],
+        ["支出合计", "¥ " + money0(totalAll), "", "含 27 类费用科目"],
+        ["商务部汇款", "¥ " + money0(remitAll), "", remitAll ? `差额 ¥ ${money0(totalAll - remitAll)}` : "待补汇款金额"],
+        ["已交单及以上", submitted, "期", `待报销 ${statusCount["待报销"] || 0} 期`],
+      ].map(([l, v, u, f]) => `<div class="card kpi"><div class="label">${l}</div>
+        <div class="value">${v}<small>${u || ""}</small></div><div class="foot">${f}</div></div>`).join("")}
+    </div>
+    ${over.length ? `<div class="point" style="margin:14px 0 0;border-color:#e8c7c3;background:#fdf3f2">
+      <b>超支提示</b>　支出高于商务部汇款：${over.map((c) => `<a class="link" href="#/ledger/${c}">${c}</a>`).join("、")}。上报前请核对是否有科目串用或未核销预付款。</div>` : ""}
+    <div class="card mt16">
+      <div class="card-head"><h3>费用分类 × 培训班期号</h3>
+        <span class="sub">点列头的期号可维护状态、汇款、人数与考察地；金额格直接修改，失焦即保存</span>
+        <div class="right"><span class="badge b-gold">共 ${LEDGER.cats.length} 类</span></div></div>
+      <div class="card-body" style="padding:0">
+        <div class="lg-wrap"><table class="lg-tbl">
+          <thead><tr><th class="lg-cat">费用分类</th>
+            ${periods.map((c) => {
+              const m = LEDGER.meta[c] || {};
+              return `<th class="lg-per ${c === code ? "on" : ""}"><a href="#/ledger/${c}" data-meta="${c}">${c.replace("YY26-", "")}</a>
+                <span class="lg-st">${esc((m.status || "待报销").slice(0, 2))}</span></th>`;
+            }).join("")}<th class="lg-sum">合计</th></tr></thead>
+          <tbody>
+            ${LEDGER.cats.map((cat) => `<tr><td class="lg-cat">${esc(cat)}</td>
+              ${periods.map((c) => `<td><input class="lg-in" data-c="${c}" data-k="${esc(cat)}"
+                value="${LEDGER.data[c]?.[cat] ?? ""}" inputmode="decimal" placeholder="/"></td>`).join("")}
+              <td class="lg-sum" data-row="${esc(cat)}">${money0(LEDGER.cats ? periods.reduce((s, c) => s + (Number(LEDGER.data[c]?.[cat]) || 0), 0) : 0)}</td></tr>`).join("")}
+          </tbody>
+          <tfoot>
+            <tr class="lg-foot"><td class="lg-cat">合计</td>
+              ${periods.map((c) => `<td data-col="${c}"><b>${money0(ledgerTotal(c))}</b></td>`).join("")}
+              <td class="lg-sum"><b>${money0(periods.reduce((s, c) => s + ledgerTotal(c), 0))}</b></td></tr>
+            <tr><td class="lg-cat">商务部汇款</td>
+              ${periods.map((c) => `<td class="muted">${LEDGER.meta[c]?.remit ? money0(LEDGER.meta[c].remit) : "—"}</td>`).join("")}<td class="lg-sum muted"></td></tr>
+            <tr><td class="lg-cat">人数 / 考察地</td>
+              ${periods.map((c) => `<td class="muted" style="font-size:11px">${LEDGER.meta[c]?.ppl ?? "—"} 人<br>${esc(LEDGER.meta[c]?.site || "")}</td>`).join("")}<td class="lg-sum muted"></td></tr>
+          </tfoot>
+        </table></div>
+      </div>
+    </div>
+    <div class="grid g-2-1 mt16">
+      <div class="card">
+        <div class="card-head"><h3>科目结构</h3><span class="sub">按已制单期汇总，前 10 类</span></div>
+        <div class="card-body">
+          ${topCats.map((t) => `<div class="catbar">
+            <span class="cb-name">${esc(t.cat)}</span>
+            <span class="cb-bar"><i style="width:${Math.max(3, (t.sum / maxCat) * 100)}%"></i></span>
+            <b class="mono">${money0(t.sum)}</b></div>`).join("")}
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>报销状态</h3></div>
+        <div class="card-body">
+          ${META.claimStatus.map((s) => `<div class="flex" style="padding:7px 0;border-bottom:1px dashed var(--line-2)">
+            ${claimBadge(s)}<b class="mono" style="margin-left:auto">${statusCount[s] || 0} 期</b></div>`).join("")}
+          <div class="muted" style="font-size:11.5px;margin-top:10px;line-height:1.7">
+            录音里提到的「系统显示待报销、实际已交单」，在这里就是 <b>状态 = 已交单</b>；交单日期与制单号一并留痕，丢失时可追溯。</div>
+        </div>
+      </div>
+    </div>
+    ${code ? ledgerPeriodCard(code, all) : ""}`;
+
+  $("#lgToggle").addEventListener("click", () => { LEDGER_ALL = !LEDGER_ALL; viewLedger(code); });
+  $("#lgCheck").addEventListener("click", () => ledgerCheckSheet(all));
+  $("#lgExport").addEventListener("click", async () => {
+    await WBX.ledger({ periods, cats: LEDGER.cats, data: LEDGER.data, meta: LEDGER.meta, total: (c) => ledgerTotal(c) });
+    toast("台账已导出", "ok");
+  });
+  $$("[data-meta]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); ledgerMetaSheet(a.dataset.meta); }));
+  $$(".lg-in").forEach((inp) => {
+    inp.addEventListener("change", () => ledgerSaveCell(inp.dataset.c, inp.dataset.k, inp.value));
+    inp.addEventListener("keydown", (e) => { if (e.key === "Enter") inp.blur(); });
+  });
+  if (code) {
+    const card = $("#lgPeriod");
+    if (card && card.scrollIntoView) card.scrollIntoView({ behavior: "smooth", block: "center" });
+    $$("[data-set]").forEach((b) => b.addEventListener("click", async () => {
+      const c = b.dataset.code, st = b.dataset.set;
+      const meta = Object.assign({}, LEDGER.meta[c] || {}, { status: st, submit_date: (LEDGER.meta[c]?.submit_date) || (st === "已交单" ? TODAY() : "") });
+      try {
+        await api(`/api/ledger/${c}`, { method: "POST", body: JSON.stringify({ rows: [], meta }) });
+        LEDGER.meta[c] = meta;
+        toast(`${c} → ${st}`, "ok");
+        viewLedger(c);
+      } catch (e) { toast(e.message, "err"); }
+    }));
+    const noteSave = $("#lgNoteSave");
+    if (noteSave) noteSave.addEventListener("click", async () => {
+      const meta = Object.assign({}, LEDGER.meta[code] || {}, { note: $("#lgNote").value.trim() });
+      try {
+        await api(`/api/ledger/${code}`, { method: "POST", body: JSON.stringify({ rows: [], meta }) });
+        LEDGER.meta[code] = meta;
+        toast("说明已保存", "ok");
+      } catch (e) { toast(e.message, "err"); }
+    });
+  }
+}
+
+function ledgerPeriodCard(code, projects) {
+  const m = LEDGER.meta[code] || {};
+  const pj = projects.find((p) => p.code === code);
+  const total = ledgerTotal(code);
+  const diff = m.remit ? total - Number(m.remit) : null;
+  return `<div class="card mt16" id="lgPeriod">
+    <div class="card-head"><h3>${code} 报销状态</h3>${claimBadge(m.status)}
+      <span class="sub" style="margin-left:8px">${esc(pj?.name || "台账期号，未在班级列表")}</span>
+      <div class="right">${pj ? `<a class="btn btn-sm" href="#/class/${code}/settlement">进班级结算表</a>` : ""}</div></div>
+    <div class="card-body">
+      <div class="grid g4" style="gap:14px">
+        ${[["支出合计", "¥ " + money0(total)], ["商务部汇款", m.remit ? "¥ " + money0(m.remit) : "—"],
+           ["差额（支出－汇款）", diff === null ? "—" : (diff > 0 ? "+" : "") + money0(diff)], ["人数 / 考察地", `${m.ppl ?? "—"} 人 / ${m.site || "—"}`]]
+          .map(([k, v]) => `<div><div class="muted" style="font-size:11.5px">${k}</div><b style="font-size:15px">${v}</b></div>`).join("")}
+      </div>
+      <div class="flex wrap mt12" style="gap:8px;align-items:center">
+        <span class="chip">交单日期：${esc(m.submit_date || "未登记")}</span>
+        <span class="chip">制单号：${esc(m.posting_no || "未登记")}</span>
+        <span class="chip">经办 / 代报：${esc(m.agent || "本人")}</span>
+        <button class="btn btn-sm btn-soft" style="margin-left:auto" onclick="ledgerMetaSheet('${code}')">${icon("edit")}维护本期状态</button>
+      </div>
+      <div class="flex wrap mt12" style="gap:8px;align-items:center">
+        <span class="muted" style="font-size:11.5px">一键改状态</span>
+        ${META.claimStatus.filter((s) => s !== "待报销").map((s) => `<button class="btn btn-sm" data-set="${s}" data-code="${code}">${s}</button>`).join("")}
+      </div>
+      <div class="mt12">
+        <div class="muted" style="font-size:11.5px;margin-bottom:5px">本期无支出 / 特殊情况说明（如“重庆妇联无法开票，以说明替代”）</div>
+        <textarea class="paste" rows="2" id="lgNote" placeholder="写清哪一项没有支出、原因是什么">${esc(m.note || "")}</textarea>
+        <div class="flex" style="justify-content:flex-end;margin-top:8px"><button class="btn btn-sm" id="lgNoteSave">保存说明</button></div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function ledgerMetaSheet(code) {
+  const m = LEDGER.meta[code] || {};
+  const el = openSheet(`${code} · 报销状态与制单信息`, `
+    <div class="form-grid">
+      <label>报销状态<select id="mStatus">${META.claimStatus.map((s) => `<option ${((m.status || "待报销") === s) ? "selected" : ""}>${s}</option>`).join("")}</select></label>
+      <label>交单日期<input type="date" id="mDate" value="${esc(m.submit_date || "")}"></label>
+      <label>制单号<input id="mNo" value="${esc(m.posting_no || "")}" placeholder="如 20261104001"></label>
+      <label>商务部汇款（元）<input id="mRemit" inputmode="decimal" value="${m.remit ?? ""}"></label>
+      <label>人数<input id="mPpl" inputmode="numeric" value="${m.ppl ?? ""}"></label>
+      <label>考察地<input id="mSite" value="${esc(m.site || "")}" placeholder="如 杭州 / 长春"></label>
+      <label>经办人 / 代报人<input id="mAgent" value="${esc(m.agent || "")}" placeholder="本人办理可留空"></label>
+      <label class="span2">备注<input id="mNote" value="${esc(m.note || "")}" placeholder="如 重庆妇联无法开票，已用说明替代"></label>
+    </div>
+    <div class="flex mt16" style="justify-content:flex-end;gap:8px">
+      <button class="btn" data-close>取消</button>
+      <button class="btn btn-gold" id="mSave">保存</button>
+    </div>`, 560);
+  el.querySelector("#mSave").addEventListener("click", async () => {
+    const meta = {
+      status: el.querySelector("#mStatus").value,
+      submit_date: el.querySelector("#mDate").value,
+      posting_no: el.querySelector("#mNo").value.trim(),
+      remit: el.querySelector("#mRemit").value,
+      ppl: el.querySelector("#mPpl").value,
+      site: el.querySelector("#mSite").value.trim(),
+      agent: el.querySelector("#mAgent").value.trim(),
+      note: el.querySelector("#mNote").value.trim(),
+    };
+    await api(`/api/ledger/${code}`, { method: "POST", body: JSON.stringify({ rows: [], meta }) });
+    LEDGER.meta[code] = Object.assign({}, LEDGER.meta[code], meta, { remit: meta.remit === "" ? null : Number(meta.remit), ppl: meta.ppl === "" ? null : Number(meta.ppl) });
+    el.remove();
+    toast(`${code} 状态已更新为「${meta.status}」`, "ok");
+    viewLedger(code);
+  });
+}
+
+async function ledgerSaveCell(code, cat, value) {
+  const v = String(value).trim();
+  const amt = v === "" || v === "/" ? null : Number(v.replace(/,/g, ""));
+  if (amt !== null && !Number.isFinite(amt)) return toast("请输入数字，无此项填 / 或留空", "err");
+  LEDGER.data[code] = LEDGER.data[code] || {};
+  LEDGER.data[code][cat] = amt;
+  const meta = LEDGER.meta[code] || {};
+  try {
+    await api(`/api/ledger/${code}`, { method: "POST", body: JSON.stringify({ rows: [{ category: cat, amount: amt }], meta }) });
+    const td = $(`[data-col="${code}"]`);
+    if (td) td.innerHTML = `<b>${money0(ledgerTotal(code))}</b>`;
+    $$("[data-row]").forEach((c) => {
+      const k = c.dataset.row;
+      let s = 0;
+      $$(`.lg-in[data-k="${CSS.escape(k)}"]`).forEach((i) => { s += Number(i.value) || 0; });
+      c.textContent = money0(s);
+    });
+  } catch (e) {
+    toast(`保存失败：${e.message}`, "err");
+  }
+}
+
+function ledgerCheckSheet(projects) {
+  const filled = LEDGER.periods.filter((c) => ledgerFilled(c));
+  const avg = {};
+  for (const cat of LEDGER.cats) {
+    const vals = filled.map((c) => Number(LEDGER.data[c]?.[cat]) || 0).filter((v) => v > 0);
+    avg[cat] = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+  }
+  const rows = [];
+  for (const c of filled) {
+    const missing = LEDGER.cats.filter((cat) => (Number(LEDGER.data[c]?.[cat]) || 0) === 0 && avg[cat] > 3000);
+    if (missing.length) rows.push({ code: c, missing });
+  }
+  const settleDiff = filled.map((c) => {
+    const p = projects.find((x) => x.code === c);
+    const led = ledgerTotal(c);
+    return { code: c, led, settle: p?.settle || 0, diff: led - (p?.settle || 0) };
+  }).filter((x) => x.settle && Math.abs(x.diff) > Math.max(2000, x.settle * 0.05));
+  openSheet("漏报与差异检查", `
+    <div class="point" style="margin:0 0 14px"><b>检查口径</b>　① 同类科目的平均支出 > 3000 元，而本期为 0 或空 → 疑似漏报；
+      ② 台账合计与结算表合计相差超过 5% 且 > 2000 元 → 需说明。</div>
+    <h4 style="margin:0 0 8px;font-size:13px">① 疑似漏报（${rows.length} 期）</h4>
+    ${rows.length ? `<table class="tbl"><thead><tr><th>期号</th><th>空科目</th><th></th></tr></thead><tbody>
+      ${rows.map((r) => `<tr><td><b>${r.code}</b></td><td class="muted">${r.missing.map(esc).join("、")}</td>
+        <td class="right"><a class="btn btn-sm" href="#/ledger/${r.code}">去补录</a></td></tr>`).join("")}</tbody></table>`
+      : `<div class="empty">未发现明显漏报</div>`}
+    <h4 style="margin:18px 0 8px;font-size:13px">② 台账与结算表差异（${settleDiff.length} 期）</h4>
+    ${settleDiff.length ? `<table class="tbl"><thead><tr><th>期号</th><th style="text-align:right">台账合计</th><th style="text-align:right">结算表</th><th style="text-align:right">差额</th></tr></thead><tbody>
+      ${settleDiff.map((r) => `<tr><td><b>${r.code}</b></td><td class="num">${money(r.led)}</td><td class="num">${money(r.settle)}</td>
+        <td class="num" style="color:${r.diff > 0 ? "#b8433a" : "#24795d"}">${money(r.diff)}</td></tr>`).join("")}</tbody></table>`
+      : `<div class="empty">台账与结算表一致或结算表未录入</div>`}
+  `, 760);
+}
+
+/* ---------------- 模板与合同 ---------------- */
+let LIB_MANIFEST = null;
+const LIB_GROUPS = [
+  ["tpl", "合同与表单模板", "签订、用章、领票、宴请与礼品说明——需要哪张表直接下载"],
+  ["contract", "2026 已签总合同（盖章版）", "京内酒店、培训材料、摄影、翻译、京内用车；审计与财务要材料时直接调取"],
+  ["std", "费用标准与制度依据", "财行〔2021〕16 号配套口径、住宿限额、税率、结算材料完备性"],
+  ["flow", "流程与核算范本", "分工、审核要点、资金管理、核算范本、应急预案"],
+  ["plan", "日程与年度安排", "A 进 A 出 / A 进 B 出 两套 14 天模板、44 期总表、日程样例"],
+  ["data", "原始数据", "已制单业务数据（台账来源）"],
+];
+
+async function viewLibrary() {
+  setCrumb("财务工作台 / <b>模板与合同</b>");
+  $("#view").innerHTML = `<div class="empty"><div class="skeleton" style="height:90px"></div></div>`;
+  if (!LIB_MANIFEST) {
+    const res = await api("/api/lib/manifest.json").catch(() => null);
+    LIB_MANIFEST = res && res.items ? res : { items: [] };
+  }
+  const items = LIB_MANIFEST.items || [];
+  const link = (f) => `${WB_BASE}/lib/${encodeURI(f.replace("assets/library/", ""))}?key=${encodeURIComponent(WB_KEY())}`;
+  $("#view").innerHTML = `
+    <div class="page-head">
+      <div><div class="eyebrow">Templates & Contracts</div>
+        <h2>模板与合同资料库</h2>
+        <p>合同、表单、标准、日程集中在这里。下载走登录校验，链接不外泄；材料卡片里的「模板」按钮直达对应文件。</p></div>
+      <div class="right"><span class="badge b-gold">${items.length} 份</span></div>
+    </div>
+    ${LIB_GROUPS.map(([k, name, desc]) => {
+      const list = items.filter((i) => i.group === k);
+      if (!list.length) return "";
+      return `<div class="card" style="margin-bottom:14px">
+        <div class="card-head"><h3>${name}</h3><span class="sub">${desc}</span></div>
+        <div class="card-body" style="padding:6px 0">
+          ${list.map((i) => `<a class="lib-row" href="${link(i.file)}" download>
+            <span class="lib-ico">${(i.file.split(".").pop() || "").toUpperCase()}</span>
+            <span class="lib-name"><b>${esc(i.name)}</b><small>${esc(i.note || "")}</small></span>
+            <span class="lib-size">${fileSize(i.size)}</span>
+            <span class="lib-dl">${icon("down")}</span></a>`).join("")}
+        </div>
+      </div>`;
+    }).join("")}
+    <div class="point"><b>盖章提醒</b>　领取发票时须填写《票据领用申请表》（姓名、电话、到账时间、金额）并盖章；
+      邮件收到的<b>审核结果</b>与本表一并于报送前盖章归档，扫描件上传到对应班级的「报送与归档」阶段。</div>`;
+}
+
+/* ---------------- 年度基础信息 ---------------- */
+async function viewBase() {
+  setCrumb("财务工作台 / <b>年度基础信息</b>");
+  if (!state.projects.length) state.projects = await api("/api/projects").catch(() => []);
+  const saved = await api("/api/base").catch(() => []);
+  const map = Object.fromEntries((saved || []).map((r) => [r.project_code, r]));
+  const codes = state.projects.map((p) => p.code);
+  $("#view").innerHTML = `
+    <div class="page-head">
+      <div><div class="eyebrow">Base Information</div>
+        <h2>年度基础信息 · 编码与文号</h2>
+        <p>全年培训班编码、任务文书号、合同号一次导入，班级页与结算套表自动带出，避免逐期手填。</p></div>
+      <div class="right"><button class="btn btn-gold" id="bImport">${icon("up")}批量导入</button></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>${codes.length} 期</h3><span class="sub">改完失焦即保存；空值不会覆盖已有数据</span></div>
+      <div class="card-body" style="padding:0">
+        <div class="tbl-wrap"><table class="tbl base-tbl">
+          <thead><tr><th>期号</th><th>商务部项目编号</th><th>培训班编码</th><th>预算编码</th><th>任务文书号</th><th>承包合同编号</th></tr></thead>
+          <tbody>${codes.map((c) => {
+            const r = map[c] || {};
+            const p = state.projects.find((x) => x.code === c) || {};
+            return `<tr data-code="${c}">
+              <td><b>${c}</b><div class="muted" style="font-size:11px">${esc((p.name || "").slice(0, 12))}</div></td>
+              ${["mofcom_no", "training_no", "budget_code", "task_no", "contract_no"].map((k) => `<td>
+                <input class="base-in" data-k="${k}" value="${esc(r[k] ?? p[k] ?? "")}" placeholder="—"></td>`).join("")}
+            </tr>`;
+          }).join("")}</tbody>
+        </table></div>
+      </div>
+    </div>
+    <div class="point mt16"><b>批量导入格式</b>　每行一期，用 Tab 或逗号分隔：
+      期号、商务部项目编号、培训班编码、预算编码、任务文书号、承包合同编号；可从 Excel 直接复制粘贴。</div>`;
+  $$(".base-in").forEach((inp) => inp.addEventListener("change", async () => {
+    const code = inp.closest("tr").dataset.code;
+    const row = { code };
+    inp.closest("tr").querySelectorAll(".base-in").forEach((i) => (row[i.dataset.k] = i.value.trim()));
+    try {
+      await api("/api/base", { method: "POST", body: JSON.stringify({ rows: [row] }) });
+      toast(`${code} 已保存`, "ok");
+    } catch (e) { toast(e.message, "err"); }
+  }));
+  $("#bImport").addEventListener("click", () => {
+    const el = openSheet("批量导入编码 / 文号 / 合同号", `
+      <p class="muted" style="margin-top:0;font-size:12.5px">从 Excel 复制后整段粘贴，第一列期号不可省略；只有表头的行会自动跳过。</p>
+      <textarea id="bText" class="paste" rows="12" placeholder="YY26-41	商研修批〔2026〕xxx号	2026P01	128001000000165101-21	商研修批〔2026〕108号	商研援培联〔2026〕第 59 号"></textarea>
+      <div class="flex mt12" style="justify-content:flex-end;gap:8px">
+        <button class="btn" data-close>取消</button><button class="btn btn-gold" id="bDo">导入</button></div>`, 680);
+    el.querySelector("#bDo").addEventListener("click", async () => {
+      const txt = el.querySelector("#bText").value.trim();
+      if (!txt) return toast("请先粘贴内容", "err");
+      const rows = txt.split(/\r?\n/).map((line) => line.split(/\t|,|，|;|；/).map((s) => s.trim()))
+        .filter((cells) => cells.length >= 2 && /^YY\d{2}-\d{2}$/i.test(cells[0]))
+        .map((cells) => ({ code: cells[0].toUpperCase(), mofcom_no: cells[1] || "", training_no: cells[2] || "",
+          budget_code: cells[3] || "", task_no: cells[4] || "", contract_no: cells[5] || "" }));
+      if (!rows.length) return toast("没有识别到有效行（期号需为 YY26-01 格式）", "err");
+      const res = await api("/api/base", { method: "POST", body: JSON.stringify({ rows }) });
+      el.remove();
+      toast(`已导入 ${res.count} 期`, "ok");
+      viewBase();
+    });
+  });
+}
+
+/* ---------------- 学员名单与保险校验 ---------------- */
+function maskPassport(s) {
+  const t = String(s || "");
+  if (!t) return "—";
+  if (state.revealPassport) return t;
+  if (t.length <= 4) return "****";
+  return t.slice(0, 2) + "****" + t.slice(-3);
+}
+
+function traineeChecks(p) {
+  const list = p.trainees || [];
+  const insured = list.filter((t) => t.insured !== 0).length;
+  const listDays = list.reduce((s, t) => Math.max(s, Number(t.days) || 0), 0);
+  const fee = Number(p.finance?.insurance) || 0;
+  const expect = insured * 150;
+  const issues = [];
+  if (list.length && p.actual_ppl && list.length !== Number(p.actual_ppl)) {
+    issues.push(`名单 ${list.length} 人与实到 ${p.actual_ppl} 人不一致，保险按名单人数购买`);
+  }
+  if (list.length && expect && Math.abs(fee - expect) > 1) {
+    issues.push(`结算表保险费 ${money(fee)} 元，与 ${insured} 人 × 150 元（${money(expect)}）不符`);
+  }
+  if (listDays && p.days && listDays > Number(p.days)) issues.push(`学员最长在华 ${listDays} 天，超过本期 ${p.days} 天，住宿费需按实际天数复核`);
+  return { insured, expect, fee, issues };
+}
+
+function traineeSheet(p) {
+  const rows = (p.trainees || []).map((t) => ({ ...t }));
+  while (rows.length < 1) rows.push({ seq: 1, surname: "", given_name: "", country: "", level: "", passport: "", arrival: p.start_date, departure: p.end_date, days: p.days, insured: 1 });
+  const el = openSheet(`${p.code} · 学员名单`, `
+    <div class="point" style="margin:0 0 12px"><b>联动规则</b>　名单人数变化 → 提示保险人数与实际人数差异；勾选「投保」的人数 × 150 元即为应列保险费；抵离日期换算出在华天数，住宿天数应 ≥ 在华天数。</div>
+    <div class="tbl-wrap" style="max-height:52vh;overflow:auto"><table class="tbl trav-tbl">
+      <thead><tr><th style="width:38px">#</th><th>姓</th><th>名</th><th>国家</th><th>级别</th><th>护照号</th><th>抵华</th><th>离华</th><th>天数</th><th style="width:52px">投保</th><th></th></tr></thead>
+      <tbody id="trBody">${rows.map(travRow).join("")}</tbody>
+    </table></div>
+    <div class="flex mt12" style="gap:8px">
+      <button class="btn btn-sm" id="trAdd">＋ 增加一行</button>
+      <span class="muted" style="font-size:11.5px;margin-left:auto" id="trStat">共 ${rows.length} 人</span>
+      <button class="btn btn-gold btn-sm" id="trSave">保存名单</button>
+    </div>`, 980);
+  const body = el.querySelector("#trBody");
+  const renumber = () => $$("#trBody tr").forEach((tr, i) => { tr.querySelector(".tr-seq").textContent = i + 1; });
+  renumber();
+  el.querySelector("#trAdd").addEventListener("click", () => {
+    body.insertAdjacentHTML("beforeend", travRow({ seq: body.children.length + 1, arrival: p.start_date, departure: p.end_date, days: p.days, insured: 1 }));
+    renumber();
+    el.querySelector("#trStat").textContent = `共 ${body.children.length} 人`;
+  });
+  body.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-del]");
+    if (!b) return;
+    b.closest("tr").remove();
+    renumber();
+    el.querySelector("#trStat").textContent = `共 ${body.children.length} 人`;
+  });
+  body.addEventListener("change", (e) => {
+    if (!e.target.classList.contains("tr-in")) return;
+    const tr = e.target.closest("tr");
+    if (e.target.dataset.k === "arrival" || e.target.dataset.k === "departure") {
+      const a = tr.querySelector('[data-k="arrival"]').value, d = tr.querySelector('[data-k="departure"]').value;
+      if (a && d) {
+        const days = daysBetween(a, d) + 1;
+        tr.querySelector('[data-k="days"]').value = days > 0 ? days : 0;
+        if (days <= 0) toast("离华日期早于抵华日期", "err");
+      }
+    }
+  });
+  el.querySelector("#trSave").addEventListener("click", async () => {
+    const list = $$("#trBody tr").map((tr, i) => {
+      const o = { seq: i + 1 };
+      tr.querySelectorAll(".tr-in").forEach((inp) => {
+        o[inp.dataset.k] = inp.dataset.k === "insured" ? (inp.checked ? 1 : 0) : inp.value.trim();
+      });
+      return o;
+    }).filter((t) => t.surname || t.given_name);
+    if (!list.length) return toast("至少填一位学员", "err");
+    try {
+      const res = await api(`/api/trainees/${p.code}`, { method: "POST", body: JSON.stringify({ rows: list }) });
+      el.remove();
+      toast(`已保存 ${res.count} 人，投保 ${res.insured} 人`, "ok");
+      openClass(p.code, "overview");
+    } catch (e) { toast(e.message, "err"); }
+  });
+}
+
+function travRow(t) {
+  const cell = (k, v, type = "text", w = "") => `<td><input class="tr-in" data-k="${k}" type="${type}" value="${esc(v ?? "")}" style="${w}"></td>`;
+  return `<tr>
+    <td class="tr-seq muted">${t.seq || ""}</td>
+    ${cell("surname", t.surname)}
+    ${cell("given_name", t.given_name)}
+    ${cell("country", t.country, "text", "width:86px")}
+    ${cell("level", t.level, "text", "width:64px")}
+    ${cell("passport", t.passport, "text", "width:110px")}
+    ${cell("arrival", t.arrival, "date", "width:118px")}
+    ${cell("departure", t.departure, "date", "width:118px")}
+    ${cell("days", t.days, "number", "width:52px")}
+    <td style="text-align:center"><input class="tr-in" data-k="insured" type="checkbox" ${t.insured === 0 || t.insured === "0" ? "" : "checked"}></td>
+    <td><button class="x-btn" data-del title="删除">×</button></td>
+  </tr>`;
+}
+
+/* ---------------- 首页：节点提醒 + 归档体检 ---------------- */
+function nodeAlerts(projects) {
+  const out = [];
+  for (const p of projects) {
+    if (p.status === "已归档") continue;
+    for (const st of META.flow || []) {
+      for (const n of st.nodes) {
+        const date = nodeDate(n, p.start_date, p.end_date);
+        if (!date) continue;
+        const gap = daysBetween(TODAY(), date);
+        if (gap >= -30 && gap <= 10) out.push({ code: p.code, date, gap, title: n.title, stage: st.name, stageKey: st.key, owner: n.owner });
+      }
+    }
+  }
+  return out.sort((a, b) => a.gap - b.gap);
+}
+
+function alertBanner(projects) {
+  const list = nodeAlerts(projects);
+  const overdue = list.filter((x) => x.gap < 0);
+  const soon = list.filter((x) => x.gap >= 0 && x.gap <= 10);
+  if (!list.length) return "";
+  return `<div class="alert-bar ${overdue.length ? "is-over" : ""}">
+    <div class="ab-ico">${icon(overdue.length ? "alert" : "clock")}</div>
+    <div class="ab-tx"><b>${overdue.length ? `${overdue.length} 个节点已逾期` : `${soon.length} 个节点 10 天内到期`}</b>
+      <span>${esc((overdue[0] || soon[0])?.code || "")} · ${esc((overdue[0] || soon[0])?.title || "")}</span></div>
+    <div class="ab-act">
+      <button class="btn btn-sm" id="abDetail">查看全部 ${list.length} 项</button>
+      <button class="btn btn-sm btn-soft" id="abHealth">${icon("check")}归档体检</button>
+    </div></div>`;
+}
+
+function alertsSheet(projects) {
+  const list = nodeAlerts(projects);
+  openSheet("时间节点提醒", `
+    <div class="point" style="margin:0 0 12px"><b>规则</b>　以开班日 / 结班日推算每个节点日期；逾期 30 天内与未来 10 天到期的节点在此集中提醒，点班级名进入处理。</div>
+    <table class="tbl"><thead><tr><th>日期</th><th>班级</th><th>节点</th><th>阶段</th><th>状态</th></tr></thead><tbody>
+      ${list.map((x) => `<tr><td class="mono">${x.date.slice(5)}</td>
+        <td><a class="link" href="#/class/${x.code}/${x.stageKey}">${x.code}</a></td>
+        <td>${esc(x.title)}<div class="muted" style="font-size:11px">${esc(x.owner)}</div></td>
+        <td class="muted">${esc(x.stage)}</td>
+        <td>${x.gap < 0 ? `<span class="badge b-red">逾期 ${-x.gap} 天</span>` : x.gap === 0 ? `<span class="badge b-gold">今天</span>` : `<span class="badge b-blue">${x.gap} 天后</span>`}</td></tr>`).join("")}
+    </tbody></table>`, 820);
+}
+
+async function healthCheck() {
+  const stats = await api("/api/stats");
+  const missing = stats.missing || [];
+  const byCode = {};
+  for (const m of missing) (byCode[m.code] || (byCode[m.code] = [])).push(m);
+  const emptyProjects = stats.projects.filter((p) => !(p.files > 0) && p.status !== "已归档");
+  openSheet("归档体检", `
+    <div class="grid g3" style="margin-bottom:14px">
+      ${[["缺件总数", stats.missing_total + " 项"], ["涉及班级", Object.keys(byCode).length + " 期"],
+         ["零附件班级", emptyProjects.length + " 期"]].map(([k, v]) => `<div class="card kpi" style="padding:14px">
+        <div class="label">${k}</div><div class="value" style="font-size:24px">${v}</div></div>`).join("")}
+    </div>
+    <table class="tbl"><thead><tr><th>班级</th><th>缺件（按阶段）</th><th>最近缺口</th></tr></thead><tbody>
+      ${Object.entries(byCode).map(([code, list]) => `<tr><td><a class="link" href="#/class/${code}/settlement">${code}</a></td>
+        <td class="muted" style="font-size:11.5px">${list.slice(0, 6).map((m) => `${esc(m.def_code)} ${esc(m.name)}`).join("；")}${list.length > 6 ? ` …共 ${list.length} 项` : ""}</td>
+        <td>${badge(list[0].status)}</td></tr>`).join("")}
+    </tbody></table>
+    <div class="point mt12"><b>提示</b>　报送前请确认：① 附件 5/9 签收单已签字；② 审核结果与本表已盖章；③ 附件 17 清单与实物一致。</div>`, 900);
+}
+
+/* ---------------- 版本替换 ---------------- */
+function replaceFile(fileId, code, defCode) {
+  const inp = document.createElement("input");
+  inp.type = "file";
+  inp.onchange = async () => {
+    const f = inp.files[0];
+    if (!f) return;
+    const fd = new FormData();
+    fd.append("file", f);
+    fd.append("def_code", defCode);
+    fd.append("replace", fileId);
+    fd.append("note", "换版上传");
+    try {
+      await api(`/api/projects/${code}/files`, { method: "POST", body: fd });
+      toast("已换版，旧版本保留为历史", "ok");
+      openClass(code, "settlement");
+    } catch (e) { toast(e.message, "err"); }
+  };
+  inp.click();
+}
 boot();
