@@ -7,7 +7,7 @@
 #   （仿腾讯研究院模式：人工聚合的 3 要点式中文条目，每期 7-9 条，
 #    重复运行安全——标题级去重会挡住同一期）
 # ============================================================
-param([switch]$Headless, [string[]]$DigestUrl, [int]$WindowDays = 2)
+param([switch]$Headless, [string[]]$DigestUrl, [int]$WindowDays = 2, [int]$MaxRetry = 2, [int]$RetryIntervalSec = 5)
 
 $ErrorActionPreference = 'Stop'
 $OutputEncoding = [System.Text.Encoding]::UTF8
@@ -61,74 +61,89 @@ $newItems = [System.Collections.Generic.List[object]]::new()
 $seen = @{}
 
 foreach ($feed in $feeds) {
-    try {
-        $resp = Invoke-WebRequest -Uri $feed -UseBasicParsing -TimeoutSec 20
-        $bytes = $resp.RawContentStream.ToArray()
-        $xmlText = [System.Text.Encoding]::UTF8.GetString($bytes)
-        $encMatch = [regex]::Match($xmlText, 'encoding=["'']([A-Za-z0-9\-_]+)["'']')
-        if ($encMatch.Success) {
-            try { $xmlText = [System.Text.Encoding]::GetEncoding($encMatch.Groups[1].Value).GetString($bytes) } catch {}
-        }
-        $rss = [xml]$xmlText
-        # 无 <item> 的 feed 经 @() 包装会得到 @($null)（Count=1），必须先滤掉 $null，
-        # 否则下方 Atom 回退分支永不触发——曾致 theverge 等 Atom 源静默摄取 0 条而日志仍显示 OK
-        $items = @($rss.rss.channel.item | Where-Object { $null -ne $_ })
-        if ($items.Count -eq 0) { $items = @($rss.feed.entry | Where-Object { $null -ne $_ }) }
-
-        foreach ($item in $items) {
-            $title = Get-ElemText $item.title
-            if (-not $title -or $title -notmatch $keywords) { continue }
-
-            $pub = Get-ElemText $item.pubDate
-            if (-not $pub) { $pub = Get-ElemText $item.published }
-            if (-not $pub) { $pub = Get-ElemText $item.updated }
-            if (-not $pub) { $pub = Get-ElemText $item.date }
-            if (-not $pub) { continue }
-
-            $dt = [datetime]::MinValue
-            if (-not [DateTime]::TryParse([string]$pub, [ref]$dt)) { continue }
-            # 抓取窗口（默认 48h）。补摄历史期时可放宽（如 -WindowDays 5），
-            # 把因待审稿被当日重生成冲掉而未批准发布的条目重新捞回
-            if ($dt -lt (Get-Date).AddDays(-$WindowDays)) { continue }
-
-            $dateStr = $dt.ToString('yyyy-MM-dd')
-            $link = Get-ElemText $item.link
-            if (-not $link -or -not $link.StartsWith('http')) { $link = Get-ElemText $item.id }
-            if (-not $link -or -not $link.StartsWith('http')) { continue }
-
-            $key = $title.Trim()
-            if ($seen.ContainsKey($key)) { continue }
-            $seen[$key] = $true
-
-            $desc = Get-ElemText $item.description
-            if (-not $desc) { $desc = Get-ElemText $item.summary }
-            $summary = ''
-            if ($desc) {
-                $summary = ($desc -replace '<[^>]+>', ' ' -replace '&nbsp;', ' ' -replace '\s+', ' ').Trim()
-                if ($summary.Length -gt 600) { $summary = $summary.Substring(0, 600) + '…' }
+    $lastErr = $null
+    $succeeded = $false
+    for ($retry = 0; $retry -le $MaxRetry; $retry++) {
+        try {
+            $resp = Invoke-WebRequest -Uri $feed -UseBasicParsing -TimeoutSec 20
+            $bytes = $resp.RawContentStream.ToArray()
+            $xmlText = [System.Text.Encoding]::UTF8.GetString($bytes)
+            $encMatch = [regex]::Match($xmlText, 'encoding=["'']([A-Za-z0-9\-_]+)["'']')
+            if ($encMatch.Success) {
+                try { $xmlText = [System.Text.Encoding]::GetEncoding($encMatch.Groups[1].Value).GetString($bytes) } catch {}
             }
+            $rss = [xml]$xmlText
+            # 无 <item> 的 feed 经 @() 包装会得到 @($null)（Count=1），必须先滤掉 $null，
+            # 否则下方 Atom 回退分支永不触发——曾致 theverge 等 Atom 源静默摄取 0 条而日志仍显示 OK
+            $items = @($rss.rss.channel.item | Where-Object { $null -ne $_ })
+            if ($items.Count -eq 0) { $items = @($rss.feed.entry | Where-Object { $null -ne $_ }) }
 
-            $source = Get-ElemText $item.source
-            if (-not $source) { $source = ($feed -replace '^https?://', '') -split '/' | Select-Object -First 1 }
+            foreach ($item in $items) {
+                $title = Get-ElemText $item.title
+                if (-not $title -or $title -notmatch $keywords) { continue }
 
-            # infoq feed 每轮回流同批占位条目（正文只有「点击查看原文>」，无实质摘要），
-            # 摄取时直接丢弃，免得每轮审批都人工剔一遍
-            if ($source -like '*infoq.cn*' -and $summary -match '^(点击查看原文>?\s*)+$') { continue }
+                $pub = Get-ElemText $item.pubDate
+                if (-not $pub) { $pub = Get-ElemText $item.published }
+                if (-not $pub) { $pub = Get-ElemText $item.updated }
+                if (-not $pub) { $pub = Get-ElemText $item.date }
+                if (-not $pub) { continue }
 
-            $newItems.Add([PSCustomObject]@{
-                title    = $title.Trim()
-                title_en = $title.Trim()
-                summary  = $summary
-                source   = $source
-                url      = $link
-                date     = $dateStr
-            })
+                $dt = [datetime]::MinValue
+                if (-not [DateTime]::TryParse([string]$pub, [ref]$dt)) { continue }
+                # 抓取窗口（默认 48h）。补摄历史期时可放宽（如 -WindowDays 5），
+                # 把因待审稿被当日重生成冲掉而未批准发布的条目重新捞回
+                if ($dt -lt (Get-Date).AddDays(-$WindowDays)) { continue }
+
+                $dateStr = $dt.ToString('yyyy-MM-dd')
+                $link = Get-ElemText $item.link
+                if (-not $link -or -not $link.StartsWith('http')) { $link = Get-ElemText $item.id }
+                if (-not $link -or -not $link.StartsWith('http')) { continue }
+
+                $key = $title.Trim()
+                if ($seen.ContainsKey($key)) { continue }
+                $seen[$key] = $true
+
+                $desc = Get-ElemText $item.description
+                if (-not $desc) { $desc = Get-ElemText $item.summary }
+                $summary = ''
+                if ($desc) {
+                    $summary = ($desc -replace '<[^>]+>', ' ' -replace '&nbsp;', ' ' -replace '\s+', ' ').Trim()
+                    if ($summary.Length -gt 600) { $summary = $summary.Substring(0, 600) + '…' }
+                }
+
+                $source = Get-ElemText $item.source
+                if (-not $source) { $source = ($feed -replace '^https?://', '') -split '/' | Select-Object -First 1 }
+
+                # infoq feed 每轮回流同批占位条目（正文只有「点击查看原文>」，无实质摘要），
+                # 摄取时直接丢弃，免得每轮审批都人工剔一遍
+                if ($source -like '*infoq.cn*' -and $summary -match '^(点击查看原文>?\s*)+$') { continue }
+
+                $newItems.Add([PSCustomObject]@{
+                    title    = $title.Trim()
+                    title_en = $title.Trim()
+                    summary  = $summary
+                    source   = $source
+                    url      = $link
+                    date     = $dateStr
+                })
+            }
+            Write-Log "OK feed: $feed"
+            $succeeded = $true
+            break
+        } catch {
+            $lastErr = $_
+            if ($retry -lt $MaxRetry) {
+                $errMsg = [string]$_.Exception.Message
+                if ($errMsg.Length -gt 200) { $errMsg = $errMsg.Substring(0, 200) + ' …' }
+                Write-Log "WARN feed $feed 尝试 $($retry+1)/$($MaxRetry+1) 失败，${RetryIntervalSec}s 后重试 -> $errMsg"
+                Start-Sleep -Seconds $RetryIntervalSec
+            }
         }
-        Write-Log "OK feed: $feed"
-    } catch {
-        $warnMsg = [string]$_.Exception.Message
+    }
+    if (-not $succeeded) {
+        $warnMsg = [string]$lastErr.Exception.Message
         if ($warnMsg.Length -gt 300) { $warnMsg = $warnMsg.Substring(0, 300) + ' …' }
-        Write-Log "WARN feed $feed -> $warnMsg"
+        Write-Log "WARN feed $feed 重试 $MaxRetry 次后仍失败 -> $warnMsg"
     }
 }
 
