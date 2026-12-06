@@ -89,5 +89,6 @@ const ICON = {
   clock: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 7v5.5l3.5 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/>',
   edit: '<path d="M4 20h4.2L19 9.2 14.8 5 4 15.8z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="m13.5 6.3 4.2 4.2" stroke="currentColor" stroke-width="1.6"/><path d="M4 20h16" stroke="currentColor" stroke-width="1.4"/>',
+  tax: '<rect x="4.5" y="2.8" width="15" height="18.4" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6.6h8v3.2H8z" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8.4 13.4h.01M12 13.4h.01M15.6 13.4h.01M8.4 17h.01M12 17h.01M15.6 17h.01" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
 };
 const icon = (k, cls = "ico") => `<svg class="${cls}" viewBox="0 0 24 24" width="18" height="18">${ICON[k] || ""}</svg>`;

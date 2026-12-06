@@ -115,6 +115,7 @@ const PAL_PAGES = [
   { kind: "页面", title: "全部班级", href: "#/projects" },
   { kind: "页面", title: "报销台账", href: "#/ledger" },
   { kind: "页面", title: "预算测算", href: "#/budget" },
+  { kind: "页面", title: "劳务费税费测算（个税预扣）", href: "#/tax" },
   { kind: "页面", title: "费用标准 · 住宿查询 · 测算器", href: "#/standards" },
   { kind: "页面", title: "模板与合同", href: "#/library" },
   { kind: "页面", title: "年度基础信息", href: "#/base" },
@@ -268,6 +269,7 @@ function renderSidebar(active = "") {
       { href: "#/projects", icon: "list", text: "全部班级" },
       { href: "#/ledger", icon: "money", text: "报销台账" },
       { href: "#/budget", icon: "chart", text: "预算测算" },
+      { href: "#/tax", icon: "tax", text: "劳务税费" },
     ] },
     { label: "标准与资料", items: [
       { href: "#/standards", icon: "check", text: "费用标准" },
@@ -306,6 +308,7 @@ async function route() {
   if (parts[0] === "base") { renderSidebar("#/base"); return viewBase(); }
   if (parts[0] === "manual") { renderSidebar("#/flow"); return viewFlow(MANUAL_STAGE_MAP[parts[1]] || parts[1]); }
   if (parts[0] === "budget") { renderSidebar("#/budget"); return viewBudget(); }
+  if (parts[0] === "tax") { renderSidebar("#/tax"); return viewTax(); }
   if (parts[0] === "guide") { renderSidebar("#/flow"); return viewFlow(parts[1]); }
   if (parts[0] === "standards") { renderSidebar("#/standards"); return viewStandards(); }
   if (parts[0] === "policy") { POLICY_DRAFT = []; renderSidebar("#/standards"); return viewPolicy(); }
@@ -461,6 +464,7 @@ async function viewHome() {
         </div>
         <div class="right">
           <span class="src">${POLICY?.source === "custom" ? `已维护 · ${policyUpdated()}` : "默认口径 · 财行〔2021〕16号"}</span>
+          <a class="btn btn-sm btn-soft" href="#/tax">劳务税费测算</a>
           <a class="btn btn-sm btn-soft" href="#/policy">${icon("edit")}维护口径</a>
         </div>
       </div>
@@ -1359,6 +1363,7 @@ function viewStandards() {
         <h2>报销口径</h2>
         <p>预算、签收、结算共用一套标准；口径改了，这里和首页速查同步更新。</p></div>
       <div class="right">
+        <a class="btn" href="#/tax">${icon("tax")}劳务费税费测算</a>
         <a class="btn" href="#/manual/calibers">口径对照</a>
         <a class="btn btn-gold" href="#/policy">${icon("edit")}维护口径</a>
       </div>
@@ -1493,6 +1498,314 @@ function bindStandards() {
     if (el) el.addEventListener("input", calcRender);
   });
   if (document.getElementById("c-out")) calcRender();
+}
+
+/* ---------------- 劳务报酬税费测算 ----------------
+   口径母本：《劳务报酬税费测算表（2026-11 版）》。
+   正向：约定含税（开票 / 入账）金额 → 到手；反向：约定到手 → 应开票金额。
+   算法与母本逐格一致：先剥离增值税，再算城建与附加，然后
+   「先减费用、再减附加」得应纳税所得额，最后套三级预扣率。 */
+const TAX_DEFAULT = { v: 0.01, city: 0.07, half: 0.5, thr: 1000, exemp: 100000, ded: 1, pay: 1 };
+const TAX_AMTS = [800, 1000, 2000, 3000, 4000, 6000, 8000, 12000, 20000, 50000];
+const TAX_CHIPS = [
+  ["中文正高 · 半天", 4000], ["中文副高 · 半天", 2000], ["英文授课 · 半天", 4000],
+  ["翻译 · 半天", 1125], ["讲座 · 2 学时", 2000],
+];
+
+function taxP() {
+  const num = (id, d) => {
+    const el = document.getElementById(id);
+    const v = el ? Number(el.value) : NaN;
+    return Number.isFinite(v) ? v : d;
+  };
+  return {
+    v: num("tx-v", TAX_DEFAULT.v), city: num("tx-city", TAX_DEFAULT.city), half: num("tx-half", TAX_DEFAULT.half),
+    thr: num("tx-thr", TAX_DEFAULT.thr), exemp: num("tx-exemp", TAX_DEFAULT.exemp),
+    ded: num("tx-ded", TAX_DEFAULT.ded), pay: num("tx-pay", TAX_DEFAULT.pay),
+  };
+}
+const taxRateOf = (X) => (X <= 20000 ? 0.2 : X <= 50000 ? 0.3 : 0.4);
+const taxQuickOf = (X) => (X <= 20000 ? 0 : X <= 50000 ? 2000 : 7000);
+
+/* 正向：给定含税金额 */
+function taxFwd(T, P) {
+  if (!(T > 0)) return null;
+  const nominal = round2(T / (1 + P.v));
+  const B = nominal >= P.thr ? nominal : T;          // 未达起征点：不剥离增值税
+  const V = round2(T - B);
+  const cityDue = round2(V * P.city);
+  const cityCut = round2(cityDue * (1 - P.half));
+  const cityPaid = round2(cityDue - cityCut);
+  const edu = B > P.exemp ? round2(V * 0.03 * (1 - P.half)) : 0;
+  const ledu = B > P.exemp ? round2(V * 0.02 * (1 - P.half)) : 0;
+  const sur = round2(V + cityPaid + edu + ledu);
+  const dedSur = P.ded ? round2(cityPaid + edu + ledu) : 0;
+  const fee = B > 4000 ? round2(B * 0.2) : 800;
+  const income = round2(B - fee);
+  const X = Math.max(0, round2(income - dedSur));
+  const rate = taxRateOf(X), quick = taxQuickOf(X);
+  const it = Math.max(0, round2(X * rate - quick));
+  const net = round2(T - sur - it);
+  const cash = P.pay === 1 ? net : round2(net + sur);
+  return { T, B, V, cityDue, cityCut, cityPaid, edu, ledu, sur, dedSur, fee, income, X, rate, quick, it, net, cash };
+}
+
+/* 反向：给定到手金额，反解应开票金额（代数解，与母本辅助区同式） */
+function taxRev(N, P) {
+  if (!(N > 0)) return null;
+  const e1 = P.city * (1 - P.half);
+  const e2 = e1 + 0.05 * (1 - P.half);
+  const critB = (1 - 0.2) * (4000 - 4000 * P.v * e1) + 800 * 0.2;
+  const critC = 20000 / (0.8 - P.v * e1) * (1 - P.v * e1) - 20000 * 0.2;
+  const critD = 50000 / (0.8 - P.v * e1) * (1 - P.v * e1) - (50000 * 0.3 - 2000);
+  const n = N <= 800 ? 1 : N <= critB ? 2 : N <= critC ? 3 : N <= critD ? 4 : 5;
+  const b1 = (N - 800 * 0.2) / ((1 - 0.2) * (1 - P.v * e1));
+  const b2 = (N - 800 * 0.2) / (1 - 0.2);
+  const rate = n <= 3 ? 0.2 : n === 4 ? 0.3 : 0.4;
+  const quick = n === 3 ? 0 : n === 4 ? 2000 : n === 5 ? 7000 : 0;
+  const b3 = (N - quick) / (1 - 0.8 * rate - P.v * e1 * (1 - rate));
+  const b4 = (N - quick) / (1 - 0.8 * rate - P.v * e2 * (1 - rate));
+  const B = round2(n === 1 ? N : n === 2 ? (b1 >= P.thr ? b1 : b2) : (b3 > P.exemp ? b4 : b3));
+  const V0 = B >= P.thr ? round2(B * P.v) : 0;
+  const T0 = round2(B + V0);
+  /* 代数解只到分位，个别金额会差 1 分；用正向公式在 ±0.04 元内回代校准，
+     保证「应开票金额」与「到手验算」两栏自洽（也保证正反向互换不漂移）。 */
+  let picked = null;
+  for (let k = -4; k <= 4; k++) {
+    const T = round2(T0 + k * 0.01);
+    if (!(T > 0)) continue;
+    const c = taxFwd(T, P);
+    const d = Math.abs(c.net - N);
+    if (!picked || d < picked.d - 1e-9) picked = { d, c };
+    if (d < 0.005) break;
+  }
+  return { ...picked.c, N, n };
+}
+
+function taxSelect(v, text, cur) {
+  return `<option value="${v}"${Number(cur) === Number(v) ? " selected" : ""}>${text}</option>`;
+}
+
+function viewTax() {
+  setCrumb("财务工作台 / <b>劳务费税费测算</b>");
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem("wb_tax") || "{}") || {}; } catch (e) { saved = {}; }
+  const p = { ...TAX_DEFAULT, ...saved };
+  const pct = (x) => (x * 100).toFixed(2) + "%";
+  $("#view").innerHTML = `
+    <div class="page-head">
+      <div><div class="eyebrow">Labor Remuneration · Tax</div>
+        <h2>劳务费税费测算</h2>
+        <p>授课费、翻译费、评审费、咨询费等按“劳务报酬所得”代扣时，一算三清：<b>应开票金额、个人到手、企业实付现金</b>。正向算到手，反向由到手反解开票额。</p></div>
+      <div class="right">
+        <a class="btn" href="${libHref("form/劳务报酬税费测算表（2026-11版）.xlsx")}" download>${icon("down")}同名 Excel 测算表</a>
+        <button class="btn btn-ghost" id="taxReset">恢复默认参数</button>
+      </div>
+    </div>
+    <div class="point" style="margin:0 0 14px">
+      <b>母本口径</b>　依据财政部·税务总局公告 2026 年第 28 号（2026-11-01 起施行）：增值税小规模纳税人减按 1%、按次起征点 1,000 元；
+      城建税 7%/5%/1% 并享“六税两费”减半；单笔不含税 ≤10 万元，教育费附加 3%、地方教育附加 2% 免征；
+      个税按劳务报酬预扣率三级（20%/30%/40%，速算扣除 0/2,000/7,000）。
+    </div>
+
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-head"><h3>参数设置</h3><span class="sub">只影响本页测算，自动记住；与全站「报销口径」互不覆盖</span>
+        <div class="right"><span class="badge b-gray">现行组合：增值税 ${pct(p.v)} · 城建 ${pct(p.city)} · 附加${p.half === 0.5 ? "减半" : "全额"}</span></div></div>
+      <div class="card-body">
+        <div class="form-row" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+          <div class="field"><label>增值税征收率</label><select class="txp" id="tx-v">
+            ${taxSelect(0.01, "1% · 小规模减征（推荐）", p.v)}${taxSelect(0.03, "3% · 放弃减征", p.v)}</select></div>
+          <div class="field"><label>城建税税率</label><select class="txp" id="tx-city">
+            ${taxSelect(0.07, "7% · 市区", p.city)}${taxSelect(0.05, "5% · 县城、镇", p.city)}${taxSelect(0.01, "1% · 其他", p.city)}</select></div>
+          <div class="field"><label>“六税两费”</label><select class="txp" id="tx-half">
+            ${taxSelect(0.5, "减半 50%（自然人可享）", p.half)}${taxSelect(1, "不减 100%", p.half)}</select></div>
+          <div class="field"><label>增值税按次起征点（元）</label><input class="txp" id="tx-thr" type="number" value="${p.thr}"></div>
+          <div class="field"><label>附加税费免征额（元）</label><input class="txp" id="tx-exemp" type="number" value="${p.exemp}"></div>
+          <div class="field"><label>个税中扣减附加</label><select class="txp" id="tx-ded">
+            ${taxSelect(1, "是 · 收入额再减已缴附加", p.ded)}${taxSelect(0, "否 · 仅减除费用", p.ded)}</select></div>
+          <div class="field"><label>增值税及附加谁缴</label><select class="txp" id="tx-pay">
+            ${taxSelect(1, "企业代扣代缴", p.pay)}${taxSelect(2, "自然人已自行缴纳", p.pay)}</select></div>
+        </div>
+        <p class="muted" style="margin:0;font-size:11.5px">起征点按“不含税销售额”判断：含税 ÷(1+征收率) 后仍不足 1,000 元的，整笔免增值税。附加免征额按单笔不含税收入判断。</p>
+      </div>
+    </div>
+
+    <div class="grid" style="grid-template-columns:1fr 1fr;margin-bottom:14px" id="taxGrid">
+      <div class="card">
+        <div class="card-head"><h3>① 约定税前（开票 / 入账金额）</h3><span class="sub">合同或发票写的是含税总额</span></div>
+        <div class="card-body">
+          <div class="tax-in">
+            <div class="field"><label>含税劳务报酬（元）</label><input id="tx-in" type="number" min="0" step="0.01" value="4000"></div>
+          </div>
+          <div class="tax-chips">${TAX_CHIPS.map(([t, v]) => `<button class="tax-chip" data-txamt="${v}">${t} · ${money0(v)}</button>`).join("")}</div>
+          <div id="tx-fwd-kpi"></div>
+          <div class="tbl-wrap"><table class="tbl tax-tbl">
+            <thead><tr><th>项目</th><th style="width:120px">金额（元）</th><th>计算说明</th></tr></thead>
+            <tbody id="tx-fwd-tbl"></tbody></table></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>② 约定税后（个人到手）</h3><span class="sub">只谈“老师拿多少”，反解应开票额</span></div>
+        <div class="card-body">
+          <div class="tax-in">
+            <div class="field"><label>个人到手金额（元）</label><input id="tx-net" type="number" min="0" step="0.01" value="3000"></div>
+          </div>
+          <div class="tax-chips">${[800, 2000, 3000, 5000, 10000, 20000].map((v) => `<button class="tax-chip" data-txnet="${v}">到手 ${money0(v)}</button>`).join("")}</div>
+          <div id="tx-rev-kpi"></div>
+          <div class="tbl-wrap"><table class="tbl tax-tbl">
+            <thead><tr><th>项目</th><th style="width:120px">金额（元）</th><th>计算说明</th></tr></thead>
+            <tbody id="tx-rev-tbl"></tbody></table></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-head"><h3>③ 金额速查（按当前参数）</h3><span class="sub">同一人同月多次支付须合并为一次预扣，别按每笔分开算</span></div>
+      <div class="card-body" style="padding:0">
+        <div class="tbl-wrap"><table class="tbl">
+          <thead><tr><th>含税金额</th><th class="num">不含税收入</th><th class="num">增值税及附加</th>
+            <th class="num">个人所得税</th><th class="num">个人到手</th><th class="num">综合税负</th></tr></thead>
+          <tbody id="tx-quick"></tbody></table></div>
+      </div>
+    </div>
+
+    <div class="grid" style="grid-template-columns:1fr 1fr">
+      <div class="card">
+        <div class="card-head"><h3>怎么用 · 填写说明</h3><span class="sub">照着做就不会错</span></div>
+        <div class="card-body"><ol class="tax-note">
+          <li><b>先定场景</b>：合同、发票或入账写的是<b>含税总额</b> → 用左栏①；只跟老师谈定<b>到手多少</b> → 用右栏②，反解出应开票金额再走代开。</li>
+          <li><b>金额性质</b>：这里的“劳务报酬”指校外个人（专家、译员、评委、咨询人）提供劳务的所得，不含本校在职人员工资、也不含按“工资薪金”申报的部分。</li>
+          <li><b>增值税</b>：自然人代开，按次（日）不含税销售额 ≥1,000 元才征；享受小规模 1% 减征的选 1%，放弃减征按 3%。</li>
+          <li><b>附加税费</b>：城建税随增值税附征，市区 7%、县城与镇 5%、其他 1%，并享“六税两费”减半；单笔不含税 ≤10 万元时，教育费附加与地方教育附加免征。</li>
+          <li><b>个税顺序</b>：以不含税收入为计税基础 → 收入 ≤4,000 元减 800 元、＞4,000 元减 20% 费用 → 再减可扣除的附加税费 → 查三级预扣率（X≤2 万 20%、2–5 万 30% 速算 2,000、＞5 万 40% 速算 7,000）。<b>顺序反了，税额必错。</b></li>
+          <li><b>两种缴税方式</b>：企业代扣代缴、或自然人代开时自缴，只改变现金由谁经手，<b>个人净到手完全相同</b>；填报销单时按实际方式选。</li>
+          <li><b>与费用标准分开看</b>：课时费标准（中文正高 1,000 元/学时、副高 500 元/学时、英文副高及以上 1,000 元/学时，每半天按 4 学时）解决“付多少”，本页解决“扣多少、到手多少”，两者不能互相替代。</li>
+          <li><b>预扣不等于最终税负</b>：年度汇算时劳务报酬并入综合所得，多退少补；本页结果用于付款当时做账与告知本人。</li>
+        </ol></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>常见退回 · 口径要点</h3><span class="sub">财务审核最常卡住的几处</span></div>
+        <div class="card-body"><ul class="tax-note">
+          <li><b>把含税额直接当应纳税所得额</b>：未先剥离增值税，个税会算高；反过来只扣增值税不扣附加，会算低。</li>
+          <li><b>起征点用含税金额判断</b>：应按 “含税 ÷(1+征收率)” 后的不含税额判断，临界值附近最容易出错。</li>
+          <li><b>同一人同月多笔</b>：劳务报酬按“每次”预扣，同一项目连续性收入以一个月为一次，须合并计算，不能拆单规避。</li>
+          <li><b>发票备注</b>：代开发票环节不征个税，发票备注栏须注明“个人所得税由支付方依法代扣代缴”，否则结算时会被要求补充说明。</li>
+          <li><b>签字与附件</b>：劳务费发放表须本人签字（或电子签），附身份证号、银行卡号、开票信息；与课时统计表、翻译工作量表一一对应。</li>
+          <li><b>外币或境外个人</b>：涉及税收协定、外币折算的，不适用本页简化口径，须先与学校财务处确认。</li>
+          <li><b>本页不含</b>：学校内部劳务审批流程、政府采购与合同签订、以及“工资薪金”口径的个税计算。</li>
+        </ul></div>
+      </div>
+    </div>`;
+
+  const bindTax = () => {
+    $$(".txp").forEach((el) => {
+      el.addEventListener("input", () => { taxSave(); taxRender(); });
+      el.addEventListener("change", () => { taxSave(); taxRender(); });
+    });
+    const inEl = $("#tx-in");
+    if (inEl) inEl.addEventListener("input", taxRender);
+    const netEl = $("#tx-net");
+    if (netEl) netEl.addEventListener("input", taxRender);
+    $$("[data-txamt]").forEach((b) => b.addEventListener("click", () => {
+      if (inEl) { inEl.value = b.dataset.txamt; taxRender(); }
+    }));
+    $$("[data-txnet]").forEach((b) => b.addEventListener("click", () => {
+      if (netEl) { netEl.value = b.dataset.txnet; taxRender(); }
+    }));
+    const rs = $("#taxReset");
+    if (rs) rs.addEventListener("click", () => {
+      try { localStorage.removeItem("wb_tax"); } catch (e) {}
+      viewTax();
+    });
+    taxRender();
+  };
+  bindTax();
+}
+
+function taxSave() {
+  try { localStorage.setItem("wb_tax", JSON.stringify(taxP())); } catch (e) {}
+}
+
+function taxRender() {
+  const P = taxP();
+  const pct = (x) => (x * 100).toFixed(2) + "%";
+  const fT = Math.max(0, Number($("#tx-in")?.value || 0));
+  const fN = Math.max(0, Number($("#tx-net")?.value || 0));
+  const f = taxFwd(fT, P);
+  const r = taxRev(fN, P);
+  const row = (k, v, note, cls = "") => `<tr class="${cls}"><td>${k}</td><td class="num">${v}</td><td class="muted">${note}</td></tr>`;
+  const kpi = (cells) => `<div class="tax-kpi">${cells.map(([k, v, n]) => `<div><div class="k">${k}</div><div class="v">${v}</div><div class="n">${n}</div></div>`).join("")}</div>`;
+
+  const k1 = $("#tx-fwd-kpi");
+  if (k1) {
+    if (!f) k1.innerHTML = `<div class="empty" style="padding:18px 0">输入含税金额后自动测算</div>`;
+    else k1.innerHTML = kpi([
+      ["个人到手", money(f.net), `综合税负 ${pct((f.T - f.net) / f.T)}`],
+      ["增值税及附加", money(f.sur), `增值税 ${money(f.V)}`],
+      ["企业实付现金", money(f.cash), P.pay === 1 ? "代扣后付给本人" : "个人自缴附加后余额"],
+    ]);
+  }
+  const t1 = $("#tx-fwd-tbl");
+  if (t1) {
+    if (!f) t1.innerHTML = `<tr><td colspan="3" class="muted">等待输入</td></tr>`;
+    else t1.innerHTML = [
+      row("不含增值税收入 B", money(f.B), `含税 ${money(f.T)} ÷ (1+${pct(P.v)})；未达起征点则不剥离增值税`),
+      row("增值税 V", money(f.V), `含税 − 不含税；按次不含税 < ${money0(P.thr)} 元免征`),
+      row("城建税 · 应纳", money(f.cityDue), `增值税 × ${pct(P.city)}`),
+      row("城建税 · 减免", money(f.cityCut), `“六税两费”减 ${pct(1 - P.half)}`),
+      row("城建税 · 实缴", money(f.cityPaid), "应纳 − 减免（分步取整后相减）"),
+      row("教育费附加", money(f.edu), f.B > P.exemp ? `增值税 × 3% × ${pct(1 - P.half)}` : `不含税收入未超 ${money0(P.exemp)} 元，免征`),
+      row("地方教育附加", money(f.ledu), f.B > P.exemp ? `增值税 × 2% × ${pct(1 - P.half)}` : `不含税收入未超 ${money0(P.exemp)} 元，免征`),
+      row("增值税及附加合计", money(f.sur), "增值税 + 城建实缴 + 教育费附加 + 地方教育附加", "tot"),
+      row("其中：可抵减个税的附加", money(f.dedSur), P.ded ? "已缴附加在收入额中扣除" : "按本地口径选择不扣减，本项记 0"),
+      row("减除费用", money(f.fee), f.B > 4000 ? "不含税收入 > 4,000 元，按 20% 减除" : "不含税收入 ≤ 4,000 元，定额减 800 元"),
+      row("应纳税所得额 X", money(f.X), "收入额 − 可抵减附加；负数按 0 计", "tot"),
+      row("预扣率 / 速算扣除", `${pct(f.rate)} / ${money0(f.quick)}`, "X ≤ 2 万 20%；2–5 万 30% 速算 2,000；> 5 万 40% 速算 7,000"),
+      row("个人所得税", money(f.it), "X × 预扣率 − 速算扣除数", "tot"),
+      row("个人实际到手", money(f.net), "含税 − 增值税及附加 − 个人所得税", "hi"),
+      row("企业实际支付现金", money(f.cash), P.pay === 1 ? "企业代扣代缴：等于个人到手" : "自然人自缴：到手 + 增值税及附加"),
+    ].join("");
+  }
+
+  const k2 = $("#tx-rev-kpi");
+  if (k2) {
+    if (!r) k2.innerHTML = `<div class="empty" style="padding:18px 0">输入到手金额后自动反解</div>`;
+    else k2.innerHTML = kpi([
+      ["应开票 / 入账金额", money(r.T), `含税价，对应第 ${r.n} 档`],
+      ["增值税及附加", money(r.sur), `增值税 ${money(r.V)}`],
+      ["个人所得税", money(r.it), `预扣率 ${pct(r.rate)}`],
+    ]);
+  }
+  const t2 = $("#tx-rev-tbl");
+  if (t2) {
+    if (!r) t2.innerHTML = `<tr><td colspan="3" class="muted">等待输入</td></tr>`;
+    else {
+      const diff = round2(r.net - r.N);
+      t2.innerHTML = [
+        row("应开票 / 入账金额（含税）", money(r.T), "不含税收入 + 增值税（反解结果）", "hi"),
+        row("不含增值税收入 B", money(r.B), "由到手额代数反解，已按档位与起征点校核"),
+        row("增值税", money(r.V), r.B >= P.thr ? `不含税 × ${pct(P.v)}` : `未达 ${money0(P.thr)} 元起征点，免征`),
+        row("城建税 · 实缴", money(r.cityPaid), `应纳 ${money(r.cityDue)} − 减免 ${money(r.cityCut)}`),
+        row("教育费附加 + 地方教育附加", money(round2(r.edu + r.ledu)), r.B > P.exemp ? "两项合计 5% × 减征系数" : "未超免征额，免征"),
+        row("增值税及附加合计", money(r.sur), "增值税 + 城建实缴 + 教育费附加 + 地方教育附加", "tot"),
+        row("减除费用", money(r.fee), r.B > 4000 ? "不含税收入 > 4,000 元，按 20% 减除" : "定额减 800 元"),
+        row("应纳税所得额 X", money(r.X), "收入额 − 可抵减附加", "tot"),
+        row("个人所得税", money(r.it), `X × ${pct(r.rate)} − ${money0(r.quick)}`, "tot"),
+        row("到手验算", money(r.net), diff === 0 ? "与输入一致 ✓" : `与输入相差 ${money(diff)} 元，请核对参数`),
+        row("企业实际支付现金", money(r.cash), P.pay === 1 ? "企业代扣代缴：等于个人到手" : "自然人自缴：到手 + 增值税及附加"),
+      ].join("");
+    }
+  }
+
+  const q = $("#tx-quick");
+  if (q) {
+    q.innerHTML = TAX_AMTS.map((amt) => {
+      const x = taxFwd(amt, P);
+      return `<tr><td><b>${money(amt)}</b></td><td class="num">${money(x.B)}</td><td class="num">${money(x.sur)}</td>
+        <td class="num">${money(x.it)}</td><td class="num"><b>${money(x.net)}</b></td>
+        <td class="num">${((amt - x.net) / amt * 100).toFixed(2)}%</td></tr>`;
+    }).join("");
+  }
 }
 
 /* ---------------- 口径维护 ---------------- */
