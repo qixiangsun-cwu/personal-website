@@ -1,0 +1,243 @@
+/* =====================================================================
+   设计系统 v3 · 2026-12
+   参考三条规则（不是抄外观）：
+   ① Mercury：视觉冷静，装饰越少越可信 —— 圆角收小、投影几乎取消、渐变退场；
+   ② Stripe：表格就是产品 —— 数字等宽右对齐、币种符号弱化、颜色只表达状态；
+   ③ Ramp：财务首页是「工作队列穿图表外衣」—— 队列与缺口优先，图表做摘要。
+   落实为：统一令牌 → 收紧密度 → 数字排版 → 状态色语义化 → 空/加载/打印状态补齐。
+   ===================================================================== */
+:root {
+  --paper: #f5f5f3;
+  --paper-2: #faf9f7;
+  --card: #ffffff;
+  --ink: #12171f;
+  --ink-2: #3d4855;
+  --ink-3: #69737f;
+  --ink-4: #98a1ac;
+  --line: #e5e2da;
+  --line-2: #f0eee8;
+  --brass: #9a7a45;
+  --brass-2: #bfa071;
+  --brass-soft: #f7f1e6;
+  --green: #1f7355;
+  --green-soft: #e8f2ed;
+  --amber: #a06a10;
+  --amber-soft: #fbf2e0;
+  --red: #b03a31;
+  --red-soft: #fbedeb;
+  --blue: #2b5688;
+  --blue-soft: #ebf1f8;
+  --r: 12px;
+  --r-sm: 9px;
+  --shadow: 0 1px 2px rgba(18, 23, 31, .045);
+  --shadow-lg: 0 24px 56px -30px rgba(18, 23, 31, .4);
+  --tap: 32px;
+}
+
+body { font-size: 13.5px; line-height: 1.6; }
+::selection { background: #f0e2c8; color: var(--ink); }
+
+/* 键盘可达：只给键盘焦点画环，鼠标点击不画 */
+:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; border-radius: 6px; }
+button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+}
+
+/* ---------------- 骨架：侧栏与顶栏 ---------------- */
+.sidebar { width: 236px; flex: 0 0 236px; background: var(--paper-2); }
+.brand { padding: 20px 18px 14px; }
+.brand h1 { font-size: 15px; letter-spacing: 0; }
+.brand p { letter-spacing: .12em; font-size: 9px; }
+.brand .rule { margin-top: 11px; }
+.nav { padding: 2px 10px 10px; }
+.nav-label { font-size: 10px; letter-spacing: .14em; color: var(--ink-4); padding: 14px 10px 6px; font-weight: 600; }
+.nav a {
+  gap: 9px; padding: 7px 10px; border-radius: 8px; font-size: 13px;
+  margin-bottom: 1px; color: var(--ink-2); line-height: 1.4;
+}
+.nav a:hover { background: #fff; }
+.nav a.active { background: #fff; box-shadow: inset 0 0 0 1px var(--line); font-weight: 600; }
+.nav a.active::before { left: -10px; top: 7px; bottom: 7px; width: 2px; border-radius: 0 2px 2px 0; }
+.nav a .ico { width: 15px; height: 15px; flex: 0 0 15px; opacity: .5; }
+.nav .count { font-size: 10.5px; padding: 0 6px; background: #efece4; color: var(--ink-3); }
+.side-foot { padding: 12px 18px 16px; font-size: 11px; line-height: 1.85; }
+
+.topbar { height: 54px; padding: 0 26px; gap: 14px; background: rgba(245, 245, 243, .9); }
+.crumb { font-size: 11.5px; letter-spacing: .01em; }
+.search { width: 216px; border-radius: 8px; padding: 5px 10px; gap: 6px; }
+.search input { font-size: 12px; }
+.search:focus-within { border-color: #cdbfa4; box-shadow: 0 0 0 3px rgba(154, 122, 69, .1); }
+.top-actions .dens {
+  height: 28px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line);
+  background: #fff; color: var(--ink-3); font-size: 11.5px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.top-actions .dens:hover { color: var(--ink); border-color: #d7d2c7; }
+.top-actions .dens[aria-pressed="true"] { background: var(--brass-soft); border-color: #e7d9be; color: #7b5d2c; font-weight: 600; }
+
+.content { padding: 24px 26px 72px; max-width: 1340px; }
+.page-head { margin-bottom: 18px; gap: 14px; }
+.page-head h2 { font-size: 23px; letter-spacing: -.015em; font-weight: 650; }
+.page-head p { font-size: 12px; margin-top: 4px; color: var(--ink-3); }
+.eyebrow { font-size: 10px; letter-spacing: .16em; }
+
+/* ---------------- 卡片 / 按钮 / 标签 ---------------- */
+.card { border-radius: var(--r); box-shadow: var(--shadow); border-color: var(--line); }
+.card-head { padding: 13px 18px 10px; gap: 8px; }
+.card-head h3 { font-size: 14px; font-weight: 650; letter-spacing: 0; }
+.card-head .sub { font-size: 11px; color: var(--ink-3); }
+.card-body { padding: 14px 18px 18px; }
+.card-head + .card-body { padding-top: 2px; }
+
+.btn {
+  height: var(--tap); padding: 0 12px; border-radius: 8px; font-size: 12.5px; gap: 6px;
+  box-shadow: none; font-weight: 500;
+}
+.btn:hover { box-shadow: 0 1px 2px rgba(18, 23, 31, .06); transform: none; }
+.btn svg { width: 14px; height: 14px; opacity: .65; }
+.btn-sm { height: 26px; padding: 0 9px; font-size: 11.5px; border-radius: 7px; }
+.btn-xs { height: 22px; padding: 0 7px; font-size: 10.5px; border-radius: 6px; }
+.btn-primary { background: var(--ink); border-color: var(--ink); }
+.btn-gold { background: var(--brass); border-color: var(--brass); }
+
+.badge { padding: 1.5px 8px; font-size: 10.5px; font-weight: 600; letter-spacing: 0; gap: 5px; }
+.badge::before { width: 4px; height: 4px; opacity: .9; }
+
+.chip { border-radius: 7px; font-size: 11.5px; }
+
+/* ---------------- KPI：颜色只留给「风险」，其余一律墨色 ---------------- */
+.kpi { padding: 15px 18px 14px; border-radius: var(--r); }
+.kpi:hover { transform: none; border-color: #d6d1c5; box-shadow: 0 2px 6px -2px rgba(18, 23, 31, .08); }
+.kpi .label { font-size: 11px; letter-spacing: .02em; text-transform: none; color: var(--ink-3); font-weight: 500; }
+.kpi .value { font-size: 29px; font-weight: 600; letter-spacing: -.025em; margin-top: 6px; font-feature-settings: "tnum"; }
+.kpi .value small { font-size: 11.5px; font-weight: 500; color: var(--ink-4); margin-left: 4px; }
+.kpi .foot { margin-top: 7px; font-size: 11px; color: var(--ink-3); }
+.kpi .accent {
+  width: 22px; height: 22px; right: 14px; top: 14px; border-radius: 6px;
+  background: transparent !important; color: var(--ink-4) !important; opacity: .8;
+}
+.kpi .accent svg { width: 15px; height: 15px; }
+.kpi.risk .value { color: var(--red); }
+.kpi.risk .label { color: var(--red); }
+
+/* ---------------- 表格：Stripe 式的数字纪律 ---------------- */
+table.tbl { font-size: 12.5px; }
+table.tbl th {
+  font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: none;
+  color: var(--ink-3); padding: 8px 14px; background: var(--paper-2);
+  border-bottom: 1px solid var(--line);
+}
+table.tbl td { padding: 9px 14px; border-bottom: 1px solid var(--line-2); }
+table.tbl tbody tr:hover td { background: #fbfaf7; }
+table.tbl td:first-child { color: var(--ink); font-weight: 500; }
+table.tbl td.num, table.tbl th.num {
+  text-align: right; font-variant-numeric: tabular-nums; font-feature-settings: "tnum";
+  letter-spacing: -.005em; white-space: nowrap;
+}
+table.tbl tfoot td { font-weight: 700; border-top: 1px solid var(--line); background: var(--paper-2); }
+.tbl-wrap { border-radius: 0 0 var(--r) var(--r); }
+.cell-mut { color: var(--ink-3); }
+.cell-risk { color: var(--red); font-weight: 600; }
+
+/* 空状态：不摆空白，也不摆插画，给一句“下一步做什么” */
+.empty {
+  padding: 26px 20px; text-align: center; color: var(--ink-3); font-size: 12.5px;
+  border: 1px dashed #ddd8cc; border-radius: 10px; background: var(--paper-2); line-height: 1.85;
+}
+.empty b { color: var(--ink-2); }
+td.empty-cell { padding: 22px 14px; text-align: center; color: var(--ink-3); font-size: 12px; }
+
+/* 表格密度：默认「舒适」，可切「紧凑」——数据多的财务表格靠这个撑住一屏 */
+body[data-density="compact"] table.tbl td { padding: 6px 12px; }
+body[data-density="compact"] table.tbl th { padding: 6px 12px; }
+body[data-density="compact"] table.tbl { font-size: 12px; }
+body[data-density="compact"] .card-body { padding-top: 10px; }
+
+/* ---------------- 头图：从「海报」退回「仪表盘标题区」 ---------------- */
+.hero {
+  border-radius: 14px; padding: 22px 24px; gap: 20px; align-items: center;
+  background: linear-gradient(180deg, #fffefb, #ffffff 70%);
+}
+.hero::after { display: none; }
+.hero h2 { font-size: 26px; margin-top: 7px; letter-spacing: -.02em; }
+.hero p { font-size: 12.5px; max-width: 62ch; color: var(--ink-3); }
+.hero .hero-meta { gap: 22px; margin-top: 14px; }
+.hero .hero-meta div span { font-size: 10px; letter-spacing: .1em; color: var(--ink-4); }
+.hero .hero-meta div b { font-size: 14px; font-weight: 600; }
+
+/* 进度条与流程卡：去掉渐变，纯色更可信 */
+.bar { height: 5px; background: #edeae2; }
+.bar > i { background: var(--brass-2); }
+.bar.gold > i { background: var(--brass); }
+
+/* 表单控件统一（口径维护、预算测算里用得多） */
+input, select, textarea { font-family: inherit; color: var(--ink); }
+input:focus, select:focus, textarea:focus { outline: none; border-color: #cbbfa8; box-shadow: 0 0 0 3px rgba(154, 122, 69, .1); }
+
+/* 滚动条更细，数据区更安静 */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: #dcd8cf; border-radius: 8px; }
+
+/* 打印：报送给财务的页面直接出纸 */
+@media print {
+  .sidebar, .topbar, .btn, .dens, .search { display: none !important; }
+  body { background: #fff; font-size: 11pt; }
+  .content { padding: 0; max-width: none; }
+  .card { box-shadow: none; border-color: #ccc; break-inside: avoid; }
+  table.tbl th { background: #f4f4f4; }
+  a[href]::after { content: ""; }
+}
+
+@media (max-width: 1100px) {
+  .sidebar { width: 208px; flex-basis: 208px; }
+  .content { padding: 20px 18px 60px; }
+}
+
+/* ---------------- 检索面板 / 顶栏日期 ---------------- */
+.topdate { margin-left: auto; font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+.topdate + .top-actions { margin-left: 4px; }
+
+.pal {
+  position: absolute; top: calc(100% + 8px); right: 0; width: 420px; max-height: 64vh; overflow-y: auto;
+  background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-lg);
+  padding: 6px; z-index: 60;
+}
+.pal-row {
+  display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 7px;
+  font-size: 12.5px; color: var(--ink-2);
+}
+.pal-row:hover, .pal-row.on { background: var(--paper-2); color: var(--ink); }
+.pal-kind {
+  flex: 0 0 34px; font-size: 10px; text-align: center; border-radius: 4px; padding: 1px 0;
+  background: #f1eee7; color: var(--ink-3); font-weight: 600;
+}
+.pal-kind.k-班级 { background: var(--blue-soft); color: var(--blue); }
+.pal-kind.k-材料 { background: var(--brass-soft); color: #7b5d2c; }
+.pal-kind.k-模板 { background: var(--green-soft); color: var(--green); }
+.pal-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pal-meta { font-size: 10.5px; color: var(--ink-4); font-variant-numeric: tabular-nums; }
+.pal-foot { padding: 7px 10px 4px; font-size: 10.5px; color: var(--ink-4); border-top: 1px solid var(--line-2); margin-top: 4px; }
+.pal-foot b { color: var(--ink-3); font-weight: 600; }
+.pal-empty { padding: 18px 12px; font-size: 12px; color: var(--ink-3); text-align: center; }
+
+/* 台账矩阵：与 v3 表头语言统一 */
+.lg-tbl thead th { background: var(--paper-2); color: var(--ink-3); font-size: 10.5px; border-bottom: 1px solid var(--line); }
+.lg-tbl thead th.lg-cat { background: var(--paper-2); }
+.lg-tbl th, .lg-tbl td { border-right: 1px solid var(--line-2); }
+.lg-tbl td input { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* 流程条 / 口径块 / 近期班级：去掉浮起与阴影，靠分隔线分层 */
+.flow-strip { box-shadow: none; }
+.fs-item { transition: background .14s; }
+.fs-item .fs-name { font-size: 14px; font-weight: 650; }
+.cal-tile:hover { background: var(--paper-2); }
+.recent-item { box-shadow: none; }
+.recent-item:hover { transform: none; box-shadow: 0 2px 8px -4px rgba(18, 23, 31, .18); }
+.point { background: #fbfaf6; border: 1px solid var(--line); border-left: 3px solid var(--brass-2); border-radius: 8px; }
+.skeleton { background: linear-gradient(90deg, #f0eee8 25%, #faf9f6 37%, #f0eee8 63%); background-size: 400% 100%; }
+
+@media (max-width: 720px) {
+  .pal { width: min(88vw, 420px); right: -6px; }
+  .topdate { display: none; }
+}

@@ -105,34 +105,195 @@ function calcLines(f) {
 }
 
 /* ---------------- 启动 ---------------- */
+/* ---------------- 全局检索（命令面板）----------------
+   数据源：班级（stats）+ 材料定义（META.defs）+ 资料库清单（manifest）。
+   Ctrl/⌘+K 聚焦，↑↓ 选择，Enter 打开，Esc 收起。 */
+let SEARCH_IDX = null;
+const PAL_PAGES = [
+  { kind: "页面", title: "工作台总览", href: "#/home" },
+  { kind: "页面", title: "全流程（五阶段材料）", href: "#/flow" },
+  { kind: "页面", title: "全部班级", href: "#/projects" },
+  { kind: "页面", title: "报销台账", href: "#/ledger" },
+  { kind: "页面", title: "预算测算", href: "#/budget" },
+  { kind: "页面", title: "费用标准 · 住宿查询 · 测算器", href: "#/standards" },
+  { kind: "页面", title: "模板与合同", href: "#/library" },
+  { kind: "页面", title: "年度基础信息", href: "#/base" },
+];
+
+async function buildSearchIndex() {
+  if (SEARCH_IDX) return SEARCH_IDX;
+  const [stats, man] = await Promise.all([
+    api("/api/stats").catch(() => null),
+    api("/api/lib/manifest.json").catch(() => null),
+  ]);
+  const projs = ((stats && stats.projects) || []).map((p) => ({
+    kind: "班级", title: `${String(p.code).replace("YY26-", "")} 期 · ${p.name}`,
+    meta: p.status, href: `#/class/${p.code}/overview`,
+  }));
+  const mats = ((META && META.defs) || []).map((d) => ({
+    kind: "材料", title: d.name, meta: d.code, href: `#/guide/${d.stage}`,
+  }));
+  const libs = ((man && man.items) || []).filter((i) => i.group === "form" || i.group === "tpl" || i.group === "std")
+    .map((i) => ({
+      kind: "模板", title: i.name, meta: i.group === "form" ? "空白表" : i.group === "std" ? "标准" : "合同/模板",
+      href: libHref(i.file.replace("assets/library/", "")), dl: true,
+    }));
+  SEARCH_IDX = [...PAL_PAGES, ...projs, ...mats, ...libs];
+  return SEARCH_IDX;
+}
+
+function palRender(list, active) {
+  const box = document.getElementById("pal");
+  if (!box) return;
+  if (!list.length) { box.innerHTML = `<div class="pal-empty">没有匹配项 · 试试班级期号、材料名或“附件18”</div>`; box.hidden = false; return; }
+  box.innerHTML = list.map((r, i) => `
+    <a class="pal-row${i === active ? " on" : ""}" data-i="${i}" href="${r.href}" ${r.dl ? "download" : ""}>
+      <span class="pal-kind k-${r.kind}">${r.kind}</span>
+      <span class="pal-title">${esc(r.title)}</span>
+      <span class="pal-meta">${esc(r.meta || "")}</span>
+    </a>`).join("") + `<div class="pal-foot"><b>↑↓</b> 选择 <b>Enter</b> 打开 <b>Esc</b> 收起</div>`;
+  box.hidden = false;
+}
+
+function initSearch() {
+  const input = document.getElementById("globalSearch");
+  const wrap = input && input.closest(".search");
+  if (!input || !wrap) return;
+  wrap.style.position = "relative";
+  let list = [], active = 0, box = document.getElementById("pal");
+  if (!box) { box = document.createElement("div"); box.id = "pal"; box.className = "pal"; box.hidden = true; wrap.appendChild(box); }
+
+  const run = async () => {
+    const q = input.value.trim().toLowerCase();
+    if (!q) { box.hidden = true; return; }
+    const idx = await buildSearchIndex();
+    list = idx.filter((r) => (r.title + " " + (r.meta || "") + " " + r.kind).toLowerCase().includes(q)).slice(0, 12);
+    active = 0;
+    palRender(list, active);
+  };
+  input.addEventListener("input", run);
+  input.addEventListener("focus", () => { if (input.value.trim()) run(); });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { box.hidden = true; input.blur(); return; }
+    if (box.hidden || !list.length) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); active = (active + 1) % list.length; palRender(list, active); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); active = (active - 1 + list.length) % list.length; palRender(list, active); }
+    else if (e.key === "Enter") {
+      e.preventDefault();
+      const r = list[active];
+      if (!r) return;
+      box.hidden = true;
+      if (r.dl) window.open(r.href, "_blank");
+      else location.hash = r.href;
+      input.value = "";
+    }
+  });
+  document.addEventListener("click", (e) => { if (!wrap.contains(e.target)) box.hidden = true; });
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); input.focus(); input.select(); }
+  });
+}
+
 async function boot() {
+  initDensity();
+  initSearch();
+  setTopDate();
   try {
     [META, POLICY] = await Promise.all([api("/api/meta"), api("/api/policy")]);
     renderSidebar();
     window.addEventListener("hashchange", route);
+    watchTables();
     route();
   } catch (e) {
     $("#view").innerHTML = `<div class="empty">服务未启动或接口异常：${esc(e.message)}</div>`;
   }
 }
 
+/* 表格密度：紧凑/舒适，记住选择（财务表格常年一屏要放下十几行） */
+function initDensity() {
+  const btn = document.getElementById("densBtn");
+  const set = (dense) => {
+    document.body.dataset.density = dense ? "compact" : "comfortable";
+    if (btn) { btn.setAttribute("aria-pressed", dense ? "true" : "false"); btn.textContent = dense ? "舒适" : "紧凑"; }
+  };
+  let saved = "0";
+  try { saved = localStorage.getItem("wb_density") || "0"; } catch (e) {}
+  set(saved === "1");
+  if (btn) btn.addEventListener("click", () => {
+    const next = document.body.dataset.density !== "compact";
+    set(next);
+    try { localStorage.setItem("wb_density", next ? "1" : "0"); } catch (e) {}
+  });
+}
+
+/* 数字纪律：表里凡「纯数字/金额/百分比」的单元格，自动右对齐 + 等宽数字；
+   空表给一句下一步，而不是留一片白。 */
+const NUM_RE = /^[¥￥]?\s*-?[\d,]+(\.\d+)?\s*(元|%|‰)?$/;
+function decorateTables(root = document) {
+  root.querySelectorAll("table.tbl").forEach((tb) => {
+    const tbody = tb.tBodies[0];
+    if (tbody && tbody.rows.length === 0) {
+      const cols = tb.tHead?.rows[0]?.cells.length || 4;
+      const tr = tbody.insertRow();
+      const td = tr.insertCell();
+      td.className = "empty-cell";
+      td.colSpan = cols;
+      td.textContent = "暂无记录 · 数据产生后自动出现在这里";
+    }
+    tb.querySelectorAll("tbody td").forEach((td) => {
+      const txt = (td.textContent || "").trim();
+      if (!txt || td.colSpan > 1) return;
+      if (NUM_RE.test(txt)) td.classList.add("num");
+      else td.classList.remove("num");
+    });
+  });
+}
+function watchTables() {
+  const view = document.getElementById("view");
+  if (!view) return;
+  let t = null;
+  new MutationObserver(() => {
+    clearTimeout(t);
+    t = setTimeout(() => decorateTables(view), 60);
+  }).observe(view, { childList: true, subtree: true });
+}
+
 function renderSidebar(active = "") {
-  const nav = [
-    { href: "#/home", icon: "home", text: "工作台" },
-    { href: "#/flow", icon: "clock", text: "全流程" },
-    { href: "#/projects", icon: "list", text: "全部班级" },
-    { href: "#/ledger", icon: "money", text: "报销台账" },
-    { href: "#/budget", icon: "chart", text: "预算测算" },
-    { href: "#/standards", icon: "check", text: "费用标准" },
-    { href: "#/library", icon: "book", text: "模板与合同" },
-    { href: "#/base", icon: "grid", text: "年度基础信息" },
+  const groups = [
+    { label: "总览", items: [
+      { href: "#/home", icon: "home", text: "工作台" },
+      { href: "#/flow", icon: "clock", text: "全流程" },
+    ] },
+    { label: "业务", items: [
+      { href: "#/projects", icon: "list", text: "全部班级" },
+      { href: "#/ledger", icon: "money", text: "报销台账" },
+      { href: "#/budget", icon: "chart", text: "预算测算" },
+    ] },
+    { label: "标准与资料", items: [
+      { href: "#/standards", icon: "check", text: "费用标准" },
+      { href: "#/library", icon: "book", text: "模板与合同" },
+      { href: "#/base", icon: "grid", text: "年度基础信息" },
+    ] },
   ];
   const on = (h) => (h === "#/flow" ? (active.startsWith("#/flow") || active.startsWith("#/guide") || active.startsWith("#/manual")) : active === h);
-  $("#nav").innerHTML = `<div class="nav-label">Finance</div>` + nav.map((n) =>
-    `<a href="${n.href}" class="${on(n.href) ? "active" : ""}">${icon(n.icon)}<span>${n.text}</span></a>`).join("");
+  $("#nav").innerHTML = groups.map((g) => `<div class="nav-label">${g.label}</div>` + g.items.map((n) =>
+    `<a href="${n.href}" class="${on(n.href) ? "active" : ""}">${icon(n.icon)}<span>${n.text}</span></a>`).join("")).join("");
 }
 
 function setCrumb(html) { $("#crumb").innerHTML = html; }
+
+/* 顶栏日期：常驻今日，省得每次点开日历确认“今天几号” */
+function setTopDate() {
+  const bar = document.querySelector(".top-actions");
+  if (!bar || document.getElementById("topDate")) return;
+  const d = new Date();
+  const wd = "日一二三四五六"[d.getDay()];
+  const el = document.createElement("span");
+  el.id = "topDate";
+  el.className = "topdate";
+  el.textContent = `${d.getMonth() + 1} 月 ${d.getDate()} 日 · 周${wd}`;
+  bar.parentElement.insertBefore(el, bar);
+}
 
 async function route() {
   const h = location.hash.slice(1) || "/home";
@@ -209,10 +370,10 @@ async function viewHome() {
     progress: PROC_STAGE[p.key] ? stageP[PROC_STAGE[p.key]] : null,
   }));
   const kpis = [
-    { label: "2026 年项目", value: stats.project_total, unit: "期", foot: `已归档 ${archived} 期 · 待报送 ${stats.status_count["待报送"] || 0} 期`, icon: "grid", color: "#2e5c93" },
-    { label: "需跟进班级", value: running, unit: "期", foot: `本月开班 ${monthCount} 期`, icon: "clock", color: "#a8834a" },
-    { label: "必备材料缺口", value: stats.missing_total, unit: "项", foot: "含未开始与需补正", icon: "alert", color: "#b8433a" },
-    { label: "结算合计（已录入）", value: money0(stats.total_settle), unit: "元", foot: `预算合计 ${money0(stats.total_budget)} 元`, icon: "money", color: "#24795d" },
+    { label: "2026 年项目", value: stats.project_total, unit: "期", foot: `已归档 ${archived} 期 · 待报送 ${stats.status_count["待报送"] || 0} 期`, icon: "grid" },
+    { label: "需跟进班级", value: running, unit: "期", foot: `本月开班 ${monthCount} 期`, icon: "clock" },
+    { label: "必备材料缺口", value: stats.missing_total, unit: "项", foot: "含未开始与需补正", icon: "alert", risk: true },
+    { label: "结算合计（已录入）", value: money0(stats.total_settle), unit: "元", foot: `预算合计 ${money0(stats.total_budget)} 元`, icon: "money" },
   ];
 
   const calKeys = ["培训费", "正餐费", "住宿费", "零用钱", "保险费", "境外中转费", "承办管理费", "税费"];
@@ -256,15 +417,32 @@ async function viewHome() {
     </div>
 
     <div class="grid g4 mt16">${kpis.map((k) => `
-      <div class="card kpi">
+      <div class="card kpi${k.risk ? " risk" : ""}">
         <div class="label">${k.label}</div>
         <div class="value">${k.value}<small>${k.unit}</small></div>
         <div class="foot">${k.foot}</div>
-        <div class="accent" style="background:${k.color}14;color:${k.color}">${icon(k.icon, "")}</div>
+        <div class="accent">${icon(k.icon, "")}</div>
       </div>`).join("")}
     </div>
 
-    <div class="card mt20">
+    <div class="grid g-2-1 mt16">
+      <div class="card">
+        <div class="card-head"><h3>优先处理</h3><span class="sub">按结算—归档顺序排出的缺口 · 先做这一列</span>
+          <div class="right"><a class="btn btn-sm" href="#/projects">全部班级</a></div></div>
+        <div class="card-body" style="padding:0 0 4px">
+          <div class="tbl-wrap"><table class="tbl">
+            <thead><tr><th>班级</th><th>缺件</th><th>阶段</th><th></th></tr></thead>
+            <tbody>${buildTodoRows(stats.missing)}</tbody>
+          </table></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>材料状态</h3><span class="sub">全部 ${stats.project_total} 期</span></div>
+        <div class="card-body"><div id="matDonut"></div></div>
+      </div>
+    </div>
+
+    <div class="card mt16">
       <div class="card-head">
         <h3>八节点全流程</h3>
         <span class="sub">从项目申报到财务卷归档 · 点击任一节点，查看动作、责任方与交付物</span>
@@ -275,7 +453,7 @@ async function viewHome() {
       </div>
     </div>
 
-    <div class="card caliber-card mt20">
+    <div class="card caliber-card mt16">
       <div class="caliber-head">
         <div>
           <h3>报销口径速查</h3>
@@ -296,24 +474,7 @@ async function viewHome() {
       </div>
     </div>
 
-    <div class="grid g-2-1 mt20">
-      <div class="card">
-        <div class="card-head"><h3>优先处理</h3><span class="sub">按结算—归档顺序排出的缺口</span>
-          <div class="right"><a class="btn btn-sm" href="#/projects">全部班级</a></div></div>
-        <div class="card-body" style="padding:0 0 4px">
-          <div class="tbl-wrap"><table class="tbl">
-            <thead><tr><th>班级</th><th>缺件</th><th>阶段</th><th></th></tr></thead>
-            <tbody>${buildTodoRows(stats.missing)}</tbody>
-          </table></div>
-        </div>
-      </div>
-      <div class="card">
-        <div class="card-head"><h3>材料状态</h3><span class="sub">全部 ${stats.project_total} 期</span></div>
-        <div class="card-body"><div id="matDonut"></div></div>
-      </div>
-    </div>
-
-    <div class="card mt20">
+    <div class="card mt16">
       <div class="card-head"><h3>近期班级</h3><span class="sub">按开班时间排列 · 点击进入班级</span>
         <div class="right"><a class="btn btn-sm" href="#/projects">全部班级</a></div></div>
       <div class="card-body" style="padding:12px 16px 16px">
