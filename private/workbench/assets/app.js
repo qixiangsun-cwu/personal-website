@@ -1216,7 +1216,122 @@ function viewStandards() {
         <thead><tr><th style="width:170px">项目</th><th style="width:40%">标准</th><th>说明</th></tr></thead>
         <tbody>${list.filter((s) => s.group === g).map((s) => `<tr>
           <td><b>${esc(s.item)}</b></td><td>${esc(s.standard)}</td><td class="muted">${esc(s.note)}</td></tr>`).join("")}
-        </tbody></table></div></div>`).join("")}`;
+        </tbody></table></div></div>`).join("")}
+    ${lodgingBlock()}
+    ${calcBlock()}`;
+  bindStandards();
+}
+
+/* ---------------- 住宿费标准查询 ---------------- */
+const LODGING_ROWS = () => ((window.WB_LODGING || {}).rows || []);
+const LOD_DEFAULT = ["北京", "上海", "广州", "深圳", "昆明", "郑州", "安阳", "开封", "洛阳", "景德镇", "婺源", "西安", "杭州", "南京", "成都", "桂林", "张家界"];
+/* 常用考察城市 → 所属省份（明细表只到省与省辖市，县级市需回落到省份） */
+const LOD_ALIAS = {
+  景德镇: "江西", 婺源: "江西", 上饶: "江西", 南昌: "江西", 井冈山: "江西",
+  安阳: "河南", 开封: "河南", 洛阳: "河南", 郑州: "河南", 林州: "河南",
+  昆明: "云南", 大理: "云南", 丽江: "云南", 西双版纳: "云南",
+  桂林: "广西", 南宁: "广西", 阳朔: "广西", 张家界: "湖南", 长沙: "湖南", 韶山: "湖南",
+  西安: "陕西", 延安: "陕西", 杭州: "浙江", 嘉兴: "浙江", 义乌: "浙江",
+  南京: "江苏", 苏州: "江苏", 扬州: "江苏", 成都: "四川", 都江堰: "四川",
+  三亚: "海南", 海口: "海南", 广州: "广东", 中山: "广东", 珠海: "广东",
+  厦门: "福建", 福州: "福建", 泉州: "福建", 青岛: "山东", 济南: "山东", 曲阜: "山东",
+  大连: "大连", 沈阳: "辽宁", 延吉: "吉林", 哈尔滨: "黑龙江", 大庆: "黑龙江",
+  乌鲁木齐: "新疆", 喀什: "新疆", 拉萨: "西藏", 呼和浩特: "内蒙古",
+  银川: "宁夏", 西宁: "青海", 兰州: "甘肃", 敦煌: "甘肃", 贵阳: "贵州", 遵义: "贵州",
+  武汉: "湖北", 宜昌: "湖北", 合肥: "安徽", 黄山: "安徽", 太原: "山西", 大同: "山西",
+  石家庄: "河北", 承德: "河北", 张家口: "河北", 天津: "天津", 重庆: "重庆",
+};
+
+function lodgingBlock() {
+  const rows = LODGING_ROWS();
+  if (!rows.length) return "";
+  return `<div class="card" style="margin-bottom:14px" id="lodging-card">
+    <div class="card-head"><h3>住宿费标准查询（赴地方·差旅限额）</h3>
+      <span class="sub">${rows.length} 条 · 中央和国家机关标准</span>
+      <div class="right"><a class="btn btn-sm" href="${libHref("form/差旅住宿费标准明细表（含旺季浮动）.xls")}" download>${icon("down")}标准明细表</a></div></div>
+    <div class="card-body">
+      <p class="muted" style="margin:0 0 10px">单位：元/人·天。<b>学员一般按「其他人员」</b>限额执行，部级研修班按「部级」；旺季价格按上浮档，须在合同中锁定。京内班次按北京标准（部级 1100 / 司局级 650 / 其他 500）。</p>
+      <input id="lod-q" placeholder="输入省份或城市，如：云南 / 三亚 / 景德镇" style="width:100%;max-width:340px;padding:9px 12px;border:1px solid #d8d3c8;border-radius:8px;font-size:14px">
+      <div id="lod-out" style="margin-top:12px"></div>
+    </div></div>`;
+}
+
+function lodRender(q) {
+  const box = $("#lod-out");
+  if (!box) return;
+  const rows = LODGING_ROWS();
+  const key = String(q || "").trim();
+  let hit;
+  if (key) {
+    const prov = LOD_ALIAS[key] || (rows.some((r) => r.province === key) ? key : "");
+    hit = rows.filter((r) => (r.province + r.area + (r.peakArea || "")).includes(key) || (prov && r.province === prov));
+  } else {
+    hit = rows.filter((r) => LOD_DEFAULT.some((c) => r.area.includes(c) || r.province === c || LOD_ALIAS[c] === r.province));
+  }
+  if (!hit.length) { box.innerHTML = `<div class="muted">没有匹配「${esc(key)}」，换个省份或城市名试试。</div>`; return; }
+  const shown = hit.slice(0, 40);
+  const tip = key && LOD_ALIAS[key] && !hit.some((r) => r.area.includes(key))
+    ? `<div class="muted" style="margin-bottom:8px">明细表到省级 / 省辖市，已按「${esc(LOD_ALIAS[key])}」给出适用限额。</div>` : "";
+  box.innerHTML = `${tip}<table class="tbl"><thead><tr><th style="width:80px">省份</th><th>城市 / 区域</th>
+      <th style="width:80px">部级</th><th style="width:80px">司局级</th><th style="width:90px">其他人员</th><th style="width:150px">旺季与上浮</th></tr></thead>
+    <tbody>${shown.map((r) => `<tr>
+      <td>${esc(r.province)}</td><td>${esc(r.area)}</td>
+      <td>${r.min || "—"}</td><td>${r.bureau || "—"}</td><td><b>${r.other || "—"}</b></td>
+      <td class="muted">${r.peakWhen ? `${esc(r.peakArea || "")} ${esc(r.peakWhen)}：${r.peakOther || "—"}` : "—"}</td></tr>`).join("")}
+    </tbody></table>${hit.length > shown.length ? `<div class="muted" style="margin-top:8px">共 ${hit.length} 条，仅显示前 ${shown.length} 条，缩小关键词可更精确。</div>` : ""}`;
+}
+
+/* ---------------- 零用费 / 中转费 测算 ---------------- */
+function calcBlock() {
+  const rate = policyRate("零用费", 150);
+  return `<div class="card" style="margin-bottom:14px" id="calc-card">
+    <div class="card-head"><h3>零用费 / 境外中转费测算</h3><span class="sub">算完直接填借款单与签收单</span></div>
+    <div class="card-body">
+      <div class="calc-grid">
+        <div class="calc-box">
+          <b>零用费</b>
+          <label>人数 <input id="c-n" type="number" min="0" value="19"></label>
+          <label>天数（批准培训天数） <input id="c-d" type="number" min="0" value="14"></label>
+          <label>每日标准 <input id="c-r" type="number" min="0" value="${rate}"></label>
+          <div class="calc-out" id="c-out"></div>
+          <p class="muted">口径：${rate} 元/人/天 × 天数（抵华当日一般不计）。金额须与借款单、附件5、附件18 一致。</p>
+        </div>
+        <div class="calc-box">
+          <b>境外中转费</b>
+          <label>人数 <input id="t-n" type="number" min="0" value="5"></label>
+          <label>中转时长（小时，可填小数） <input id="t-h" type="number" min="0" step="0.5" value="7"></label>
+          <div class="calc-out" id="t-out"></div>
+          <p class="muted">规则：单程中转 >6 小时或累计 >8 小时才发，1,400 元/人；未达时长记 0（39 期 4 小时 40 分记 0 元）。同一人多次中转按一次计。</p>
+        </div>
+      </div>
+    </div></div>`;
+}
+
+function calcRender() {
+  const n = Math.max(0, Number($("#c-n")?.value || 0));
+  const d = Math.max(0, Number($("#c-d")?.value || 0));
+  const r = Math.max(0, Number($("#c-r")?.value || 0));
+  const cn = Math.max(0, Number($("#t-n")?.value || 0));
+  const th = Number($("#t-h")?.value || 0);
+  const f = (x) => x.toLocaleString("zh-CN");
+  if ($("#c-out")) $("#c-out").innerHTML = `<b>${f(r)} × ${f(n)} 人 × ${f(d)} 天 = ${f(r * n * d)} 元</b><span class="muted">（人均 ${f(r * d)} 元）</span>`;
+  if ($("#t-out")) {
+    const ok = th > 6;
+    const amt = ok ? 1400 * cn : 0;
+    $("#t-out").innerHTML = ok
+      ? `<b>${f(cn)} 人 × 1,400 元 = ${f(amt)} 元</b><span class="muted">（${th} 小时，已达发放条件）</span>`
+      : `<b>0 元</b><span class="muted">（${th} 小时未超 6 小时，不予发放）</span>`;
+  }
+}
+
+function bindStandards() {
+  const q = $("#lod-q");
+  if (q) { lodRender(""); q.addEventListener("input", () => lodRender(q.value)); }
+  ["c-n", "c-d", "c-r", "t-n", "t-h"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("input", calcRender);
+  });
+  if (document.getElementById("c-out")) calcRender();
 }
 
 /* ---------------- 口径维护 ---------------- */
