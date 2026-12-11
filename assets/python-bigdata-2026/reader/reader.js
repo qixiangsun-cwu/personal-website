@@ -54,7 +54,8 @@
   var modes = document.getElementById('rdModes');
   var fonts = document.getElementById('rdFonts');
   var mode = validMode(read(KEY_MODE, 'full'));
-  var font = read(KEY_FONT, 'sans') === 'serif' ? 'serif' : 'sans';
+  var defaultFont = body.getAttribute('data-reader-font') === 'serif' ? 'serif' : 'sans';
+  var font = read(KEY_FONT, defaultFont) === 'serif' ? 'serif' : 'sans';
 
   function paint() {
     Array.prototype.forEach.call(modes.querySelectorAll('button'), function (b) {
@@ -70,6 +71,7 @@
     body.classList.toggle('mode-outline', mode === 'outline');
     body.classList.toggle('mode-project', mode === 'project');
     body.classList.toggle('font-serif', font === 'serif');
+    body.classList.toggle('font-sans', font === 'sans');
   }
   function closePanel() {
     panel.setAttribute('hidden', '');
