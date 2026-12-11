@@ -134,6 +134,36 @@ tbody tr:nth-child(even){background:#faf7f0;}
 tbody tr:last-child td{border-bottom:none;}
 td code.inline,th code.inline{white-space:nowrap;}
 .mini-table td{font-size:14px;}
+/* ===== 5.3 操作卡：替代宽表，代码与提醒分栏 ===== */
+.oplist{margin:16px 0;display:grid;gap:10px;}
+.op{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;}
+.op-h{
+  display:flex;align-items:center;gap:10px;padding:10px 16px;
+  background:#fbf8f1;border-bottom:1px solid var(--line-soft);
+}
+.op-n{
+  flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;
+  width:28px;height:28px;border-radius:8px;background:var(--blue-soft);
+  color:var(--blue-deep);font-size:12px;font-weight:700;letter-spacing:.5px;
+}
+.op-t{font-size:16px;font-weight:700;color:var(--blue-deep);}
+.op-body{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(240px,.65fr);gap:18px;padding:14px 16px 16px;}
+.op-code{
+  margin:0;min-height:52px;padding:11px 13px;background:#f6f8fc;
+  border-left:3px solid #b9cde5;border-radius:8px;
+  font-family:Consolas,"Cascadia Mono","Courier New",monospace;
+  font-size:13px;line-height:1.75;color:#1f3350;
+  white-space:pre-wrap;overflow-wrap:anywhere;
+}
+.op-note{margin:0;font-size:14px;line-height:1.8;color:var(--ink-soft);border-left:1px solid var(--line-soft);padding-left:18px;}
+.op-note b{display:block;margin-bottom:3px;font-size:12px;letter-spacing:.8px;color:var(--blue);}
+@media(max-width:860px){
+  .op-body{grid-template-columns:1fr;gap:10px;padding:12px 14px 14px;}
+  .op-h{padding:9px 14px;}
+  .op-code{font-size:12px;line-height:1.7;}
+  .op-note{border-left:0;padding-left:0;}
+}
+
 /* ===== 演示代码 ===== */
 .demo{border-radius:12px;overflow:hidden;border:1px solid #33364a;margin:16px 0;background:var(--code-bg);}
 .demo-head{
@@ -665,19 +695,75 @@ print(by_goods.round(1))</pre>
   </div>
 
   <h4>5.3 透视、分箱、时间与相关</h4>
-  <div class="tbl-wrap">
-    <table>
-      <thead><tr><th>任务</th><th>写法</th><th>注意</th></tr></thead>
-      <tbody>
-        <tr><td>二维汇总</td><td><code class="inline">pd.pivot_table(df, values="金额", index="商品名称", columns="星期", aggfunc="sum", margins=True, margins_name="总计")</code></td><td>不写 aggfunc 默认求均值，这是最常考的默认值。</td></tr>
-        <tr><td>分箱</td><td><code class="inline">pd.cut(df["金额"], bins=[0,500,1000,2000,6000], labels=["低","中","高","超高"])</code></td><td>区间默认左开右闭；最低值刚好等于 0 时要加 <code class="inline">include_lowest=True</code>。</td></tr>
-        <tr><td>按分位数分箱</td><td><code class="inline">pd.qcut(df["金额"], 4, labels=["Q1","Q2","Q3","Q4"])</code></td><td>每组样本量尽量相等，适合分布不均的数据。</td></tr>
-        <tr><td>日期取字段</td><td><code class="inline">df["订单日期"].dt.year / .month / .day / .dayofweek</code></td><td><code class="inline">dayofweek</code> 周一为 0；画图前映射成“周一…周日”。</td></tr>
-        <tr><td>按日汇总</td><td><code class="inline">df.set_index("订单日期").resample("D")["金额"].sum()</code></td><td>没有订单的日期会补 0 行，折线不会断。</td></tr>
-        <tr><td>移动平均</td><td><code class="inline">daily.rolling(7).mean()</code></td><td>前 6 个是 NaN，不是 0；画图时自动断开。</td></tr>
-        <tr><td>相关系数</td><td><code class="inline">df["数量"].corr(df["金额"])</code></td><td>只说明线性相关强弱，不说明因果；对异常值敏感。</td></tr>
-      </tbody>
-    </table>
+  <div class="oplist">
+    <article class="op">
+      <div class="op-h"><span class="op-n">01</span><span class="op-t">二维汇总</span></div>
+      <div class="op-body">
+        <pre class="op-code">pd.pivot_table(
+    df,
+    values="金额",
+    index="商品名称",
+    columns="星期",
+    aggfunc="sum",
+    margins=True,
+    margins_name="总计"
+)</pre>
+        <p class="op-note"><b>注意</b>不写 <code class="inline">aggfunc</code> 默认求均值，这是最常考的默认值。</p>
+      </div>
+    </article>
+    <article class="op">
+      <div class="op-h"><span class="op-n">02</span><span class="op-t">等距分箱</span></div>
+      <div class="op-body">
+        <pre class="op-code">pd.cut(
+    df["金额"],
+    bins=[0, 500, 1000, 2000, 6000],
+    labels=["低", "中", "高", "超高"]
+)</pre>
+        <p class="op-note"><b>注意</b>区间默认左开右闭；最低值刚好等于 0 时要加 <code class="inline">include_lowest=True</code>。</p>
+      </div>
+    </article>
+    <article class="op">
+      <div class="op-h"><span class="op-n">03</span><span class="op-t">按分位数分箱</span></div>
+      <div class="op-body">
+        <pre class="op-code">pd.qcut(
+    df["金额"], 4,
+    labels=["Q1", "Q2", "Q3", "Q4"]
+)</pre>
+        <p class="op-note"><b>注意</b>每组样本量尽量相等，适合分布不均的数据。</p>
+      </div>
+    </article>
+    <article class="op">
+      <div class="op-h"><span class="op-n">04</span><span class="op-t">日期取字段</span></div>
+      <div class="op-body">
+        <pre class="op-code">df["订单日期"].dt.year
+df["订单日期"].dt.month
+df["订单日期"].dt.day
+df["订单日期"].dt.dayofweek</pre>
+        <p class="op-note"><b>注意</b><code class="inline">dayofweek</code> 周一为 0；画图前映射成“周一…周日”。</p>
+      </div>
+    </article>
+    <article class="op">
+      <div class="op-h"><span class="op-n">05</span><span class="op-t">按日汇总</span></div>
+      <div class="op-body">
+        <pre class="op-code">df.set_index("订单日期") \
+    .resample("D")["金额"].sum()</pre>
+        <p class="op-note"><b>注意</b>没有订单的日期会补 0 行，折线不会断。</p>
+      </div>
+    </article>
+    <article class="op">
+      <div class="op-h"><span class="op-n">06</span><span class="op-t">移动平均</span></div>
+      <div class="op-body">
+        <pre class="op-code">daily.rolling(7).mean()</pre>
+        <p class="op-note"><b>注意</b>前 6 个是 NaN，不是 0；画图时自动断开。</p>
+      </div>
+    </article>
+    <article class="op">
+      <div class="op-h"><span class="op-n">07</span><span class="op-t">相关系数</span></div>
+      <div class="op-body">
+        <pre class="op-code">df["数量"].corr(df["金额"])</pre>
+        <p class="op-note"><b>注意</b>只说明线性相关强弱，不说明因果；对异常值敏感。</p>
+      </div>
+    </article>
   </div>
 
   <h3 id="p6">6. 第六站：画出来</h3>
