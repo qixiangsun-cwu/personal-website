@@ -1,0 +1,1854 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 11 次课 · 期末复习：一条主线，五站走完九章 | 2026 Python 大数据分析基础</title>
+<style>
+
+
+/* ===== 基础 ===== */
+:root{
+  --ink:#2b2820; --ink-soft:#5d594c; --ink-faint:#8a8577;
+  --paper:#f6f3ec; --card:#fffdf8; --line:#e4ddcc; --line-soft:#efe9dc;
+  --blue:#306998; --blue-deep:#1f3864; --blue-soft:#eaf1f8;
+  --gold:#b8860b; --amber:#b45309; --amber-soft:#fdf3e3;
+  --green:#2e7d32; --green-soft:#eaf5eb;
+  --red:#b3392f; --red-soft:#fbeceb;
+  --code-bg:#191b24; --code-hd:#232533; --code-txt:#e8e6de;
+  --radius:14px;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;scroll-padding-top:72px;}
+body{
+  font-family:"Times New Roman","宋体",SimSun,"Songti SC","SimSun-ExtB",serif;
+  font-size:16px;line-height:1.95;color:var(--ink);background:var(--paper);
+  -webkit-font-smoothing:antialiased;
+}
+/* ===== 顶部 Hero ===== */
+.hero{
+  background:linear-gradient(120deg,#1b3157 0%,#264a7e 55%,#306998 100%);
+  color:#fff;padding:46px 20px 40px;position:relative;overflow:hidden;
+}
+.hero::after{
+  content:"";position:absolute;right:-60px;top:-60px;width:300px;height:300px;
+  border-radius:50%;background:rgba(255,212,59,.08);pointer-events:none;
+}
+.hero-inner{max-width:1060px;margin:0 auto;position:relative;z-index:1;}
+.hero .kicker{
+  display:inline-block;font-size:13px;letter-spacing:2px;color:#ffd43b;
+  border:1px solid rgba(255,212,59,.5);border-radius:999px;padding:3px 14px;margin-bottom:16px;
+}
+.hero h1{font-size:38px;font-weight:700;line-height:1.35;margin-bottom:10px;}
+.hero .sub{font-size:18px;color:#dbe6f5;margin-bottom:18px;}
+.hero .meta{display:flex;flex-wrap:wrap;gap:10px;}
+.hero .meta span{
+  font-size:13px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);
+  border-radius:999px;padding:4px 14px;color:#f2f6fb;
+}
+/* ===== 导航 ===== */
+.nav{
+  position:sticky;top:0;z-index:50;background:#fdfbf6;
+  border-bottom:1px solid var(--line);
+}
+.nav-inner{
+  max-width:1060px;margin:0 auto;display:flex;align-items:center;gap:4px;
+  overflow-x:auto;padding:8px 16px;scrollbar-width:none;-ms-overflow-style:none;
+  cursor:grab;overscroll-behavior-x:contain;
+}
+.nav-inner::-webkit-scrollbar{height:0;}
+.nav-inner.dragging{cursor:grabbing;scroll-behavior:auto;user-select:none;}
+.nav a{
+  flex:0 0 auto;font-size:13px;color:var(--ink-soft);text-decoration:none;
+  padding:5px 9px;border-radius:999px;border:1px solid transparent;white-space:nowrap;
+  transition:all .18s;-webkit-user-drag:none;user-select:none;
+}
+.nav a:hover{color:var(--blue);background:var(--blue-soft);}
+.nav a.on{color:#fff;background:var(--blue);border-color:var(--blue);}
+.nav a.nav-back{color:var(--blue-deep);font-weight:700;border-color:#cfe0f0;background:#fff;margin-right:4px;}
+/* ===== 主区域 ===== */
+main{max-width:1060px;margin:0 auto;padding:30px 16px 60px;}
+section{margin-bottom:34px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:30px 34px;box-shadow:0 1px 4px rgba(60,50,20,.05);}
+.sec-head{display:flex;align-items:flex-start;gap:14px;margin-bottom:6px;}
+.sec-num{
+  flex:0 0 auto;min-width:46px;height:46px;border-radius:12px;background:var(--blue-deep);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700;margin-top:4px;
+}
+.sec-head h2{font-size:26px;font-weight:700;line-height:1.3;}
+.sec-sub{font-size:14px;color:var(--ink-soft);margin:2px 0 18px;}
+h3{font-size:20px;font-weight:700;margin:30px 0 10px;padding-left:12px;border-left:5px solid var(--blue);line-height:1.5;}
+h4{font-size:17px;font-weight:700;margin:18px 0 8px;color:var(--blue-deep);}
+p{margin:8px 0;}
+ul,ol{margin:8px 0 8px 24px;}
+li{margin:5px 0;}
+strong{color:var(--blue-deep);}
+code.inline{
+  font-family:"Times New Roman","宋体",SimSun,serif;font-size:15px;background:var(--blue-soft);
+  color:var(--blue-deep);padding:1px 7px;border-radius:6px;border:1px solid #d5e2f0;white-space:nowrap;
+}
+/* 标签 */
+.tag{display:inline-block;font-size:12px;color:var(--blue);background:var(--blue-soft);border:1px solid #d2e2f2;border-radius:999px;padding:1px 10px;margin:2px 4px 2px 0;}
+.tag.gold{color:var(--amber);background:var(--amber-soft);border-color:#f0dcb8;}
+.tag.green{color:var(--green);background:var(--green-soft);border-color:#cfe6d1;}
+.tag.red{color:var(--red);background:var(--red-soft);border-color:#ecd0cd;}
+/* 提示框 */
+.note,.warn,.danger,.key,.ai{
+  border-radius:10px;padding:12px 16px 12px 44px;margin:14px 0;position:relative;font-size:15px;
+}
+.note{background:var(--blue-soft);border:1px solid #cfe0f0;color:#234a72;}
+.warn{background:var(--amber-soft);border:1px solid #efdcb5;color:#7a4a0a;}
+.danger{background:var(--red-soft);border:1px solid #ecd0cd;color:#8c2f28;}
+.key{background:#f4efe2;border:1px solid #e5dcc0;color:#5d5230;}
+.ai{background:#eef0fa;border:1px solid #d7dbef;color:#333a63;}
+.note::before,.warn::before,.danger::before,.key::before,.ai::before{
+  position:absolute;left:14px;top:12px;width:20px;height:20px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff;
+}
+.note::before{content:"i";background:var(--blue);}
+.warn::before{content:"!";background:var(--amber);}
+.danger::before{content:"×";background:var(--red);}
+.key::before{content:"★";background:#9c8a4a;}
+.ai::before{content:"AI";font-size:10px;background:#4c5691;letter-spacing:0;}
+/* 本节小结 */
+.sumline{
+  background:var(--green-soft);border:1px solid #cfe6d1;border-left:5px solid var(--green);
+  border-radius:10px;padding:10px 16px;margin:12px 0 6px;font-size:15px;color:#215c26;
+}
+.sumline b{color:#1b4d1f;}
+.sumline code.inline{background:#fff;border-color:#cfe6d1;color:#215c26;}
+/* 配套视频 */
+.vid{
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 4px;
+  background:#f7f4ec;border:1px solid var(--line-soft);border-left:5px solid var(--blue);
+  border-radius:10px;padding:9px 14px;font-size:14px;
+}
+.vid .vtag{font-size:12px;color:#fff;background:var(--blue);border-radius:999px;padding:1px 10px;flex:0 0 auto;}
+.vid a{color:var(--blue-deep);font-weight:700;text-decoration:none;border-bottom:1px solid #cfe0f0;}
+.vid a:hover{border-bottom-color:var(--blue);}
+.vid .vmeta{color:var(--ink-faint);font-size:12.5px;}
+/* ===== 表格 ===== */
+.tbl-wrap{overflow-x:auto;margin:14px 0;border:1px solid var(--line);border-radius:10px;}
+table{width:100%;border-collapse:collapse;font-size:15px;background:#fff;}
+th,td{padding:9px 14px;border-bottom:1px solid var(--line-soft);text-align:left;vertical-align:top;}
+th{background:var(--blue-soft);color:var(--blue-deep);font-weight:700;white-space:nowrap;}
+tbody tr:nth-child(even){background:#faf7f0;}
+tbody tr:last-child td{border-bottom:none;}
+td code.inline,th code.inline{white-space:nowrap;}
+.mini-table td{font-size:14px;}
+/* ===== 演示代码 ===== */
+.demo{border-radius:12px;overflow:hidden;border:1px solid #33364a;margin:16px 0;background:var(--code-bg);}
+.demo-head{
+  display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;
+  background:var(--code-hd);padding:8px 14px;border-bottom:1px solid #2e3142;
+}
+.demo-title{font-size:14px;color:#c8cde0;}
+.demo-actions{display:flex;gap:8px;}
+.btn{
+  font-family:inherit;font-size:13px;cursor:pointer;border-radius:8px;padding:4px 14px;
+  border:1px solid #3d4157;color:#d7dae8;background:#2b2e40;transition:all .15s;
+}
+.btn:hover{background:#383c52;}
+.btn-run{background:#1f6f43;border-color:#2b8a57;color:#fff;}
+.btn-run:hover{background:#26804f;}
+.btn.ok{background:var(--green);border-color:var(--green);color:#fff;}
+pre.code{
+  font-family:"Times New Roman","宋体",SimSun,serif;font-size:15px;line-height:1.75;
+  color:var(--code-txt);padding:14px 18px;overflow-x:auto;tab-size:4;
+}
+.demo-out{display:none;border-top:1px solid #2e3142;background:#12141c;padding:0 0 10px;}
+.demo.shown .demo-out{display:block;}
+.out-label{font-size:12px;color:#6b7288;letter-spacing:1px;padding:8px 18px 4px;border-bottom:1px solid #232634;}
+pre.out{
+  font-family:"Times New Roman","宋体",SimSun,serif;font-size:15px;line-height:1.7;
+  padding:10px 18px;color:#d6d9e4;overflow-x:auto;white-space:pre-wrap;
+}
+.demo.flash .demo-out{background:#16202c;}
+/* ===== 插图 ===== */
+.figure{margin:18px 0;text-align:center;}
+.figure img{max-width:100%;border:1px solid var(--line);border-radius:12px;background:#fff;padding:6px;}
+.figure figcaption{font-size:13px;color:var(--ink-soft);margin-top:8px;line-height:1.7;}
+.figsvg{background:#fbf8f1;border:1px solid var(--line);border-radius:12px;padding:14px 12px;margin:18px 0;}
+.figsvg svg{display:block;max-width:100%;height:auto;margin:0 auto;}
+.figsvg .figcap{font-size:13px;color:var(--ink-soft);text-align:center;margin-top:10px;line-height:1.7;}
+.figsvg svg text{font-family:"Times New Roman","宋体",SimSun,serif;}
+.grid2fig{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0;}
+@media(max-width:860px){.grid2fig{grid-template-columns:1fr;}}
+/* ===== 网格 ===== */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:16px 0;}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:16px 0;}
+.grid2 .cell,.grid3 .cell{background:#faf7f0;border:1px solid var(--line-soft);border-radius:12px;padding:16px 18px;}
+.cell h4{margin-top:0;}
+.cell ul{margin-left:20px;}
+.cell li{font-size:15px;}
+@media(max-width:860px){.grid2,.grid3{grid-template-columns:1fr;}}
+/* ===== 步骤 ===== */
+.step-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0;}
+.step-card{background:#faf7f0;border:1px solid var(--line-soft);border-radius:12px;padding:14px 16px;}
+.step-card .sc-no{font-size:12px;color:var(--blue);font-weight:700;letter-spacing:1px;}
+.step-card .sc-title{font-size:16px;font-weight:700;color:var(--blue-deep);margin:4px 0;}
+.step-card .sc-desc{font-size:14px;color:var(--ink-soft);line-height:1.7;}
+@media(max-width:860px){.step-grid{grid-template-columns:1fr 1fr;}}
+@media(max-width:560px){.step-grid{grid-template-columns:1fr;}}
+/* ===== 知识树 ===== */
+.tree{font-size:15px;line-height:1.7;border:1px solid var(--line);border-radius:12px;background:#fbf8f1;padding:16px 14px;}
+.tree .root-node{
+  display:inline-block;background:var(--blue-deep);color:#fff;font-weight:700;
+  border-radius:999px;padding:5px 22px;margin:4px 0 12px;
+}
+.tree .tn{display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:8px;cursor:pointer;color:var(--ink);transition:background .15s;}
+.tree .tn:hover{background:#f0ecdf;}
+.tree .tn .tw{flex:0 0 auto;width:14px;height:14px;display:inline-flex;align-items:center;justify-content:center;color:#9a937f;font-size:10px;transition:transform .2s;user-select:none;}
+.tree .tn.open .tw{transform:rotate(90deg);}
+.tree .tn.branch{font-weight:700;}
+.tree .tn .golink{color:#7a9cc7;font-size:11px;border:1px solid #c9d8ea;border-radius:999px;padding:0 6px;margin-left:auto;background:#fff;flex:0 0 auto;}
+.tree .tn.leaf{cursor:pointer;color:var(--ink-soft);}
+.tree .kids{border-left:2px solid #e0d9c6;margin-left:16px;padding-left:6px;display:none;}
+.tree .kids.show{display:block;}
+.tree .b-blue .tn.branch{color:var(--blue-deep);}
+.tree .b-amber .tn.branch{color:var(--amber);}
+.tree .b-green .tn.branch{color:var(--green);}
+.tree .b-purple .tn.branch{color:#6d4fa8;}
+.tree .legend{font-size:12px;color:var(--ink-faint);margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);}
+/* ===== 卡片网格 ===== */
+.map-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;margin:16px 0;}
+.map-card{
+  background:#faf7f0;border:1px solid var(--line-soft);border-radius:12px;padding:16px 18px;
+  transition:all .2s;text-decoration:none;color:var(--ink);display:block;
+}
+.map-card:hover{border-color:var(--blue);box-shadow:0 4px 14px rgba(48,105,152,.12);transform:translateY(-2px);}
+.map-card .mc-num{font-size:13px;color:var(--blue);font-weight:700;}
+.map-card .mc-title{font-size:18px;font-weight:700;color:var(--blue-deep);margin:4px 0 6px;}
+.map-card .mc-desc{font-size:14px;color:var(--ink-soft);line-height:1.7;}
+/* ===== 交互演示 ===== */
+.inter{background:#faf7f0;border:1px solid var(--line-soft);border-radius:12px;padding:16px 18px;margin:16px 0;}
+.inter h4{margin-top:0;}
+.inter-row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:10px 0;}
+.inter-row label{font-size:14px;color:var(--ink-soft);display:flex;align-items:center;gap:6px;}
+.inter-row input{
+  font-family:inherit;font-size:14px;color:var(--ink);background:#fff;border:1px solid var(--line);
+  border-radius:8px;padding:5px 10px;width:150px;
+}
+.inter-row input.wide{width:260px;}
+.inter-row select{
+  font-family:inherit;font-size:14px;color:var(--ink);background:#fff;border:1px solid var(--line);
+  border-radius:8px;padding:5px 8px;
+}
+.inter-row input:focus{outline:none;border-color:var(--blue);}
+.inter-btn{
+  font-family:inherit;font-size:14px;cursor:pointer;border-radius:8px;padding:5px 16px;
+  border:1px solid var(--blue);background:var(--blue);color:#fff;
+}
+.inter-btn:hover{background:var(--blue-deep);border-color:var(--blue-deep);}
+.inter-out{
+  font-family:"Times New Roman","宋体",SimSun,serif;font-size:14.5px;line-height:1.7;
+  background:#12141c;color:#d6d9e4;border-radius:8px;padding:10px 14px;margin-top:10px;
+  white-space:pre-wrap;min-height:44px;
+}
+/* ===== 动态演示图（可播放 / 单步） ===== */
+.anim{border:1px solid var(--line);border-radius:12px;background:#fbf8f1;margin:18px 0;overflow:hidden;}
+.anim-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--blue-deep);color:#fff;padding:8px 14px;}
+.anim-title{font-size:14px;font-weight:700;}
+.anim-actions{display:flex;gap:6px;flex-wrap:wrap;}
+.anim-actions .btn{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.4);color:#fff;padding:3px 12px;}
+.anim-actions .btn:hover{background:rgba(255,255,255,.3);}
+.anim-actions .btn-play{background:#2e7d32;border-color:#2e7d32;font-weight:700;}
+.anim-stage{padding:16px 14px;min-height:150px;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;}
+.anim-status{border-top:1px dashed var(--line);padding:9px 16px;font-size:14px;color:var(--ink-soft);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start;}
+.anim-progress{color:var(--ink-faint);font-size:12.5px;white-space:nowrap;}
+.acells{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:flex-start;}
+.acell{min-width:58px;height:50px;padding:0 6px;border-radius:9px;border:2px solid var(--line);background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:15px;font-weight:700;color:var(--ink);transition:all .3s;}
+.acell small{font-size:11px;font-weight:400;color:var(--ink-faint);margin-top:1px;}
+.acell.hi{background:var(--blue-soft);border-color:var(--blue);color:var(--blue-deep);}
+.acell.ok{background:var(--green-soft);border-color:var(--green);color:#215c26;}
+.acell.no{background:var(--red-soft);border-color:var(--red);color:#8c2f28;}
+.acell.dim{opacity:.4;}
+.acell.nested{font-size:13px;background:#fff7e6;border-color:var(--gold);color:#7a4a0a;}
+.arow{display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;}
+.alabel{font-size:13.5px;font-weight:700;color:var(--blue-deep);min-width:70px;text-align:right;}
+.abars{display:flex;gap:12px;align-items:flex-end;justify-content:center;height:158px;}
+.abar{width:48px;border-radius:8px 8px 0 0;background:linear-gradient(180deg,#4a86bd,#306998);color:#fff;font-size:13px;display:flex;align-items:flex-start;justify-content:center;padding-top:5px;transition:height .3s, background .3s;}
+.abar.hi{background:linear-gradient(180deg,#e0a63a,#b8860b);}
+.abar.done{background:linear-gradient(180deg,#57a05c,#2e7d32);}
+.abar.no{background:linear-gradient(180deg,#c96a63,#a8433b);}
+.anote{font-size:13.5px;color:#7a4a0a;background:var(--amber-soft);border:1px solid #efdcb5;border-radius:8px;padding:5px 12px;}
+.aresult{font-size:14px;color:#215c26;background:var(--green-soft);border:1px solid #cfe6d1;border-radius:8px;padding:6px 14px;font-weight:700;}
+@media(max-width:720px){.anim-stage{padding:12px 8px;}.acell{min-width:46px;height:44px;font-size:14px;}.abar{width:36px;}}
+/* ===== 小结 / 作业 ===== */
+.recap{background:#faf7f0;border:1px solid var(--line-soft);border-radius:12px;padding:16px 20px;margin:14px 0;}
+.homework{border:1px dashed var(--blue);border-radius:12px;background:var(--blue-soft);padding:16px 22px;margin:14px 0;}
+.homework h4{color:var(--blue-deep);margin-top:0;}
+.nextcard{
+  display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;
+  background:linear-gradient(120deg,#1b3157,#306998);color:#fff;border-radius:12px;padding:18px 22px;margin:16px 0;
+  text-decoration:none;
+}
+.nextcard .nc-title{font-size:18px;font-weight:700;}
+.nextcard .nc-desc{font-size:14px;color:#dbe6f5;}
+.nextcard .nc-go{font-size:14px;border:1px solid rgba(255,255,255,.5);border-radius:999px;padding:4px 16px;color:#fff;}
+.nextcard:hover .nc-go{background:#fff;color:var(--blue-deep);}
+/* 页脚 */
+footer{background:#1c2b44;color:#b9c6dc;text-align:center;padding:26px 20px;font-size:14px;}
+footer .f-main{color:#fff;font-size:16px;margin-bottom:4px;}
+footer a{color:#dfe7f4;text-decoration:none;}
+footer a:hover{text-decoration:underline;}
+/* 回到顶部 */
+#toTop{
+  position:fixed;right:22px;bottom:26px;width:44px;height:44px;border-radius:50%;border:none;
+  font-family:"Times New Roman","宋体",SimSun,serif;font-weight:700;
+  background:var(--blue-deep);color:#fff;font-size:18px;cursor:pointer;box-shadow:0 4px 14px rgba(31,56,100,.35);
+  opacity:0;pointer-events:none;transition:all .25s;z-index:60;
+}
+#toTop.show{opacity:1;pointer-events:auto;}
+#toTop:hover{background:var(--blue);}
+/* ===== 响应式 ===== */
+@media(max-width:720px){
+  body{font-size:15px;}
+  .hero h1{font-size:27px;}
+  .hero{padding:34px 16px 30px;}
+  section{padding:22px 18px;}
+  .sec-head h2{font-size:21px;}
+  .sec-num{min-width:38px;height:38px;font-size:15px;}
+  pre.code{font-size:14px;padding:12px 14px;}
+  pre.out{font-size:14px;padding:8px 14px;}
+  .demo-head{flex-direction:column;align-items:flex-start;}
+}
+
+/* ===== 第 10 次课新增 ===== */
+.tbl-hint{display:none;}
+@media(max-width:720px){.tbl-hint{display:block;font-size:12px;color:var(--ink-faint);text-align:right;margin:8px 2px 0;}}
+/* 移动端：网格子项允许收缩，长行内代码可断行 */
+.grid2 > *, .two-col > *, .step-grid > *{min-width:0;}
+@media(max-width:720px){code.inline{white-space:normal;overflow-wrap:anywhere;word-break:break-word;}}
+/* 直接写在 .demo 里的 pre 也要用浅色代码文字 */
+.demo > pre{color:var(--code-txt);font-family:"Times New Roman","宋体",SimSun,serif;font-size:15px;line-height:1.75;padding:14px 18px;overflow-x:auto;tab-size:4;}
+.kmap{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:18px 0 6px;}
+.kmap .km{background:#faf7f0;border:1px solid var(--line);border-top:4px solid var(--blue);border-radius:10px;padding:12px 12px 10px;position:relative;}
+.kmap .km .kno{font-size:12px;color:var(--blue);font-weight:700;letter-spacing:1px;}
+.kmap .km b{display:block;font-size:16px;color:var(--blue-deep);margin:2px 0 4px;}
+.kmap .km span{font-size:13px;color:var(--ink-soft);line-height:1.6;display:block;}
+.kmap .km:nth-child(3){border-top-color:var(--gold);}
+.kmap .km:nth-child(4){border-top-color:var(--green);}
+.kmap .km:nth-child(5){border-top-color:var(--red);}
+.kmap .km:nth-child(6){border-top-color:var(--ink-faint);}
+@media(max-width:880px){.kmap{grid-template-columns:repeat(2,1fr);}}
+.lesson-plan{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0;}
+.lesson-plan .lp{background:#fffdf8;border:1px solid var(--line);border-radius:10px;padding:13px 14px;}
+.lesson-plan .lp .t{font-size:12px;color:var(--gold);font-weight:700;letter-spacing:1px;}
+.lesson-plan .lp b{display:block;color:var(--blue-deep);margin:3px 0 4px;}
+.lesson-plan .lp span{font-size:13px;color:var(--ink-soft);line-height:1.65;}
+@media(max-width:880px){.lesson-plan{grid-template-columns:repeat(2,1fr);}}
+.cheat{font-size:14px;}
+.cheat td:first-child{white-space:nowrap;color:var(--blue-deep);font-weight:700;}
+.cheat td code{font-family:Consolas,"Courier New",monospace;font-size:13px;background:#f4f0e6;padding:1px 5px;border-radius:4px;color:#7a3b12;}
+.cheat tr.grp td{background:#eef4fa;color:var(--blue-deep);font-weight:700;letter-spacing:1px;font-size:13px;}
+.case-head{display:flex;align-items:flex-start;gap:14px;margin:26px 0 8px;}
+.case-no{flex:0 0 auto;width:44px;height:44px;border-radius:12px;background:var(--gold);color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;margin-top:2px;}
+.case-head h3{margin:0;border-left:none;padding-left:0;font-size:21px;}
+.case-head .cs{font-size:13px;color:var(--ink-soft);margin-top:2px;}
+.case-q{background:#fdf7e9;border:1px solid #efdcb5;border-left:5px solid var(--gold);border-radius:8px;padding:11px 15px;margin:12px 0;font-size:15px;}
+.case-q b{color:#8a5a00;}
+.reading{background:#f2f7f2;border:1px solid #cfe3d0;border-left:5px solid var(--green);border-radius:8px;padding:11px 15px;margin:12px 0;font-size:15px;}
+.reading b{color:var(--green);}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:14px 0;}
+@media(max-width:860px){.two-col{grid-template-columns:1fr;}}
+.prompt-card{background:#fffdf8;border:1px solid #d9c9a5;border-radius:12px;margin:16px 0;overflow:hidden;box-shadow:0 1px 4px rgba(60,50,20,.05);}
+.prompt-card .pc-head{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#f6efdc;border-bottom:1px solid #e4d6b6;padding:9px 14px;}
+.prompt-card .pc-head b{color:#6b4a00;font-size:15px;}
+.prompt-card .pc-head span{font-size:12px;color:#8a7a56;}
+.prompt-card pre{margin:0;padding:14px 16px;font-family:Consolas,"Courier New",monospace;font-size:13px;line-height:1.75;white-space:pre-wrap;word-break:break-word;color:#2b2820;background:#fffdf8;}
+.pc-copy{border:1px solid #c9b27a;background:#fff;color:#7a5a10;border-radius:999px;font-size:12px;padding:2px 10px;cursor:pointer;font-family:inherit;}
+.pc-copy:hover{background:#f3e6c8;}
+.badgood{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:14px 0;}
+.badgood>div{padding:12px 15px;font-size:14px;}
+.badgood .bad{background:#fbeceb;border-right:1px solid var(--line);}
+.badgood .good{background:#eef6ef;}
+.badgood h4{margin:0 0 6px;font-size:14px;}
+.badgood .bad h4{color:var(--red);}
+.badgood .good h4{color:var(--green);}
+@media(max-width:760px){.badgood{grid-template-columns:1fr;}.badgood .bad{border-right:none;border-bottom:1px solid var(--line);}}
+.checklist{margin:10px 0 10px 22px;}
+.checklist li{margin:6px 0;}
+.checklist li::marker{color:var(--green);}
+.agent-flow{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:16px 0;}
+.agent-flow .af{background:#f4f0e6;border:1px solid var(--line);border-radius:8px;padding:10px;text-align:center;font-size:13px;line-height:1.5;}
+.agent-flow .af b{display:block;color:var(--blue-deep);font-size:14px;}
+@media(max-width:880px){.agent-flow{grid-template-columns:repeat(3,1fr);}}
+.pill{display:inline-block;font-size:12px;padding:1px 9px;border-radius:999px;background:#eef4fa;color:var(--blue-deep);border:1px solid #d2e2f2;margin-right:4px;}
+.small{font-size:13px;color:var(--ink-soft);}
+.figure img{width:100%;height:auto;display:block;}
+.figure{padding:10px;}
+.figure figcaption{font-size:13px;color:var(--ink-soft);text-align:center;margin-top:8px;line-height:1.7;}
+.tight li{margin:3px 0;}
+.anchor-note{font-size:13px;color:var(--ink-faint);}
+.mpl-moved{border-top:1px dashed var(--line);margin-top:30px;padding-top:6px;}
+
+
+/* ===== 第 11 次课新增 ===== */
+.exam-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0;}
+.exam-strip .es{background:#fffdf8;border:1px solid var(--line);border-top:4px solid var(--blue);border-radius:10px;padding:12px 14px;}
+.exam-strip .es .et{font-size:12px;color:var(--gold);font-weight:700;letter-spacing:1px;}
+.exam-strip .es b{display:block;font-size:21px;color:var(--blue-deep);line-height:1.4;margin:2px 0;}
+.exam-strip .es span{font-size:13px;color:var(--ink-soft);line-height:1.6;display:block;}
+.exam-strip .es:nth-child(2){border-top-color:var(--green);}
+.exam-strip .es:nth-child(3){border-top-color:var(--gold);}
+.exam-strip .es:nth-child(4){border-top-color:var(--red);}
+@media(max-width:880px){.exam-strip{grid-template-columns:1fr 1fr;}}
+@media(max-width:560px){.exam-strip{grid-template-columns:1fr;}}
+.qtable td:first-child{white-space:nowrap;font-weight:700;color:var(--blue-deep);}
+
+.qtable td:nth-child(2){min-width:150px;}
+.qcard{background:#fffdf8;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:14px 0;}
+.qcard .qh{display:flex;align-items:flex-start;gap:10px;margin-bottom:6px;}
+.qcard .qno{flex:0 0 auto;min-width:34px;height:34px;border-radius:9px;background:var(--blue-deep);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;}
+.qcard .qt{font-size:16px;font-weight:700;color:var(--blue-deep);line-height:1.55;}
+.qtable code.inline,.qcard code.inline{white-space:normal;}
+.qcard .qtag{font-size:12px;color:var(--ink-faint);margin-left:auto;white-space:nowrap;}
+.qcard p{font-size:15px;margin:6px 0;}
+.ans{background:#eef6ef;border:1px solid #cfe3d0;border-left:5px solid var(--green);border-radius:8px;padding:9px 14px;margin:10px 0;font-size:15px;color:#215c26;}
+.ans b{color:#1b4d1f;}
+.pit{background:#fbeceb;border:1px solid #ecd0cd;border-left:5px solid var(--red);border-radius:8px;padding:9px 14px;margin:10px 0;font-size:14.5px;color:#8c2f28;}
+.pit b{color:#7a2620;}
+.tmpl{background:#f4f7fb;border:1px solid #cfe0f0;border-radius:10px;padding:12px 16px;margin:12px 0;overflow-x:auto;}
+.tmpl table{font-size:14px;background:transparent;}
+.tmpl th{background:#e3eef8;}
+.tmpl td{border-bottom-color:#dbe6f2;}
+.tier-table td:nth-child(1){white-space:nowrap;font-weight:700;}
+.tier-table td:nth-child(2){white-space:nowrap;}
+.num-big{font-size:22px;font-weight:700;color:var(--gold);letter-spacing:1px;}
+.fold{border:1px solid var(--line);border-radius:10px;margin:14px 0;background:#faf7f0;overflow:hidden;}
+.fold summary{cursor:pointer;padding:11px 16px;font-weight:700;color:var(--blue-deep);background:#f1ece0;list-style:none;}
+.fold summary::-webkit-details-marker{display:none;}
+.fold summary::before{content:"▸ ";color:var(--blue);}
+.fold[open] summary::before{content:"▾ ";}
+.fold .fb{padding:12px 16px;}
+.mock{border:1px solid var(--line);border-radius:12px;margin:12px 0;background:#fffdf8;overflow:hidden;}
+.mock summary{cursor:pointer;padding:12px 16px;font-weight:700;color:var(--blue-deep);background:#fbf8f1;list-style:none;line-height:1.6;}
+.mock summary::-webkit-details-marker{display:none;}
+.mock summary::before{content:"？ ";color:var(--gold);font-weight:700;}
+.mock[open] summary::before{content:"答 ";}
+.mock .mb{padding:12px 16px;font-size:15px;border-top:1px solid var(--line-soft);}
+.mock .mb .ans{margin-top:0;}
+.route{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:16px 0;}
+.route .rc{background:#faf7f0;border:1px solid var(--line-soft);border-top:4px solid var(--blue);border-radius:10px;padding:14px 16px;}
+.route .rc:nth-child(2){border-top-color:var(--gold);}
+.route .rc:nth-child(3){border-top-color:var(--green);}
+.route .rc b{display:block;color:var(--blue-deep);font-size:16px;margin-bottom:4px;}
+.route .rc span{font-size:13.5px;color:var(--ink-soft);line-height:1.7;display:block;}
+.route .rc em{font-style:normal;font-size:12px;color:var(--gold);font-weight:700;letter-spacing:1px;}
+@media(max-width:880px){.route{grid-template-columns:1fr;}}
+.score{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0;}
+.score .sc{background:#fffdf8;border:1px solid var(--line);border-radius:10px;padding:12px;text-align:center;}
+.score .sc b{display:block;font-size:20px;color:var(--blue-deep);}
+.score .sc span{font-size:12.5px;color:var(--ink-soft);}
+@media(max-width:720px){.score{grid-template-columns:1fr 1fr;}}
+.cheat td:first-child{white-space:nowrap;color:var(--blue-deep);font-weight:700;}
+.cheat td:nth-child(2){font-size:14px;}
+.cheat code.inline{white-space:normal;}
+@media(max-width:720px){.cheat td:first-child{white-space:normal;}.tier-table td:nth-child(1),.tier-table td:nth-child(2){white-space:normal;}.tmpl td{overflow-wrap:anywhere;}}
+.qcard .qhead{display:flex;align-items:flex-start;gap:10px;margin:2px 0 8px;}
+.qcard .qhead h4{font-size:16px;color:var(--blue-deep);line-height:1.55;margin:0;}
+.qcard .qhead p{font-size:14px;color:var(--ink-soft);margin:2px 0 0;}
+.qcard h3{font-size:18px;margin:22px 0 8px;}
+.qcard h4{color:var(--blue-deep);}
+.qcard .demo{margin:10px 0;}
+.qcard .demo pre.code{font-size:14.5px;}
+.fold .fold-body{padding:12px 16px;}
+.fig{margin:14px 0;text-align:center;}
+.fig img{max-width:100%;border:1px solid var(--line);border-radius:10px;background:#fff;padding:6px;}
+.fig .cap{font-size:13px;color:var(--ink-soft);margin-top:6px;line-height:1.7;}
+.tip{background:#f2f7f2;border:1px solid #cfe3d0;border-left:5px solid var(--green);border-radius:8px;padding:10px 15px;margin:12px 0;font-size:14.5px;color:#215c26;}
+.tip b{color:#1b4d1f;}
+.mock .mock-no{display:inline-block;min-width:26px;height:26px;line-height:26px;text-align:center;border-radius:7px;background:var(--blue-deep);color:#fff;font-size:12px;margin-right:8px;}
+.mock .mock-tag{display:inline-block;margin-left:10px;padding:1px 8px;border-radius:20px;background:#f0ece2;color:var(--gold);font-size:12px;font-weight:700;}
+.mock .mock-a{padding:12px 16px;font-size:15px;border-top:1px solid var(--line-soft);background:#fbf8f1;line-height:1.75;}
+.mock[open] summary{background:#f4efe2;}
+.route .rstep{background:#faf7f0;border:1px solid var(--line-soft);border-top:4px solid var(--blue);border-radius:10px;padding:14px 16px;}
+.route .rstep:nth-child(2){border-top-color:var(--gold);}
+.route .rstep:nth-child(3){border-top-color:var(--green);}
+.route .rstep h4{font-size:16px;color:var(--blue-deep);margin:6px 0 2px;}
+.route .rstep p{font-size:13px;color:var(--gold);font-weight:700;margin:0 0 6px;}
+.route .rstep ul{margin:0;padding-left:18px;}
+.route .rstep li{font-size:13.5px;color:var(--ink-soft);line-height:1.7;}
+.route .rstep .rno{font-size:11px;letter-spacing:1px;color:#fff;background:var(--blue);display:inline-block;padding:2px 8px;border-radius:4px;}
+.btn-ghost{font-family:inherit;font-size:14px;cursor:pointer;border-radius:8px;padding:6px 16px;border:1px solid var(--blue);background:#fff;color:var(--blue-deep);font-weight:700;}.btn-ghost:hover{background:var(--blue-soft);}.mock-note{font-size:13px;color:var(--ink-soft);}
+@media(max-width:720px){
+  .qtable:not(.data-table){min-width:760px;}
+  .qtable:not(.data-table) td:nth-child(4),.qtable:not(.data-table) th:nth-child(4){min-width:360px;}
+  .qtable.data-table{min-width:680px;}
+}
+</style>
+<link rel="stylesheet" href="assets/python-bigdata-2026/reader/reader.css">
+</head>
+<body>
+<header class="hero">
+  <div class="hero-inner">
+    <span class="kicker">Python 大数据分析基础 · 第 11 次课 · 复习课</span>
+    <h1>期末复习：一条主线，五站走完九章</h1>
+    <p class="sub">今天只走一条主线：把一份门店销售数据从文件读进来，算成指标，画成一张能说明问题的图。五站，每站固定三问：解决什么问题 → 最小代码是什么 → 最容易错哪一步。</p>
+    <div class="meta">
+      <span>中华女子学院</span>
+      <span>2026-12-18 · 第 16 周 · 4 学时</span>
+      <span>授课人：孙琪翔</span>
+      <span>复习课 · 覆盖第 1—9 章</span>
+    </div>
+  </div>
+</header>
+<nav class="nav" id="nav">
+  <div class="nav-inner" id="navInner">
+    <a class="nav-back" href="python-bigdata-2026.html">← 课程主页</a>
+    <a href="#guide" data-sec="guide" class="on">导览</a>
+    <a href="#map" data-sec="map">主线地图</a>
+    <a href="#base" data-sec="base">①上 写对程序</a>
+    <a href="#func" data-sec="func">①下 流程与函数</a>
+    <a href="#data" data-sec="data">② 装进内存</a>
+    <a href="#pandas" data-sec="pandas">③ 算明白表</a>
+    <a href="#plot" data-sec="plot">④ 画清楚图</a>
+    <a href="#review" data-sec="review">⑤ 考场不丢分</a>
+    <a href="#mock" data-sec="mock">收口 自测</a>
+    <a href="#download" data-sec="download">课后 下载</a>
+  </div>
+</nav>
+<main>
+
+<section id="guide">
+  <div class="sec-head">
+    <div class="sec-num">导</div>
+    <div><h2>本讲导览：今天只走一条主线</h2><p class="sec-sub">2026-12-18 · 第 16 周 · 4 学时 · 一条主线 → 五站 → 每站三问</p></div>
+  </div>
+
+  <p>这节课只做一件事：<strong>把第 1—9 章串成一条能走通的数据分析流水线</strong>。从写对程序开始，依次把数据装进内存、把表算成指标、把结论画成图，最后落到“会做的题不丢分”。每一站都固定回答三个问题，你随时知道自己在哪、下一步去哪。</p>
+
+  <p class="mobile-tip">手机端：代码块和宽表格都可以左右滑动；右下角 <b>Aa</b> 可切换字体和讲义/提纲。</p>
+
+  <div class="warn"><b>关于复习材料</b>：本页不提供原题、成套答案或题号对照，也不按任何一套旧卷逐题讲。页面里的例题与自测均按知识点重新编写；复习目标是换一道题仍知道从哪下手。</div>
+
+  <div class="exam-strip">
+    <div class="es"><div class="et">复习范围</div><b>第 1—9 章</b><span>Python 基础、控制结构、组合数据、函数、文件、NumPy、Pandas、Matplotlib</span></div>
+    <div class="es"><div class="et">核心目标</div><b>换题还会</b><span>知道每一步的输入输出，换一份数据也能走通</span></div>
+    <div class="es"><div class="et">课堂方式</div><b>讲练各半</b><span>每站先讲 10—15 分钟，再做 2—4 道小测，当堂对答案</span></div>
+    <div class="es"><div class="et">考试时间</div><b>2026-12-22</b><span>闭卷；答题结果写在答题纸上</span></div>
+  </div>
+
+  <h3 id="g-use">主线五站</h3>
+  <div class="route five">
+    <div class="rc"><em>第 1 站</em><b>写对程序</b><span>变量、类型、输入输出；分支、循环、函数。先把步骤写成能跑的代码。</span></div>
+    <div class="rc"><em>第 2 站</em><b>装进内存</b><span>列表、字典、文件、NumPy。数据从磁盘进到程序里，能按位置取到。</span></div>
+    <div class="rc"><em>第 3 站</em><b>算明白表</b><span>读、洗、选、算、分、透。一张原始表变成指标和分组结果。</span></div>
+    <div class="rc"><em>第 4 站</em><b>画清楚图</b><span>选图、四步、标题、轴、单位、保存。图能独立回答一个问题。</span></div>
+    <div class="rc"><em>第 5 站</em><b>考场不丢分</b><span>易错、模板、时间、自测。会做的题不因格式和边界丢分。</span></div>
+  </div>
+  <p>第 1 站分上、下两节：上节保证每个值有类型、每行代码合法；下节再把判断、重复和函数写对。两节都归在第 1 站，不另起一条主线。</p>
+  <p class="cap">顺序不能倒：前一站的输出就是后一站的输入。页面每一站都标了站号，走丢了就看站号。</p>
+
+  <h3 id="g-time">4 学时怎么排</h3>
+  <div class="lesson-plan">
+    <div class="lp"><div class="t">0—40 min</div><b>第 1 站 · 写对程序</b><span>类型、输入输出、分支、循环、函数；每块配 2—3 道小测。</span></div>
+    <div class="lp"><div class="t">40—75 min</div><b>第 2 站 · 装进内存</b><span>列表/字典、文件读写、NumPy 的 shape / size / 下标。</span></div>
+    <div class="lp"><div class="t">75—120 min</div><b>第 3 站 · 算明白表</b><span>读、洗、选、算、分、透六个动作串一条流水线。</span></div>
+    <div class="lp"><div class="t">120—180 min</div><b>第 4/5 站 + 自测</b><span>Matplotlib 四步；易错清单；最后 15 题限时，错题回站。</span></div>
+  </div>
+
+  <div class="key"><b>一条原则</b>：每写一行代码，都说得出“输入是什么、输出是什么、少了这一步会怎样”。说不出来，就是还没会。</div>
+</section>
+
+<section id="map">
+  <div class="sec-head">
+    <div class="sec-num">一</div>
+    <div><h2>主线地图：五站，一条数据分析流水线</h2><p class="sec-sub">先看全线，再进站；章节是零件，不是讲法</p></div>
+  </div>
+
+  <p>今天只走一条线：<strong>把一份门店销售数据，从文件读进来，算成指标，画成一张能说明问题的图。</strong> 五站顺序不能倒，因为后一站要用的，正是前一站的输出。</p>
+
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>站</th><th>这一站解决什么</th><th>对应章节</th><th>过关标准</th></tr></thead>
+      <tbody>
+        <tr><td><b>1</b>&nbsp;写对程序</td><td>变量、类型、输入输出；分支、循环、函数</td><td>第 1、2、3、5 章</td><td>给一段需求，能写出可运行、有返回值的代码</td></tr>
+        <tr><td><b>2</b>&nbsp;装进内存</td><td>列表、字典、文件、NumPy 数组</td><td>第 4、6、7 章</td><td>能把文件读成列表或数组，按位置取到值</td></tr>
+        <tr><td><b>3</b>&nbsp;算明白表</td><td>读表、清洗、筛选、分组、分档、透视</td><td>第 8 章</td><td>能从一张原始表算出指标和分组结果</td></tr>
+        <tr><td><b>4</b>&nbsp;画清楚图</td><td>选图、四步、标题、轴、单位、保存</td><td>第 9 章</td><td>图能独立回答一个问题，标题就是结论</td></tr>
+        <tr><td><b>5</b>&nbsp;考场不丢分</td><td>易错、模板、时间分配、自测</td><td>全部</td><td>会做的题不因格式、边界、单位丢分</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="m-why">为什么顺序不能倒</h3>
+  <div class="note"><b>依赖关系</b>：程序写不对，数据读进来也处理不了；数据装不进内存，Pandas 无从下手；表算不出指标，图就没有内容；前四站都会，才谈得上考场不丢分。</div>
+  <div class="key"><b>每站固定三问</b>：① 这一站解决什么问题？② 最小代码是什么？③ 最容易错哪一步？后面每一站都按这三问展开。</div>
+</section>
+
+<section id="base">
+  <div class="sec-head">
+    <div class="sec-num">1上</div>
+    <div><h2>第 1 站（上）· 写对程序：变量、类型与输入输出</h2><p class="sec-sub">这一站只解决一件事：每一行代码都合法，每个值都有类型</p></div>
+  </div>
+
+  <p>这一站不追求技巧，只保证三件事：知道变量里装的是什么类型、知道下标从 0 开始、知道哪些对象能改哪些不能改。</p>
+
+  <h3 id="b-type">1. 字符串与切片</h3>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">切片：左闭右开，负号从右往左数</span></div>
+    <pre class="code">s = "DataScience"
+print(s[0], s[-1])      # D e
+print(s[4:7])           # Sci
+print(s[:4], s[4:])     # Data Science
+print(len(s))           # 11</pre>
+  </div>
+
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>写法</th><th>结果</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td><code class="inline">"5" + "3"</code></td><td><code class="inline">"53"</code></td><td>字符串拼接，不是算术加法</td></tr>
+        <tr><td><code class="inline">s[4:7]</code></td><td><code class="inline">"Sci"</code></td><td>含下标 4，不含下标 7</td></tr>
+        <tr><td><code class="inline">s[-1]</code></td><td><code class="inline">"e"</code></td><td>最后一个字符</td></tr>
+        <tr><td><code class="inline">len(s)</code></td><td><code class="inline">11</code></td><td>字符个数，空格也算</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="b-str">2. 字符串方法：清洗、拆分与格式化</h3>
+  <p>考试里很少单独问“这个方法是干嘛的”，更多是给一段文本让你判断结果、或者让你从一行数据里取出字段。字符串方法记两类就够：<strong>清洗</strong>（strip/split/replace）和<strong>判断</strong>（find/count/startswith）。</p>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">从一行文本里拆字段，再拼回去</span></div>
+    <pre class="code">s = "  2026-03-01, 北京, 水果  "
+parts = [x.strip() for x in s.split(",")]
+print(parts)                  # ['2026-03-01', '北京', '水果']
+print("-".join(parts))        # 2026-03-01-北京-水果
+print("  x  ".strip())        # x
+print("a,b,c".replace(",", " / "))  # a / b / c
+print("banana".find("na"), "banana".count("na"))  # 2 2
+print("2026".isdigit(), "2026-03".isdigit())      # True False
+print(f"{3.14159:.2f}")       # 3.14</pre>
+  </div>
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>写法</th><th>结果</th><th>用途 / 提醒</th></tr></thead>
+      <tbody>
+        <tr><td><code class="inline">s.strip()</code></td><td>去掉两端空白</td><td>读入一行后先去空白，再判断或转换</td></tr>
+        <tr><td><code class="inline">s.split(",")</code></td><td>按逗号拆成列表</td><td>返回值一定是列表；空串 split 也有结果</td></tr>
+        <tr><td><code class="inline">",".join(xs)</code></td><td>把字符串列表拼成一个串</td><td>列表里必须全是字符串，有数字先 str 转换</td></tr>
+        <tr><td><code class="inline">s.replace("a","b")</code></td><td>替换全部匹配</td><td>默认全部替换，不是只换第一个</td></tr>
+        <tr><td><code class="inline">s.find("x")</code></td><td>第一次出现的下标</td><td>找不到返回 <code class="inline">-1</code>，不报错</td></tr>
+        <tr><td><code class="inline">s.count("x")</code></td><td>出现次数</td><td>空串也算一次边界，不要用来判断“有没有”</td></tr>
+        <tr><td><code class="inline">s.startswith("a")</code></td><td>True / False</td><td>判断前缀；后缀用 endswith</td></tr>
+        <tr><td><code class="inline">s.upper() / lower()</code></td><td>全大写 / 全小写</td><td>比较时先统一大小写</td></tr>
+        <tr><td><code class="inline">s[::-1]</code></td><td>反转字符串</td><td>切片第三个参数是步长，-1 表示倒着取</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="warn"><b>两个高频坑</b>：① <code class="inline">"3" + 5</code> 会报 TypeError，字符串和数字不能直接加；② <code class="inline">",".join([1, 2])</code> 会报 TypeError，join 只接字符串。</div>
+
+<h3 id="b-list">3. 列表、元组、字典与集合</h3>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">列表可变，元组不可变；字典按键取值</span></div>
+    <pre class="code">nums = [3, 1, 4]
+nums.append(2)        # [3, 1, 4, 2]
+nums.insert(1, 9)     # [3, 9, 1, 4, 2]
+nums.sort()           # [1, 2, 3, 4, 9]
+
+point = (3, 5)
+# point[0] = 4        # 报错：元组不可变
+
+d = {"name": "A", "score": 90}
+d["score"] = 95
+print(d["score"], d.get("age", 0))   # 95 0</pre>
+  </div>
+
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>操作</th><th>写法</th><th>结果 / 提醒</th></tr></thead>
+      <tbody>
+        <tr><td>加一个元素</td><td><code class="inline">nums.append(x)</code></td><td>把 <code class="inline">x</code> 当一个整体加进去</td></tr>
+        <tr><td>拆开加入</td><td><code class="inline">nums.extend([x, y])</code></td><td>把可迭代对象里的元素逐个加进去</td></tr>
+        <tr><td>指定位置插入</td><td><code class="inline">nums.insert(1, x)</code></td><td>在下标 1 前插入，原元素后移</td></tr>
+        <tr><td>字典取值</td><td><code class="inline">d["score"]</code></td><td>键要加引号；键不存在会报错</td></tr>
+        <tr><td>安全取值</td><td><code class="inline">d.get("age", 0)</code></td><td>键不存在时返回默认值 0</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h4>集合、遍历与推导式：去重、计数、一行生成</h4>
+  <p>列表、字典、集合解决的是“数据放在哪里”。选择题常考“这行代码之后容器里有什么”，编程题常考“遍历容器做累加/计数/筛选”。</p>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">集合去重；items 同时拿键和值；推导式生成新列表</span></div>
+    <pre class="code">words = ["apple", "banana", "apple", "orange"]
+unique = set(words)
+print(len(unique), "banana" in unique)   # 3 True
+print(sorted(unique))                    # ['apple','banana','orange']
+
+scores = {"A": 90, "B": 75, "C": 88}
+for name, score in scores.items():
+    print(name, score)
+print(sum(scores.values()) / len(scores))  # 84.33...
+
+nums = [1, 2, 3, 4, 5]
+odd_sq = [x * x for x in nums if x % 2 == 1]
+print(odd_sq)                            # [1, 9, 25]
+print({x: x * x for x in range(1, 4)})   # {1:1, 2:4, 3:9}</pre>
+  </div>
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>操作</th><th>写法</th><th>结果 / 提醒</th></tr></thead>
+      <tbody>
+        <tr><td>去重</td><td><code class="inline">set(nums)</code></td><td>集合无序；要排序再接 <code class="inline">sorted()</code></td></tr>
+        <tr><td>交集 / 并集</td><td><code class="inline">a &amp; b</code> / <code class="inline">a | b</code></td><td>集合运算，不是逻辑 and/or</td></tr>
+        <tr><td>遍历字典</td><td><code class="inline">for k, v in d.items():</code></td><td>只要键直接 <code class="inline">for k in d</code>；只要值用 values()</td></tr>
+        <tr><td>同时拿下标</td><td><code class="inline">for i, x in enumerate(xs):</code></td><td>默认从 0 开始，可写 start=1</td></tr>
+        <tr><td>排序</td><td><code class="inline">sorted(xs, reverse=True)</code></td><td>返回新列表；<code class="inline">xs.sort()</code> 改原列表</td></tr>
+        <tr><td>列表推导式</td><td><code class="inline">[f(x) for x in xs if 条件]</code></td><td>先写循环，再压成一行；条件在最后</td></tr>
+        <tr><td>字典推导式</td><td><code class="inline">{k: v for k, v in ...}</code></td><td>键必须可哈希；不要用列表当键</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+<h3 id="b-io">4. 变量、类型与输入输出</h3>
+  <p>程序的第一道关不是算法，而是“进来的值是什么类型”。<code class="inline">input()</code> 永远返回字符串；要拿它算数，先转换。</p>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">输入、转换、格式化输出</span></div>
+    <pre class="code">name = input("姓名：")
+age = int(input("年龄："))      # input 返回字符串，先转 int
+print(f"{name} 今年 {age} 岁")
+
+print(type(age))               # &lt;class 'int'&gt;
+print(int("12") + 1)           # 13
+print(float("3.5") * 2)        # 7.0</pre>
+  </div>
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>写法</th><th>结果 / 类型</th><th>要记住的点</th></tr></thead>
+      <tbody>
+        <tr><td><code class="inline">input("提示")</code></td><td>字符串 str</td><td>不管输入的是不是数字，先当字符串接住</td></tr>
+        <tr><td><code class="inline">int("12")</code></td><td>整数 12</td><td>字符串转整数；带小数点要用 float</td></tr>
+        <tr><td><code class="inline">float("3.5")</code></td><td>小数 3.5</td><td>字符串转浮点数</td></tr>
+        <tr><td><code class="inline">str(12)</code></td><td>字符串 "12"</td><td>转成字符串才能拼接</td></tr>
+        <tr><td><code class="inline">type(x)</code></td><td><code class="inline">&lt;class 'int'&gt;</code></td><td>不确定类型时先打印它</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="warn"><b>最常见的报错</b>：<code class="inline">int(input())</code> 遇到空串或字母会抛 <code class="inline">ValueError</code>；题目没要求容错时，先保证输入是数字，再谈计算。</div>
+
+  <h3 id="b-quiz">5. 当堂小测</h3>
+  <details class="mock"><summary>1. <code class="inline">s = "Python"</code>，<code class="inline">s[1:4]</code> 是什么？</summary><div class="mb"><code class="inline">"yth"</code>。下标 1、2、3 分别是 y、t、h，不含下标 4。</div></details>
+  <details class="mock"><summary>2. <code class="inline">[1, 2] + [3]</code> 与 <code class="inline">[1, 2] * 2</code> 分别是什么？</summary><div class="mb"><code class="inline">[1, 2, 3]</code> 与 <code class="inline">[1, 2, 1, 2]</code>。列表的 <code class="inline">+</code> 是拼接，<code class="inline">*</code> 是重复。</div></details>
+  <details class="mock"><summary>3. <code class="inline">d = {"a": 1}; d["b"] = 2; len(d)</code> 是多少？</summary><div class="mb">2。字典的 <code class="inline">len</code> 数的是键值对个数。</div></details>
+  <div class="bridge"><b>下一站</b> 程序能跑，但还不会自己判断和重复。 → 分支、循环与函数</div>
+</section>
+
+<section id="func">
+  <div class="sec-head">
+    <div class="sec-num">1下</div>
+    <div><h2>第 1 站（下）· 写对程序：分支、循环与函数</h2><p class="sec-sub">让程序会判断、会重复，并把一段逻辑打包复用</p></div>
+  </div>
+
+  <p>编程题的分不在“写得多”，而在“结构对”：有没有初始化、循环条件对不对、函数有没有把结果返回出来。下面这个运费函数是一个最小完整例子。</p>
+
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">函数：参数、默认值、分支、return</span></div>
+    <pre class="code">def shipping(weight, rate=8):
+    if weight &lt;= 0:
+        return 0
+    if weight &lt;= 3:
+        return weight * rate
+    return 3 * rate + (weight - 3) * rate * 0.8
+
+print(shipping(2))    # 16
+print(shipping(5))    # 36.8</pre>
+  </div>
+
+  <p>这个函数包含四件套：<strong>参数</strong>（weight、rate）、<strong>边界判断</strong>（&lt;= 0）、<strong>分支</strong>（前 3 公斤与超出部分）、<strong>返回值</strong>（每个分支都 return）。考试写函数题，先把这四样写出来，再补细节。</p>
+
+  <p>条件里常用的比较运算符是 <code class="inline">== != &gt; &lt; &gt;= &lt;=</code>，组合条件用 <code class="inline">and / or / not</code>；不要写成 <code class="inline">&amp;</code> 或 <code class="inline">|</code>，那两个在 Pandas 里才是按位与或。</p>
+
+  <h3 id="f-branch">1. 分支：if / elif / else</h3>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">从上到下判断，命中一个就停</span></div>
+    <pre class="code">score = 82
+if score &gt;= 90:
+    level = "优秀"
+elif score &gt;= 60:
+    level = "及格"
+else:
+    level = "不及格"
+print(level)   # 及格</pre>
+  </div>
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>情况</th><th>执行哪一支</th><th>要记住的点</th></tr></thead>
+      <tbody>
+        <tr><td>第一个条件为真</td><td>只走 <code class="inline">if</code></td><td>后面的 <code class="inline">elif/else</code> 全部跳过</td></tr>
+        <tr><td>if 为假、某个 elif 为真</td><td>走命中的 <code class="inline">elif</code></td><td>从上到下，命中即停</td></tr>
+        <tr><td>全为假</td><td>走 <code class="inline">else</code></td><td><code class="inline">else</code> 不写条件</td></tr>
+        <tr><td>取反</td><td><code class="inline">if not 条件:</code></td><td>能把否定条件写短，但别绕晕</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="f-cond">2. 条件表达式与判断顺序</h3>
+  <p>分支题最容易错在三个地方：<strong>边界取不取等号</strong>、<strong>多个条件谁先判断</strong>、<strong>把赋值号 = 当成比较号 ==</strong>。先把这三件事固定下来。</p>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">三目表达式、链式比较与短路求值</span></div>
+    <pre class="code">score = 82
+level = "优秀" if score &gt;= 90 else ("及格" if score &gt;= 60 else "不及格")
+print(level)                       # 及格
+
+age = 20
+print(18 &lt;= age &lt;= 60)             # True
+print(score &gt;= 60 and score &lt;= 100)  # True
+
+name = ""
+print("空" if not name else name)  # 空</pre>
+  </div>
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>写法</th><th>含义</th><th>提醒</th></tr></thead>
+      <tbody>
+        <tr><td><code class="inline">a if cond else b</code></td><td>条件为真取 a，否则取 b</td><td>表达式，不是语句；可以嵌套，但别超过两层</td></tr>
+        <tr><td><code class="inline">and / or / not</code></td><td>逻辑与、或、非</td><td>and/or 会短路：左边能决定结果就不算右边</td></tr>
+        <tr><td><code class="inline">18 &lt;= age &lt;= 60</code></td><td>链式比较</td><td>等价于两个条件同时成立</td></tr>
+        <tr><td><code class="inline">x in xs</code></td><td>成员判断</td><td>字符串是子串判断，列表是元素判断</td></tr>
+        <tr><td><code class="inline">0 / "" / [] / None</code></td><td>布尔值为 False</td><td>写 <code class="inline">if xs:</code> 表示“非空”</td></tr>
+        <tr><td><code class="inline">=</code> / <code class="inline">==</code></td><td>赋值 / 比较</td><td><code class="inline">if x = 1</code> 是语法错误</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="warn"><b>判断顺序</b>：范围判断要按“从大到小”或“从小到大”排好，命中的第一个分支就结束。把 <code class="inline">&gt;= 90</code> 写在 <code class="inline">&gt;= 60</code> 后面，优秀永远进不去。</div>
+
+<h3 id="f-loop">3. 循环与 range</h3>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">for 与 while：先看边界，再看累加</span></div>
+    <pre class="code">total = 0
+for i in range(1, 101):
+    if i % 3 == 0:
+        total += i
+print(total)          # 1683
+
+i = 1
+while i &lt;= 5:
+    print(i, end=" ")  # 1 2 3 4 5
+    i += 1</pre>
+  </div>
+
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>写法</th><th>结果</th><th>提醒</th></tr></thead>
+      <tbody>
+        <tr><td><code class="inline">range(1, 5)</code></td><td>1、2、3、4</td><td>右边界不含 5</td></tr>
+        <tr><td><code class="inline">range(1, 6, 2)</code></td><td>1、3、5</td><td>第三个参数是步长</td></tr>
+        <tr><td><code class="inline">break</code></td><td>结束整个循环</td><td>循环后面的语句还会执行</td></tr>
+        <tr><td><code class="inline">continue</code></td><td>跳过本次，回到开头</td><td>不要写死循环</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="f-pattern">4. 四种循环模式：累加、计数、找最值、筛选</h3>
+  <p>编程题里的循环，八成落在这四种模式里。先判断是“逐个处理”还是“满足条件才处理”，再套模板。</p>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">同一组数字，四种写法</span></div>
+    <pre class="code">nums = [3, 8, 2, 9, 6]
+
+total = 0
+for x in nums:
+    total += x
+print(total)              # 28
+
+count = 0
+for x in nums:
+    if x &gt;= 5:
+        count += 1
+print(count)              # 3
+
+mx = nums[0]
+for x in nums[1:]:
+    if x &gt; mx:
+        mx = x
+print(mx)                 # 9
+
+passed = [x for x in nums if x &gt;= 5]
+print(passed)             # [8, 9, 6]</pre>
+  </div>
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>模式</th><th>骨架</th><th>易错点</th></tr></thead>
+      <tbody>
+        <tr><td>累加</td><td><code class="inline">total = 0</code> → 循环 → <code class="inline">total += x</code></td><td>累加变量必须在循环外清零</td></tr>
+        <tr><td>计数</td><td><code class="inline">count = 0</code> → <code class="inline">if 条件: count += 1</code></td><td>别把 <code class="inline">count += 1</code> 写在 if 外面</td></tr>
+        <tr><td>找最值</td><td>先拿第一个当基准，再逐个比较</td><td>空列表不能直接取 <code class="inline">nums[0]</code></td></tr>
+        <tr><td>筛选</td><td>新建列表，满足条件才 append</td><td>边遍历边删原列表会漏元素</td></tr>
+        <tr><td>嵌套循环</td><td>外层控制行，内层控制列</td><td>内层变量名不要和外层重名</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">嵌套循环：外层走一遍，内层走一轮</span></div>
+    <pre class="code">for i in range(1, 4):
+    row = []
+    for j in range(1, 4):
+        if j == 2:
+            continue
+        row.append(i * j)
+    print(i, row)          # 1 [1, 3] / 2 [2, 6] / 3 [3, 9]</pre>
+  </div>
+
+<h3 id="f-return">5. return、print 与作用域</h3>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">return 把结果交给调用处，print 只是显示</span></div>
+    <pre class="code">def add(a, b):
+    return a + b          # 有返回值
+
+def show(a, b):
+    print(a + b)          # 只显示，返回 None
+
+x = add(2, 3)             # x = 5
+y = show(2, 3)            # 屏幕显示 5，y = None</pre>
+  </div>
+
+  <div class="warn"><b>作用域</b>：函数里第一次赋值的变量是局部变量，函数外访问不到。函数里要改全局变量必须写 <code class="inline">global</code>，但复习阶段尽量用参数和返回值，不要靠全局变量。</div>
+
+  <h3 id="f-params">6. 函数参数、递归与异常</h3>
+  <p>函数题先看“要传什么、要返回什么”，再看“中间怎么算”。参数写错、返回值漏写，是比算法更常见的扣分点。</p>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">默认参数、关键字参数、多返回值、lambda、递归</span></div>
+    <pre class="code">def greet(name, greeting="你好"):
+    return f"{greeting}，{name}"
+
+print(greet("小明"))                 # 你好，小明
+print(greet("小红", greeting="Hi"))  # Hi，小红
+
+def stats(nums):
+    return min(nums), max(nums), sum(nums) / len(nums)
+
+lo, hi, avg = stats([3, 8, 5])
+print(lo, hi, round(avg, 2))         # 3 8 5.33
+
+double = lambda x: x * 2
+print(double(4))                     # 8
+
+def fact(n):
+    if n &lt;= 1:
+        return 1
+    return n * fact(n - 1)
+
+print(fact(4))                       # 24</pre>
+  </div>
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>参数形式</th><th>写法</th><th>调用示例 / 提醒</th></tr></thead>
+      <tbody>
+        <tr><td>位置参数</td><td><code class="inline">def f(a, b):</code></td><td><code class="inline">f(1, 2)</code>，按顺序对应</td></tr>
+        <tr><td>默认参数</td><td><code class="inline">def f(a, b=2):</code></td><td><code class="inline">f(3)</code> 只传 a；默认值别用可变对象</td></tr>
+        <tr><td>关键字参数</td><td><code class="inline">def f(a, b):</code></td><td><code class="inline">f(b=2, a=1)</code>，按名字对应</td></tr>
+        <tr><td>可变位置参数</td><td><code class="inline">def f(*args):</code></td><td><code class="inline">args</code> 是元组，接收任意多个位置参数</td></tr>
+        <tr><td>可变关键字参数</td><td><code class="inline">def f(**kwargs):</code></td><td><code class="inline">kwargs</code> 是字典，接收任意多个键值对</td></tr>
+        <tr><td>多返回值</td><td><code class="inline">return a, b</code></td><td>调用处用 <code class="inline">x, y = f()</code> 接住</td></tr>
+        <tr><td>递归</td><td>函数内部调用自己</td><td>必须有终止条件，否则无限递归</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">异常处理：不让程序因为一个坏输入整个崩掉</span></div>
+    <pre class="code">try:
+    n = int(input("整数："))
+    print(10 / n)
+except ValueError:
+    print("输入的不是整数")
+except ZeroDivisionError:
+    print("不能除以 0")
+finally:
+    print("处理结束")</pre>
+  </div>
+  <div class="warn"><b>函数题检查顺序</b>：① 参数名和顺序对不对；② 有没有处理边界（0、负数、空列表）；③ 每个分支都有 return 吗；④ 调用处有没有接住返回值。四步都过，再检查算法。</div>
+
+<h3 id="f-quiz">7. 当堂小测</h3>
+  <details class="mock"><summary>1. <code class="inline">list(range(2, 10, 2))</code> 是什么？</summary><div class="mb"><code class="inline">[2, 4, 6, 8]</code>。从 2 开始，步长 2，不含 10。</div></details>
+  <details class="mock"><summary>2. <code class="inline">def f(a, b=2): return a * b</code>，<code class="inline">f(3)</code> 是多少？</summary><div class="mb">6。只传了 <code class="inline">a=3</code>，<code class="inline">b</code> 用默认值 2。</div></details>
+  <details class="mock"><summary>3. <code class="inline">for i in range(3): print(i, end="")</code> 输出什么？</summary><div class="mb"><code class="inline">012</code>。<code class="inline">range(3)</code> 是 0、1、2。</div></details>
+  <details class="mock"><summary>4. <code class="inline">x = 5; def g(): x = 3; return x</code>，<code class="inline">print(g(), x)</code> 输出什么？</summary><div class="mb"><code class="inline">3 5</code>。函数里的 <code class="inline">x</code> 是局部变量，不影响外面的 <code class="inline">x</code>。</div></details>
+  <div class="bridge"><b>下一站</b> 程序会判断、会复用，数据却还写在代码里。 → 把文件读进内存</div>
+</section>
+
+<section id="data">
+  <div class="sec-head">
+    <div class="sec-num">2</div>
+    <div><h2>第 2 站 · 把数据装进来：容器、文件与 NumPy</h2><p class="sec-sub">数据从磁盘进到程序里，再按位置取到</p></div>
+  </div>
+
+  <p>这一站的重点不是语法花样，而是<strong>数据从文件到内存、从内存到数组</strong>这条链路。链路走通，后面的 Pandas 才有着力点。</p>
+
+  <h3 id="d-comp">1. 列表推导式：一行完成筛选与变换</h3>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">先写循环，再压成一行</span></div>
+    <pre class="code">scores = [78, 92, 85, 60]
+passed = [x for x in scores if x &gt;= 60]
+print(passed)          # [78, 92, 85, 60]
+
+doubled = [x * 2 for x in scores]
+print(doubled)         # [156, 184, 170, 120]</pre>
+  </div>
+
+  <h3 id="d-file">2. 文件读写与编码</h3>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">with open：自动关闭文件</span></div>
+    <pre class="code">with open("data.txt", "w", encoding="utf-8") as f:
+    f.write("hello\npython")
+
+with open("data.txt", "r", encoding="utf-8") as f:
+    text = f.read()
+print(text)</pre>
+  </div>
+
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>模式</th><th>含义</th><th>注意</th></tr></thead>
+      <tbody>
+        <tr><td><code class="inline">"r"</code></td><td>只读</td><td>文件不存在会报错</td></tr>
+        <tr><td><code class="inline">"w"</code></td><td>写入</td><td>会清空原内容</td></tr>
+        <tr><td><code class="inline">"a"</code></td><td>追加</td><td>写在文件末尾，不清空</td></tr>
+        <tr><td><code class="inline">"b"</code></td><td>二进制</td><td>常与 <code class="inline">rb</code>、<code class="inline">wb</code> 连用</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h4>文件不只是 read：按行、CSV 与异常</h4>
+  <p>文件题一般分两种：读进来做统计，或者把结果写出去。先把“打开—读取—关闭”变成固定动作，再记 CSV 和异常处理。</p>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">按行读、写多行、读 CSV</span></div>
+    <pre class="code">with open("data.txt", "r", encoding="utf-8") as f:
+    for line in f:                 # 逐行读，不一次性占满内存
+        print(line.strip())
+
+with open("out.txt", "w", encoding="utf-8") as f:
+    f.write("第一行\n")
+    f.writelines(["第二行\n", "第三行\n"])
+
+import csv
+with open("sales.csv", "r", encoding="utf-8") as f:
+    for row in csv.reader(f):
+        print(row)                 # 每一行是字符串列表</pre>
+  </div>
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>要做什么</th><th>写法</th><th>提醒</th></tr></thead>
+      <tbody>
+        <tr><td>一次读全部</td><td><code class="inline">f.read()</code></td><td>得到一个大字符串，文件大时占内存</td></tr>
+        <tr><td>读一行</td><td><code class="inline">f.readline()</code></td><td>到末尾返回空串 <code class="inline">""</code></td></tr>
+        <tr><td>读所有行</td><td><code class="inline">f.readlines()</code></td><td>返回列表，每行末尾通常带 <code class="inline">\n</code></td></tr>
+        <tr><td>按行遍历</td><td><code class="inline">for line in f:</code></td><td>最常用；读大文件优先用它</td></tr>
+        <tr><td>读 CSV</td><td><code class="inline">csv.reader(f)</code></td><td>每行是列表；数字要自己转 int/float</td></tr>
+        <tr><td>异常处理</td><td><code class="inline">try / except FileNotFoundError</code></td><td>文件不存在、编码不对、权限不足都可能抛异常</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">异常处理：给用户一句能看懂的话</span></div>
+    <pre class="code">try:
+    with open("data.txt", "r", encoding="utf-8") as f:
+        print(f.read())
+except FileNotFoundError:
+    print("文件不存在，请检查路径")
+except UnicodeDecodeError:
+    print("编码不对，试试 gbk")</pre>
+  </div>
+  <div class="warn"><b>路径与编码</b>：Windows 下路径分隔符写成 <code class="inline">\\</code> 或原始字符串 <code class="inline">r"D:\data\a.csv"</code>；读中文文件优先 <code class="inline">encoding="utf-8"</code>，老文件可能是 <code class="inline">gbk</code>。</div>
+
+<h3 id="d-np">3. NumPy：shape、size 与二维下标</h3>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">先看形状，再取元素</span></div>
+    <pre class="code">import numpy as np
+
+a = np.array([[1, 2, 3], [4, 5, 6]])
+print(a.shape)      # (2, 3)
+print(a.size)       # 6
+print(a[1, 2])      # 6
+print(a[:, 1])      # [2 5]</pre>
+  </div>
+
+  <div class="key"><b>一句话区分</b>：<code class="inline">shape</code> 是“几行几列”，<code class="inline">size</code> 是“一共几个元素”；二维下标写 <code class="inline">a[行, 列]</code>，不要写成两个方括号。</div>
+
+  <h4>NumPy 常用操作：形状、索引、掩码、按轴计算</h4>
+  <p>NumPy 题的关键是“形状对不上就全错”。先看 <code class="inline">shape</code>，再看下标，最后才谈运算。</p>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">创建、变形、切片、布尔掩码、按轴汇总</span></div>
+    <pre class="code">import numpy as np
+
+a = np.arange(6).reshape(2, 3)
+print(a)                 # [[0 1 2] [3 4 5]]
+print(a.shape, a.size)   # (2, 3) 6
+print(a[0, 1], a[:, 2])  # 1 [2 5]
+
+mask = a &gt; 2
+print(a[mask])           # [3 4 5]
+print(a.sum(axis=0))     # [3 5 7] 按列
+print(a.mean(axis=1))    # [1. 4.] 按行
+
+b = a * 2 + 1
+print(b)
+print(np.where(a &gt; 2, 1, 0))</pre>
+  </div>
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>操作</th><th>写法</th><th>结果 / 提醒</th></tr></thead>
+      <tbody>
+        <tr><td>创建序列</td><td><code class="inline">np.arange(6)</code></td><td>0 到 5，不含终点；步长可写第三个参数</td></tr>
+        <tr><td>全 0 / 全 1</td><td><code class="inline">np.zeros((2,3))</code></td><td>参数是形状元组，不是两个数</td></tr>
+        <tr><td>变形</td><td><code class="inline">a.reshape(3, 2)</code></td><td>元素总数必须对得上</td></tr>
+        <tr><td>属性</td><td><code class="inline">shape / ndim / dtype</code></td><td>形状、维数、元素类型</td></tr>
+        <tr><td>二维下标</td><td><code class="inline">a[行, 列]</code></td><td>不要写 <code class="inline">a[0][1]</code>，虽然有时也能跑</td></tr>
+        <tr><td>切片</td><td><code class="inline">a[:, 1]</code></td><td>逗号前选行，逗号后选列</td></tr>
+        <tr><td>布尔掩码</td><td><code class="inline">a[a &gt; 2]</code></td><td>返回一维数组，不是原形状</td></tr>
+        <tr><td>按轴汇总</td><td><code class="inline">a.sum(axis=0)</code></td><td>axis=0 沿行方向压成列，axis=1 沿列方向压成行</td></tr>
+        <tr><td>广播</td><td><code class="inline">a * 2 + 1</code></td><td>形状能对齐才能广播，否则报错</td></tr>
+        <tr><td>条件取值</td><td><code class="inline">np.where(cond, x, y)</code></td><td>类似“满足取 x，否则取 y”</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+<h3 id="d-quiz">4. 当堂小测</h3>
+  <details class="mock"><summary>1. <code class="inline">len("Python")</code>、<code class="inline">len([1,2,3])</code>、<code class="inline">len((1,2))</code> 分别是多少？</summary><div class="mb">6、3、2。字符串按字符数，列表和元组按元素个数。</div></details>
+  <details class="mock"><summary>2. <code class="inline">a = [1, 2]; a.append([3, 4])</code> 后 <code class="inline">len(a)</code> 是多少？</summary><div class="mb">3。整个列表 <code class="inline">[3, 4]</code> 被当成一个元素加进去；想拆开加要用 <code class="inline">extend</code>。</div></details>
+  <details class="mock"><summary>3. 想保留原文件内容并在末尾继续写，应该用哪个模式？</summary><div class="mb"><code class="inline">"a"</code>。用 <code class="inline">"w"</code> 会先把原内容清空。</div></details>
+  <details class="mock"><summary>4. <code class="inline">np.array([[1,2,3],[4,5,6]]).shape</code> 与 <code class="inline">size</code> 分别是什么？</summary><div class="mb"><code class="inline">(2, 3)</code> 与 <code class="inline">6</code>。</div></details>
+  <div class="bridge"><b>下一站</b> 数据进了内存，还是一堆列表和数组。 → 把表算成指标</div>
+</section>
+
+<section id="pandas">
+  <div class="sec-head">
+    <div class="sec-num">3</div>
+    <div><h2>第 3 站 · 把表算明白：Pandas 一条流水线</h2><p class="sec-sub">读 → 看 → 洗 → 选 → 算；一张原始表变成指标</p></div>
+  </div>
+
+  <p>Pandas 的函数很多，真正反复用的是同一套顺序：<strong>读进来 → 看清楚 → 洗干净 → 选出来 → 算出来 → 画出来</strong>。下面用一份 15 行的门店销售数据走一遍。</p>
+
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>日期</th><th>门店</th><th>品类</th><th>单价</th><th>数量</th><th>金额</th></tr></thead>
+      <tbody>
+        <tr><td>2026-03-01</td><td>北京</td><td>水果</td><td>12.5</td><td>20</td><td>250</td></tr>
+        <tr><td>2026-03-01</td><td>北京</td><td>零食</td><td>8.0</td><td>15</td><td>120</td></tr>
+        <tr><td>2026-03-01</td><td>上海</td><td>水果</td><td>13.0</td><td>10</td><td>130</td></tr>
+        <tr><td>2026-03-02</td><td>北京</td><td>饮料</td><td>5.0</td><td>40</td><td>200</td></tr>
+        <tr><td>2026-03-02</td><td>上海</td><td>零食</td><td>9.0</td><td>12</td><td>108</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="sec-sub">完整 15 行数据在下载区；其中最后一行单价缺失、金额为 0，用来练缺失值处理。</p>
+
+  <h3 id="p-read">1. 读表与体检</h3>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">先看形状、前三行、缺失值</span></div>
+    <pre class="code">import pandas as pd
+
+df = pd.read_csv("门店销售.csv", parse_dates=["日期"])
+print(df.shape)          # (15, 6)
+print(df.head(3))
+print(df.isnull().sum()) # 单价 1，其余 0</pre>
+  </div>
+
+  <h3 id="p-clean">2. 清洗：缺失值和 0 金额都不参与分析</h3>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">先删缺失，再筛有效金额</span></div>
+    <pre class="code">clean = df.dropna(subset=["单价"]).copy()
+clean = clean[clean["金额"] &gt; 0]
+print(clean.shape)       # (14, 6)
+print(clean["金额"].sum())  # 2220</pre>
+  </div>
+
+  <div class="warn"><b>顺序很重要</b>：先 <code class="inline">dropna</code> 再筛金额，避免把“单价缺失但金额恰好不为 0”的脏数据留下；如果先筛金额，缺失单价的行可能被误保留。</div>
+
+  <p>这份数据没有重复行，<code class="inline">clean.duplicated().sum()</code> 为 0；换一份数据时，先去重再计算，否则“总额”会悄悄变大。</p>
+
+  <h3 id="p-select">3. 筛选与排序</h3>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">多条件要加括号，排序要写降序</span></div>
+    <pre class="code">fruit = clean[(clean["品类"] == "水果") &amp; (clean["数量"] &gt;= 15)]
+print(fruit[["日期", "门店", "数量", "金额"]])
+
+top3 = clean.sort_values("金额", ascending=False).head(3)
+print(top3[["日期", "门店", "品类", "金额"]])</pre>
+  </div>
+
+  <p class="cap">fruit 输出（4 列，只含数量不少于 15 的水果）</p>
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>日期</th><th>门店</th><th>数量</th><th>金额</th></tr></thead>
+      <tbody>
+        <tr><td>2026-03-01</td><td>北京</td><td>20</td><td>250</td></tr>
+        <tr><td>2026-03-02</td><td>广州</td><td>18</td><td>198</td></tr>
+        <tr><td>2026-03-03</td><td>北京</td><td>16</td><td>200</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p class="cap">top3 输出（按金额降序；并列 200 按原顺序）</p>
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>日期</th><th>门店</th><th>品类</th><th>金额</th></tr></thead>
+      <tbody>
+        <tr><td>2026-03-01</td><td>北京</td><td>水果</td><td>250</td></tr>
+        <tr><td>2026-03-02</td><td>北京</td><td>饮料</td><td>200</td></tr>
+        <tr><td>2026-03-03</td><td>北京</td><td>水果</td><td>200</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="p-group">4. 分组、分档与透视</h3>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">groupby / cut / pivot_table</span></div>
+    <pre class="code">store = clean.groupby("门店", as_index=False)["金额"].sum()
+print(store.sort_values("金额", ascending=False))
+# 北京 1080 / 上海 597 / 广州 543
+
+clean["档位"] = pd.cut(clean["金额"], bins=[0, 150, 200, 300],
+                       labels=["小", "中", "大"])
+print(clean["档位"].value_counts().sort_index())
+# 小 6 / 中 7 / 大 1
+
+pivot = pd.pivot_table(clean, values="数量", index="门店",
+                       columns="品类", aggfunc="sum", fill_value=0)
+print(pivot)</pre>
+  </div>
+
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>门店</th><th>水果</th><th>零食</th><th>饮料</th></tr></thead>
+      <tbody>
+        <tr><td>北京</td><td>36</td><td>40</td><td>62</td></tr>
+        <tr><td>上海</td><td>18</td><td>22</td><td>30</td></tr>
+        <tr><td>广州</td><td>18</td><td>20</td><td>35</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="p-obj">5. 先认清 Series 和 DataFrame</h3>
+  <p>读表之前，先分清两种对象：Series 是带标签的一列，DataFrame 是带行标签和列名的二维表。后面所有筛选、分组、透视，都是在 DataFrame 上做。</p>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">建对象、按标签取、按位置取</span></div>
+    <pre class="code">s = pd.Series([90, 85, 78], index=["甲", "乙", "丙"])
+df = pd.DataFrame({"书名": ["Python编程", "数据分析"], "数量": [3, 5]})
+print(s["乙"])              # 85
+print(df.loc[0, "书名"])    # Python编程
+print(df.iloc[0, 1])        # 3</pre>
+  </div>
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>动作</th><th>写法</th><th>要记住的点</th></tr></thead>
+      <tbody>
+        <tr><td>建 Series</td><td><code class="inline">pd.Series([...], index=[...])</code></td><td>一列值 + 一排标签</td></tr>
+        <tr><td>建 DataFrame</td><td><code class="inline">pd.DataFrame({"列名": [...]})</code></td><td>字典的键就是列名</td></tr>
+        <tr><td>按标签取</td><td><code class="inline">df.loc[行标签, "列名"]</code></td><td>认名字，不认位置</td></tr>
+        <tr><td>按位置取</td><td><code class="inline">df.iloc[行号, 列号]</code></td><td>从 0 数，左闭右开</td></tr>
+        <tr><td>按键合并</td><td><code class="inline">pd.merge(left, right, on="键", how="left")</code></td><td>先确认键在右表唯一</td></tr>
+        <tr><td>上下拼接</td><td><code class="inline">pd.concat([df1, df2], ignore_index=True)</code></td><td>列名要对齐</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="p-actions">6. Pandas 常用动作：读、看、洗、选、算、存</h3>
+  <p>Pandas 不需要背全部 API，但下面这些动作要能“看题就知道用哪一个”。括号里的提醒，都是最容易在考场丢分的地方。</p>
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>阶段</th><th>动作</th><th>写法</th><th>提醒</th></tr></thead>
+      <tbody>
+        <tr><td>读</td><td>读 CSV / Excel</td><td><code class="inline">pd.read_csv(path)</code> / <code class="inline">pd.read_excel(path)</code></td><td>日期列加 <code class="inline">parse_dates</code>；Excel 多表用 <code class="inline">sheet_name</code></td></tr>
+        <tr><td>看</td><td>形状 / 列名 / 类型</td><td><code class="inline">df.shape</code> / <code class="inline">df.columns</code> / <code class="inline">df.dtypes</code></td><td>先确认行数、列数和日期类型，再算</td></tr>
+        <tr><td>看</td><td>前几行 / 统计摘要</td><td><code class="inline">df.head()</code> / <code class="inline">df.describe()</code></td><td>describe 默认只统计数值列</td></tr>
+        <tr><td>看</td><td>缺失值</td><td><code class="inline">df.isnull().sum()</code></td><td>isnull 是布尔表，sum 才得到每列个数</td></tr>
+        <tr><td>洗</td><td>删缺失</td><td><code class="inline">df.dropna(subset=["列"])</code></td><td>不写 subset 是整行删；subset 只盯指定列</td></tr>
+        <tr><td>洗</td><td>填缺失</td><td><code class="inline">df["列"].fillna(0)</code></td><td>默认返回新对象；要改原表加 <code class="inline">inplace=True</code> 或重新赋值</td></tr>
+        <tr><td>洗</td><td>重复值</td><td><code class="inline">df.duplicated().sum()</code> / <code class="inline">df.drop_duplicates()</code></td><td>先去重再算总额，否则金额会变大</td></tr>
+        <tr><td>洗</td><td>替换 / 类型转换</td><td><code class="inline">df.replace({"旧":"新"})</code> / <code class="inline">df["列"].astype(int)</code></td><td>有缺失值时 astype(int) 可能报错，先处理缺失</td></tr>
+        <tr><td>选</td><td>按标签 / 按位置</td><td><code class="inline">df.loc[行标签, "列"]</code> / <code class="inline">df.iloc[行号, 列号]</code></td><td>loc 认名字，iloc 认序号；切片边界也不同</td></tr>
+        <tr><td>选</td><td>布尔筛选</td><td><code class="inline">df[(df["A"] &gt; 1) &amp; (df["B"] == "x")]</code></td><td>每个条件加括号，连接用 &amp; / |，不能用 and/or</td></tr>
+        <tr><td>选</td><td>排序</td><td><code class="inline">df.sort_values("金额", ascending=False)</code></td><td>多列排序传列表；默认升序</td></tr>
+        <tr><td>算</td><td>分组求和 / 均值</td><td><code class="inline">df.groupby("门店", as_index=False)["金额"].sum()</code></td><td>要普通表加 <code class="inline">as_index=False</code></td></tr>
+        <tr><td>算</td><td>多个聚合</td><td><code class="inline">df.groupby("门店")["金额"].agg(["sum","mean","count"])</code></td><td>agg 返回多列结果，列名会自动带方法名</td></tr>
+        <tr><td>算</td><td>频数</td><td><code class="inline">df["品类"].value_counts()</code></td><td>默认按频数降序；加 <code class="inline">normalize=True</code> 得占比</td></tr>
+        <tr><td>算</td><td>等距分档</td><td><code class="inline">pd.cut(df["金额"], bins=[0,150,200,300], labels=["小","中","大"])</code></td><td>默认左开右闭，边界值归右档；bins 要覆盖全部值</td></tr>
+        <tr><td>算</td><td>等频分档</td><td><code class="inline">pd.qcut(df["金额"], 4, labels=["Q1","Q2","Q3","Q4"])</code></td><td>每组样本量近似相等，适合分布不均的数据</td></tr>
+        <tr><td>算</td><td>透视表</td><td><code class="inline">pd.pivot_table(df, values="金额", index="门店", columns="品类", aggfunc="sum", fill_value=0)</code></td><td>index 是行、columns 是列；不写 aggfunc 默认 mean</td></tr>
+        <tr><td>算</td><td>相关 / 排序</td><td><code class="inline">df["数量"].corr(df["金额"])</code></td><td>相关只说明线性关系，不说明因果</td></tr>
+        <tr><td>存</td><td>导出</td><td><code class="inline">df.to_csv("out.csv", index=False, encoding="utf-8-sig")</code></td><td>index=False 防止把行号写成一列；中文 Excel 用 utf-8-sig</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="p-time">7. 时间、合并与滚动：Pandas 的进阶动作</h3>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">日期取字段、按日汇总、7 日移动平均、合并两张表</span></div>
+    <pre class="code">df["日期"] = pd.to_datetime(df["日期"])
+df["年"] = df["日期"].dt.year
+df["星期"] = df["日期"].dt.dayofweek   # 0=周一
+
+daily = df.set_index("日期")["金额"].resample("D").sum()
+print(daily.head())
+print(daily.rolling(7).mean().head(10))  # 前 6 个是 NaN
+
+left = df[["日期", "门店"]]
+right = pd.DataFrame({"门店": ["北京", "上海"], "区域": ["华北", "华东"]})
+merged = pd.merge(left, right, on="门店", how="left")
+print(merged.head())
+
+df.to_csv("clean.csv", index=False, encoding="utf-8-sig")</pre>
+  </div>
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>任务</th><th>写法</th><th>注意</th></tr></thead>
+      <tbody>
+        <tr><td>转日期</td><td><code class="inline">pd.to_datetime(df["日期"])</code></td><td>先转日期，才能用 <code class="inline">.dt</code> 和 resample</td></tr>
+        <tr><td>取年月日</td><td><code class="inline">df["日期"].dt.year / month / day</code></td><td>dayofweek 从 0 开始，0 是周一</td></tr>
+        <tr><td>按日汇总</td><td><code class="inline">df.set_index("日期")["金额"].resample("D").sum()</code></td><td>日期必须是索引；没有订单的日期会补 0 或 NaN</td></tr>
+        <tr><td>移动平均</td><td><code class="inline">daily.rolling(7).mean()</code></td><td>前 6 个值是 NaN，画图时可 dropna</td></tr>
+        <tr><td>横向合并</td><td><code class="inline">pd.merge(left, right, on="键", how="left")</code></td><td>先确认右表键唯一，否则行数会变多</td></tr>
+        <tr><td>纵向拼接</td><td><code class="inline">pd.concat([df1, df2], ignore_index=True)</code></td><td>列名要对齐；ignore_index 重排行号</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="p-five">8. Pandas 题的五步答题法</h3>
+  <div class="route">
+    <div class="rc"><em>STEP 1</em><b>先读表</b><span>shape、columns、dtypes、isnull().sum()，确认行列、日期和缺失。</span></div>
+    <div class="rc"><em>STEP 2</em><b>再清洗</b><span>dropna / fillna / drop_duplicates，写清“删了多少、为什么删”。</span></div>
+    <div class="rc"><em>STEP 3</em><b>选子集</b><span>loc / iloc / 布尔筛选，条件加括号，连接用 &amp; / |。</span></div>
+    <div class="rc"><em>STEP 4</em><b>算指标</b><span>groupby + agg、cut/qcut、pivot_table，先想清楚行和列各是什么。</span></div>
+    <div class="rc"><em>STEP 5</em><b>存或画</b><span><code class="inline">df.to_csv(..., index=False)</code>；要画图先 reset_index，再交给 Matplotlib。</span></div>
+  </div>
+
+<h3 id="p-quiz">9. 当堂小测</h3>
+  <details class="mock"><summary>1. 读表后怎么看“一共几行几列”？</summary><div class="mb"><code class="inline">df.shape</code>，返回一个元组，例如 <code class="inline">(15, 6)</code>。</div></details>
+  <details class="mock"><summary>2. 怎么统计每一列的缺失值个数？</summary><div class="mb"><code class="inline">df.isnull().sum()</code>。<code class="inline">isnull()</code> 得到布尔表，<code class="inline">sum()</code> 按列统计 True 的个数。</div></details>
+  <details class="mock"><summary>3. 筛选“品类是水果且数量不少于 15”的行，条件怎么写？</summary><div class="mb"><code class="inline">df[(df["品类"] == "水果") &amp; (df["数量"] &gt;= 15)]</code>。每个条件都要括号，连接用 <code class="inline">&amp;</code>。</div></details>
+  <details class="mock"><summary>4. 按金额降序取前 3 行怎么写？</summary><div class="mb"><code class="inline">df.sort_values("金额", ascending=False).head(3)</code>。</div></details>
+  <details class="mock"><summary>5. 按门店汇总金额，结果要普通表，怎么写？</summary><div class="mb"><code class="inline">df.groupby("门店", as_index=False)["金额"].sum()</code>。</div></details>
+  <details class="mock"><summary>6. <code class="inline">pd.cut</code> 的 <code class="inline">bins=[0,150,200,300]</code>，金额 200 落在哪一档？</summary><div class="mb">落在 <code class="inline">(150, 200]</code>，也就是“中”档。默认左开右闭，边界值归右边一档。</div></details>
+  <div class="bridge"><b>下一站</b> 指标算出来了，但别人看不懂一张表。 → 把结论画出来</div>
+</section>
+
+<section id="plot">
+  <div class="sec-head">
+    <div class="sec-num">4</div>
+    <div><h2>第 4 站 · 把结论画出来：选图、四步与标注</h2><p class="sec-sub">先定问题，再选图，最后补标题、轴与单位</p></div>
+  </div>
+
+  <p>画图题先看“问题要回答什么”，再选图。选错图，后面标注再漂亮也拿不到分。</p>
+
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>问题</th><th>选什么图</th><th>关键写法</th></tr></thead>
+      <tbody>
+        <tr><td>随时间变化</td><td>折线图</td><td><code class="inline">ax.plot(x, y)</code></td></tr>
+        <tr><td>比较类别大小</td><td>柱形图</td><td><code class="inline">ax.bar(x, y)</code></td></tr>
+        <tr><td>类别多、名字长</td><td>条形图</td><td><code class="inline">ax.barh(y, x)</code></td></tr>
+        <tr><td>看部分占整体</td><td>饼图</td><td><code class="inline">ax.pie(x, labels=...)</code></td></tr>
+        <tr><td>两个变量的关系</td><td>散点图</td><td><code class="inline">ax.scatter(x, y)</code></td></tr>
+        <tr><td>看分布</td><td>直方图 / 箱线图</td><td><code class="inline">ax.hist</code> / <code class="inline">ax.boxplot</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="pl-step">1. 画图四步</h3>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">建画布 → 画 → 标注 → 保存</span></div>
+    <pre class="code">import matplotlib.pyplot as plt
+
+plt.rcParams["font.sans-serif"] = ["SimHei"]
+plt.rcParams["axes.unicode_minus"] = False
+
+fig, ax = plt.subplots(figsize=(8, 4.5), dpi=160)
+ax.bar(daily["日期"].dt.strftime("%m-%d"), daily["金额"], color="#4f7fa8")
+ax.set_title("门店日销售额：3 月 3 日最高")
+ax.set_xlabel("日期")
+ax.set_ylabel("销售额（元）")
+for x, y in zip(range(len(daily)), daily["金额"]):
+    ax.text(x, y + 8, f"{y:,.0f}", ha="center", fontsize=9)
+fig.tight_layout()
+fig.savefig("图_门店销售额.png", dpi=160)
+plt.show()</pre>
+  </div>
+
+  <figure class="figure"><img src="assets/python-bigdata-2026/lesson11_review/图_门店销售额.png" alt="门店日销售额柱状图，3 月 3 日最高" loading="eager"><figcaption>同一份门店数据：按日汇总金额后画柱状图，标题直接写结论，轴写单位和口径。</figcaption></figure>
+
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>坑</th><th>表现</th><th>正确做法</th></tr></thead>
+      <tbody>
+        <tr><td>中文乱码</td><td>标题和轴出现方框</td><td>设置 <code class="inline">font.sans-serif = ["SimHei"]</code>，负号也关掉</td></tr>
+        <tr><td>保存白图</td><td>PNG 里什么都没有</td><td>先 <code class="inline">savefig</code>，再 <code class="inline">show</code></td></tr>
+        <tr><td>图不完整</td><td>标签被裁掉</td><td><code class="inline">fig.tight_layout()</code> 或 <code class="inline">bbox_inches="tight"</code></td></tr>
+        <tr><td>没有单位</td><td>不知道轴在说什么</td><td>轴标签写“销售额（元）”“数量（件）”</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="pl-six">2. 六类图的最小代码</h3>
+  <p>考试画图不需要“炫技”，只需要四件事：图选对、数据放对、标题写成结论、轴和单位写清楚。下面六段是每类图的最小可用骨架。</p>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">折线、柱形、条形：最常考的三类</span></div>
+    <pre class="code">import matplotlib.pyplot as plt
+
+fig, ax = plt.subplots(figsize=(7, 4))
+ax.plot(daily.index, daily.values, marker="o", linewidth=2)
+ax.set_title("2 月日销售额在 10 日达到峰值")
+ax.set_xlabel("日期")
+ax.set_ylabel("销售额（元）")
+ax.grid(alpha=0.3)
+fig.tight_layout()
+fig.savefig("line.png", dpi=160)
+plt.show()</pre>
+  </div>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">柱形 / 条形：分类比较与排序</span></div>
+    <pre class="code">fig, ax = plt.subplots(figsize=(7, 4))
+ax.bar(store["门店"], store["金额"], color="#4f7fa8")
+ax.set_title("北京门店销售额最高")
+ax.set_ylabel("销售额（元）")
+fig.tight_layout()
+fig.savefig("bar.png", dpi=160)
+
+store_sorted = store.sort_values("金额")
+fig, ax = plt.subplots(figsize=(7, 4))
+ax.barh(store_sorted["门店"], store_sorted["金额"])
+ax.set_title("门店销售额排名")
+ax.set_xlabel("销售额（元）")
+fig.tight_layout()
+fig.savefig("barh.png", dpi=160)</pre>
+  </div>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">饼图、直方图、箱线图：占比与分布</span></div>
+    <pre class="code">cat = clean.groupby("品类")["金额"].sum()
+
+fig, ax = plt.subplots(figsize=(5, 5))
+ax.pie(cat.values, labels=cat.index, autopct=lambda p: f"{p:.1f}%", startangle=90)
+ax.set_title("水果销售额接近四成")
+fig.tight_layout()
+fig.savefig("pie.png", dpi=160)
+
+fig, ax = plt.subplots(figsize=(7, 4))
+ax.hist(clean["金额"], bins=8, edgecolor="white")
+ax.set_title("订单金额集中在 300 元以下")
+ax.set_xlabel("订单金额（元）")
+ax.set_ylabel("订单数")
+fig.tight_layout()
+fig.savefig("hist.png", dpi=160)
+
+fig, ax = plt.subplots(figsize=(7, 4))
+ax.boxplot([clean.loc[clean["品类"] == c, "金额"] for c in clean["品类"].unique()],
+           labels=clean["品类"].unique())
+ax.set_title("不同品类的金额分布")
+ax.set_ylabel("金额（元）")
+fig.tight_layout()
+fig.savefig("box.png", dpi=160)</pre>
+  </div>
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>问题</th><th>图</th><th>最小写法</th><th>最容易丢的分</th></tr></thead>
+      <tbody>
+        <tr><td>随时间变化</td><td>折线图</td><td><code class="inline">ax.plot(x, y)</code></td><td>日期没排序、x 轴没转日期</td></tr>
+        <tr><td>比较类别大小</td><td>柱形图</td><td><code class="inline">ax.bar(x, y)</code></td><td>类别太多、标签重叠</td></tr>
+        <tr><td>排名 / 名字长</td><td>条形图</td><td><code class="inline">ax.barh(y, x)</code></td><td>先排序再画、别把轴写反</td></tr>
+        <tr><td>部分占整体</td><td>饼图</td><td><code class="inline">ax.pie(values, labels=...)</code></td><td>类别太多、百分比加起来不是 100%</td></tr>
+        <tr><td>一个变量的分布</td><td>直方图</td><td><code class="inline">ax.hist(data, bins=...)</code></td><td>把直方图当柱形图、bins 太多或太少</td></tr>
+        <tr><td>分布 + 离群点</td><td>箱线图</td><td><code class="inline">ax.boxplot(data)</code></td><td>分组标签与数据顺序不对应</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="pl-check">3. 画完先过一遍检查表</h3>
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>检查项</th><th>合格标准</th><th>不合格的典型</th></tr></thead>
+      <tbody>
+        <tr><td>图型</td><td>和问题匹配：趋势折线、比较柱形、占比饼图、分布直方/箱线</td><td>用饼图比较 10 个类别</td></tr>
+        <tr><td>数据</td><td>x、y 长度一致，日期已排序，分类已汇总</td><td>把明细直接画成 300 根柱子</td></tr>
+        <tr><td>标题</td><td>一句话写出结论，不是“销售图”</td><td>标题只写“图 1”</td></tr>
+        <tr><td>轴</td><td>x、y 都有名称，单位写在轴标签里</td><td>只有数字，没有“元 / 件 / 天”</td></tr>
+        <tr><td>刻度</td><td>类别多时旋转 30–45 度，数字不重叠</td><td>门店名横着挤成一团</td></tr>
+        <tr><td>图例</td><td>多条线 / 多个系列必须有图例</td><td>两条线没有说明</td></tr>
+        <tr><td>保存</td><td>先 savefig 再 show，dpi 不低于 150</td><td>show 之后 savefig，得到空白图</td></tr>
+        <tr><td>中文</td><td>设置 SimHei 和 unicode_minus，负号不乱码</td><td>标题全是方框</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="pl-pit">4. 画图题最常见的八个坑</h3>
+  <ul>
+    <li><b>先 show 后 save</b>：show 会清空当前 figure，保存得到空白图。顺序固定为 <code class="inline">savefig</code> → <code class="inline">show</code>。</li>
+    <li><b>中文变方框</b>：只设 <code class="inline">font.sans-serif</code> 还不够，负号还要 <code class="inline">axes.unicode_minus=False</code>。</li>
+    <li><b>饼图比例不等于 100%</b>：画之前先把数据汇总成“部分”，不要拿明细直接画。</li>
+    <li><b>柱形图类别太多</b>：超过 8–10 类改用条形图，或先取 Top N 再合并“其他”。</li>
+    <li><b>直方图与柱形图混用</b>：直方图看连续变量的分布，柱形图看离散类别的大小。</li>
+    <li><b>折线图 x 轴乱序</b>：日期先 <code class="inline">sort_values</code> 或设成索引，否则线会来回折。</li>
+    <li><b>箱线图分组错位</b>：传给 boxplot 的列表顺序，必须和 labels 顺序一致。</li>
+    <li><b>图太大或太小</b>：<code class="inline">figsize=(7,4)</code> 起步，<code class="inline">tight_layout()</code> 防标签被裁。</li>
+  </ul>
+
+<h3 id="pl-quiz">5. 当堂小测</h3>
+  <details class="mock"><summary>1. 要比较北京、上海、广州三个门店的销售额，选什么图？</summary><div class="mb">柱形图。类别少、比大小，柱形图最直接；类别很多、名字长时再换条形图。</div></details>
+  <details class="mock"><summary>2. 画完图保存成 PNG，哪一行不能少？</summary><div class="mb"><code class="inline">fig.savefig("图.png", dpi=160)</code>，并且要放在 <code class="inline">plt.show()</code> 之前。</div></details>
+  <details class="mock"><summary>3. 图里中文显示成方框，怎么改？</summary><div class="mb">设置 <code class="inline">plt.rcParams["font.sans-serif"] = ["SimHei"]</code> 与 <code class="inline">plt.rcParams["axes.unicode_minus"] = False</code>。</div></details>
+  <div class="bridge"><b>下一站</b> 图能说清结论了，剩下的问题是会做的题别丢分。 → 易错、模板与时间</div>
+</section>
+
+<section id="review">
+  <div class="sec-head">
+    <div class="sec-num">5</div>
+    <div><h2>第 5 站 · 把会做的做对：易错、模板与时间</h2><p class="sec-sub">前四站解决“会不会”，这一站解决“丢不丢分”</p></div>
+  </div>
+
+  <p>这一站不按章节顺序，而是把最容易混、最容易写错的内容并排放在一起，适合考前快速过一遍。</p>
+
+  <h3 id="r-matrix">1. 九章知识矩阵</h3>
+  <p>这一张表按“章 — 必须会 — 常见题 — 易错”压缩九章。复习时先看这一张，再回到对应站补细节。</p>
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>章</th><th>必须会</th><th>常见任务</th><th>最容易错</th></tr></thead>
+      <tbody>
+        <tr><td>1 Python 基础</td><td>变量、类型、input/int/print、f-string、缩进</td><td>读程序写输出、输入两个数求和</td><td>int(input()) 忘转、缩进不一致</td></tr>
+        <tr><td>2 数据类型</td><td>字符串切片/拼接、列表/元组/字典/集合、可变与不可变</td><td>判断输出、按下标取值、去重</td><td>切片左闭右开、字典键忘加引号</td></tr>
+        <tr><td>3 控制结构</td><td>if/elif/else、for/while、range、break/continue</td><td>累加、计数、最值、打印图形</td><td>range 右边界、循环变量不更新、break 与 continue 混</td></tr>
+        <tr><td>4 组合数据</td><td>列表增删改查、字典遍历、推导式、集合去重</td><td>统计频次、筛出满足条件的元素</td><td>append 与 extend 混、遍历中删元素</td></tr>
+        <tr><td>5 函数</td><td>def、位置/关键字/默认参数、return、作用域、多返回值</td><td>写一个判分/计费/统计函数并调用</td><td>print 当 return、默认参数顺序、函数名与变量重名</td></tr>
+        <tr><td>6 文件</td><td>open/with、read/write/readline、编码、CSV</td><td>读文件统计、把结果写入文件</td><td>忘 encoding、w 模式清空原文件</td></tr>
+        <tr><td>7 NumPy</td><td>array/arange/reshape、shape/size/ndim、二维下标、掩码、axis</td><td>数组变形、按行/列汇总、条件取值</td><td>形状不匹配、axis=0/1 方向反</td></tr>
+        <tr><td>8 Pandas</td><td>read、isnull、dropna/fillna、loc/iloc、筛选、sort、groupby、cut/qcut、pivot_table、merge</td><td>清洗一张表并算分组指标、透视、导出</td><td>链式赋值、as_index、pivot 不写 aggfunc</td></tr>
+        <tr><td>9 Matplotlib</td><td>六类图、title/xlabel/ylabel/legend、savefig</td><td>按问题选图并写出结论标题</td><td>中文乱码、show 后保存、标题不是结论</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="r-compare">2. 概念对照：十组最容易混的</h3>
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>对比</th><th>区别</th><th>一句话记忆</th></tr></thead>
+      <tbody>
+        <tr><td>列表 list / 元组 tuple</td><td>列表可变，元组不可变</td><td>要改就用列表，要保护就用元组</td></tr>
+        <tr><td><code class="inline">append</code> / <code class="inline">extend</code></td><td>加一个元素 / 合并一个可迭代对象</td><td>append 加“一个”，extend 拆开加</td></tr>
+        <tr><td><code class="inline">insert</code> / <code class="inline">append</code></td><td>指定位置插入 / 末尾追加</td><td>有下标用 insert，没下标用 append</td></tr>
+        <tr><td><code class="inline">break</code> / <code class="inline">continue</code></td><td>结束整个循环 / 跳过本次</td><td>break 出循环，continue 回开头</td></tr>
+        <tr><td><code class="inline">return</code> / <code class="inline">print</code></td><td>把值交给调用处 / 显示到屏幕</td><td>函数要“给结果”必须 return</td></tr>
+        <tr><td>位置参数 / 关键字参数</td><td>按顺序传 / 按形参名传</td><td><code class="inline">f(3, 4)</code> 与 <code class="inline">f(b=4, a=3)</code> 等价</td></tr>
+        <tr><td>默认参数 / 可变参数</td><td>缺省值 / 任意个参数</td><td><code class="inline">def f(a=1)</code> 与 <code class="inline">def f(*args)</code></td></tr>
+        <tr><td>局部变量 / 全局变量</td><td>函数内 / 模块级</td><td>函数里改全局要 <code class="inline">global</code>，但少用</td></tr>
+        <tr><td><code class="inline">loc</code> / <code class="inline">iloc</code></td><td>按标签 / 按位置</td><td>loc 认名字，iloc 认序号</td></tr>
+        <tr><td><code class="inline">isnull()</code> / <code class="inline">== 0</code></td><td>判断缺失 / 判断数值为零</td><td>缺失和 0 是两回事</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="r-code">3. 代码速查：十二条常用语句</h3>
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>要做什么</th><th>写法</th></tr></thead>
+      <tbody>
+        <tr><td>求长度</td><td><code class="inline">len(x)</code></td></tr>
+        <tr><td>切片</td><td><code class="inline">s[a:b]</code>，含 a 不含 b</td></tr>
+        <tr><td>生成序列</td><td><code class="inline">range(start, stop, step)</code></td></tr>
+        <tr><td>定义函数</td><td><code class="inline">def f(a, b=1): return a + b</code></td></tr>
+        <tr><td>读文件</td><td><code class="inline">with open(path, "r", encoding="utf-8") as f: f.read()</code></td></tr>
+        <tr><td>数组形状</td><td><code class="inline">a.shape</code> / <code class="inline">a.size</code></td></tr>
+        <tr><td>读表</td><td><code class="inline">pd.read_csv(path)</code></td></tr>
+        <tr><td>删缺失</td><td><code class="inline">df.dropna(subset=["列名"])</code></td></tr>
+        <tr><td>排序</td><td><code class="inline">df.sort_values("金额", ascending=False)</code></td></tr>
+        <tr><td>分组求和</td><td><code class="inline">df.groupby("门店", as_index=False)["金额"].sum()</code></td></tr>
+        <tr><td>分档</td><td><code class="inline">pd.cut(df["金额"], bins=[...], labels=[...])</code></td></tr>
+        <tr><td>透视</td><td><code class="inline">pd.pivot_table(df, values=..., index=..., columns=..., aggfunc="sum")</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="r-pit">4. 高频易错 15 条</h3>
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>#</th><th>易错点</th><th>正确做法</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td><code class="inline">"5" + "3"</code> 算成 8</td><td>字符串拼接结果是 <code class="inline">"53"</code>；要算术先转 <code class="inline">int</code></td></tr>
+        <tr><td>2</td><td>切片边界多取一个</td><td><code class="inline">s[a:b]</code> 含 a 不含 b</td></tr>
+        <tr><td>3</td><td>负下标当成正数</td><td><code class="inline">-1</code> 是最后一个元素</td></tr>
+        <tr><td>4</td><td>修改元组</td><td>元组不可变；要改先转列表</td></tr>
+        <tr><td>5</td><td><code class="inline">append</code> 与 <code class="inline">extend</code> 混用</td><td>append 加一个整体，extend 拆开加</td></tr>
+        <tr><td>6</td><td><code class="inline">range(1, 5)</code> 以为到 5</td><td>只到 4，右边界不含</td></tr>
+        <tr><td>7</td><td>函数只 <code class="inline">print</code> 不 <code class="inline">return</code></td><td>要拿结果必须 <code class="inline">return</code></td></tr>
+        <tr><td>8</td><td>函数没有返回值却参与运算</td><td>没有 <code class="inline">return</code> 时返回 <code class="inline">None</code></td></tr>
+        <tr><td>9</td><td>默认参数写成可变对象</td><td>不要写 <code class="inline">def f(a=[])</code></td></tr>
+        <tr><td>10</td><td>用 <code class="inline">"w"</code> 追加</td><td>追加用 <code class="inline">"a"</code>，<code class="inline">"w"</code> 会清空</td></tr>
+        <tr><td>11</td><td><code class="inline">isnull()</code> 与 <code class="inline">== 0</code> 混用</td><td>缺失用 <code class="inline">isnull()</code>，零值用 <code class="inline">== 0</code></td></tr>
+        <tr><td>12</td><td>多条件不加括号</td><td><code class="inline">(A) &amp; (B)</code>，不要用 <code class="inline">and</code></td></tr>
+        <tr><td>13</td><td>排序忘了降序</td><td><code class="inline">ascending=False</code></td></tr>
+        <tr><td>14</td><td><code class="inline">cut</code> 边界归错档</td><td>默认左开右闭，边界值归右边</td></tr>
+        <tr><td>15</td><td>图不写标题、轴、单位</td><td>标题写结论，轴写单位与口径</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="r-tpl">5. 三类题的可复用模板</h3>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">模板一：循环四件套（累加 / 计数 / 最值 / 筛选）</span></div>
+    <pre class="code">nums = [78, 92, 85, 60]
+total = 0
+count = 0
+mx = None
+
+for x in nums:
+    total += x
+    count += 1
+    if mx is None or x &gt; mx:
+        mx = x
+    if x % 2 == 0:
+        print("偶数:", x)
+
+print(total, count, mx, total / count if count else 0)</pre>
+  </div>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">模板二：函数定义 + 主流程 + 返回值</span></div>
+    <pre class="code">def summarize(nums):
+    if not nums:
+        return 0, 0, 0
+    total = sum(nums)
+    return len(nums), total, total / len(nums)
+
+count, total, avg = summarize([78, 92, 85])
+print(f"人数 {count}，总分 {total}，平均 {avg:.1f}")</pre>
+  </div>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">模板三：Pandas 清洗 → 分组 → 导出</span></div>
+    <pre class="code">import pandas as pd
+
+df = pd.read_csv("门店销售.csv", parse_dates=["日期"])
+clean = df.dropna(subset=["单价"]).copy()
+clean = clean[clean["金额"] &gt; 0]
+
+result = (clean.groupby("门店", as_index=False)
+                .agg(销售额=("金额", "sum"), 订单数=("金额", "count"))
+                .sort_values("销售额", ascending=False))
+result.to_csv("result.csv", index=False, encoding="utf-8-sig")
+print(result)</pre>
+  </div>
+
+<h3 id="r-exam">6. 考场策略</h3>
+  <div class="route">
+    <div class="rc"><em>先易后难</em><b>客观题先过一遍</b><span>不会的先标记，别在一道题上卡 5 分钟；做完再回头。</span></div>
+    <div class="rc"><em>编程先写思路</em><b>四件套再补代码</b><span>初值、条件、循环体、更新；思路分和代码分是分开给的。</span></div>
+    <div class="rc"><em>最后留 10 分钟</em><b>检查边界与拼写</b><span>看 <code class="inline">range</code> 边界、冒号、缩进、括号、单位。</span></div>
+  </div>
+  <div class="bridge"><b>下一站</b> 五站走完，合上资料。 → 用一套新题检验</div>
+</section>
+
+<section id="mock">
+  <div class="sec-head">
+    <div class="sec-num">测</div>
+    <div><h2>收口 · 限时自测：15 题，25 分钟</h2><p class="sec-sub">五站走完，用一套新题检验；错哪题，回到哪一站</p></div>
+  </div>
+
+  <p>这 15 题覆盖最基本、最常错的点。做完再逐题展开对答案；错 3 题以上，回到对应小节重看。</p>
+
+  <details class="mock"><summary>1. <code class="inline">s = "Python"</code>，<code class="inline">s[-3:]</code> 是什么？</summary><div class="mb"><code class="inline">"hon"</code>。负下标从右数，<code class="inline">-3:</code> 取最后三个字符。</div></details>
+  <details class="mock"><summary>2. <code class="inline">list(range(1, 6, 2))</code> 是什么？</summary><div class="mb"><code class="inline">[1, 3, 5]</code>。从 1 开始，步长 2，不含 6。</div></details>
+  <details class="mock"><summary>3. <code class="inline">def f(a, b=2): return a * b</code>，<code class="inline">f(3)</code> 与 <code class="inline">f(3, 4)</code> 分别是多少？</summary><div class="mb">6 与 12。第二个参数不传就用默认值 2。</div></details>
+  <details class="mock"><summary>4. <code class="inline">a = [1, 2]; a.append([3, 4])</code>，<code class="inline">len(a)</code> 是多少？</summary><div class="mb">3。<code class="inline">[3, 4]</code> 作为一个整体被追加；想得到 4 个元素要用 <code class="inline">extend</code>。</div></details>
+  <details class="mock"><summary>5. <code class="inline">d = {"x": 1}</code>，<code class="inline">d.get("y", 0)</code> 是多少？</summary><div class="mb">0。键不存在时返回默认值，不会报错。</div></details>
+  <details class="mock"><summary>6. 文件模式 <code class="inline">"a"</code> 与 <code class="inline">"w"</code> 的区别是什么？</summary><div class="mb"><code class="inline">"a"</code> 在末尾追加，不清空；<code class="inline">"w"</code> 先清空再写。</div></details>
+  <details class="mock"><summary>7. <code class="inline">a = np.arange(6).reshape(2, 3)</code>，<code class="inline">a.shape</code> 与 <code class="inline">a[1, 1]</code> 分别是什么？</summary><div class="mb"><code class="inline">(2, 3)</code> 与 <code class="inline">4</code>。数组为 <code class="inline">[[0,1,2],[3,4,5]]</code>。</div></details>
+  <details class="mock"><summary>8. 门店数据里筛选“门店是北京且金额大于 150”的行，结果有几行？</summary><div class="mb">4 行：250、200、200、200。北京金额为 250、120、200、200、200、110。</div></details>
+  <details class="mock"><summary>9. 按品类汇总金额，水果、零食、饮料分别是多少？</summary><div class="mb">水果 882、零食 688、饮料 650。水果：250 + 130 + 198 + 200 + 104；零食：120 + 108 + 170 + 200 + 90；饮料：200 + 165 + 175 + 110。</div></details>
+  <details class="mock"><summary>10. 画柱状图时，哪三样标注不能少？</summary><div class="mb">标题（写结论）、横轴与纵轴的标签（含单位）、必要的图例或数值标注；保存前再 <code class="inline">tight_layout</code>。</div></details>
+  <details class="mock"><summary>11. 用 <code class="inline">with open(...) as f:</code> 的好处是什么？</summary><div class="mb">离开 with 代码块时自动关闭文件，即使中途抛异常也会关闭；比手动 <code class="inline">f.close()</code> 更稳。</div></details>
+  <details class="mock"><summary>12. <code class="inline">a</code> 是 2×3 的 NumPy 数组，<code class="inline">a.sum(axis=0)</code> 得到什么？</summary><div class="mb">按列求和，得到长度 3 的一维数组；<code class="inline">axis=1</code> 才是按行求和。</div></details>
+  <details class="mock"><summary>13. <code class="inline">pivot_table</code> 里 <code class="inline">index</code>、<code class="inline">columns</code>、<code class="inline">aggfunc</code> 分别管什么？</summary><div class="mb"><code class="inline">index</code> 是行分组，<code class="inline">columns</code> 是列分组，<code class="inline">aggfunc</code> 是聚合方式；不写 aggfunc 默认求均值。</div></details>
+  <details class="mock"><summary>14. <code class="inline">pd.cut(x, bins=[0,150,200,300])</code> 中，金额 200 落在哪一档？</summary><div class="mb">(150, 200]，即“中”档。默认左开右闭，边界值归右边一档。</div></details>
+  <details class="mock"><summary>15. Matplotlib 里 <code class="inline">savefig</code> 与 <code class="inline">show</code> 的先后顺序是什么？</summary><div class="mb">先 <code class="inline">savefig</code> 再 <code class="inline">show</code>；反了容易保存到空白图。</div></details>
+  <div class="bridge"><b>下一站</b> 错题回到对应站，课后按三天计划走。 → 下载与计划</div>
+</section>
+
+<section id="download">
+  <div class="sec-head">
+    <div class="sec-num">课</div>
+    <div><h2>课后 · 三天计划与下载</h2><p class="sec-sub">一份数据 + 两个脚本 + 一张图 + 一页速查表；按站补弱项</p></div>
+  </div>
+
+  <p>这一站只解决“课后怎么练”。所有文件都在下方，<strong>建议先下载 <code class="inline">期末复习资料包.zip</code></strong>；解压后先跑脚本，再对照速查表。</p>
+
+  <div class="warn"><b>说明</b>：本页与资料包不提供原题、成套答案或题号对照。数据、脚本、图都是为复习重新编写的；换一份数据还能跑通，才算真的会。</div>
+
+  <h3 id="dl-files">1. 文件清单</h3>
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>文件名（点击下载）</th><th>内容</th><th>怎么用</th><th>大小</th></tr></thead>
+      <tbody>
+        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/期末复习资料包.zip" download>期末复习资料包.zip</a></td><td>下面 5 个文件的打包</td><td>不想逐个下就下这个</td><td>31.0 KB</td></tr>
+        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/门店销售.csv" download>门店销售.csv</a></td><td>15 行 × 6 列，含 1 行缺失单价</td><td>Pandas 练习数据</td><td>0.5 KB</td></tr>
+        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/门店销售_参考代码.py" download>门店销售_参考代码.py</a></td><td>读表、清洗、筛选、分组、分档、透视、画图</td><td><code class="inline">python 门店销售_参考代码.py</code></td><td>2.3 KB</td></tr>
+        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/图_门店销售额.png" download>图_门店销售额.png</a></td><td>第 8 步柱状图成品</td><td>对照自己的图：标题、轴、数值</td><td>33.0 KB</td></tr>
+        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/期末复习速查表.md" download>期末复习速查表.md</a></td><td>六块知识 + 15 条易错</td><td>考前 20 分钟看</td><td>5.0 KB</td></tr>
+        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/复习代码模板.py" download>复习代码模板.py</a></td><td>函数、循环、Pandas、Matplotlib 四个骨架</td><td>改参数就能套</td><td>1.7 KB</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note"><b>运行前提</b>：脚本和数据放在同一目录；需要 <code class="inline">pandas</code>、<code class="inline">matplotlib</code>。报 <code class="inline">ModuleNotFoundError</code> 时先 <code class="inline">pip install pandas matplotlib</code>。</div>
+
+  <h3 id="dl-plan">2. 三天计划（12/19—12/21）</h3>
+  <div class="route">
+    <div class="rc"><em>DAY 1</em><b>基础与控制</b><span>90 分钟：第 1—5 章过一遍，默写函数四件套与 <code class="inline">range</code> 边界，做 6 道小测。</span></div>
+    <div class="rc"><em>DAY 2</em><b>Pandas 一条线</b><span>90 分钟：读表 → 清洗 → 筛选 → 分组 → 分档 → 透视，自己写一遍，不看答案。</span></div>
+    <div class="rc"><em>DAY 3</em><b>绘图 + 自测</b><span>90 分钟：画一张柱状图，做 15 题自测；只看错题和速查表，不再开新题。</span></div>
+  </div>
+
+  <h3 id="dl-eve">3. 考前一晚：90 分钟清单</h3>
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>时长</th><th>做什么</th><th>完成标志</th></tr></thead>
+      <tbody>
+        <tr><td>20 分钟</td><td>看概念对照表与 15 条易错</td><td>能说出 10 组区别，标出自己常错的 3 条</td></tr>
+        <tr><td>30 分钟</td><td>默写函数、循环、Pandas 流水线、画图四步</td><td>四段骨架都能不看提示写出来</td></tr>
+        <tr><td>20 分钟</td><td>重做 15 题自测里的错题</td><td>同类型题能独立写出答案</td></tr>
+        <tr><td>20 分钟</td><td>看速查表，检查边界、缩进、单位</td><td>列出第二天进考场前要看的 3 个提醒</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="key"><b>最后一句话</b>：复习的目标不是“这套题我会”，而是“换一份数据、换一个问法，我仍然知道先读表、再清洗、再算、最后画”。</div>
+</section>
+
+<style>
+.route.five{grid-template-columns:repeat(5,1fr);}
+.route.five .rc b{font-size:15px;}
+.bridge{margin:24px 0 4px;padding:12px 16px;border-left:3px solid var(--gold);background:#faf7f0;border-radius:0 8px 8px 0;color:#5b6474;font-size:15px;line-height:1.7;}
+.bridge b{color:var(--blue-deep);margin-right:8px;letter-spacing:1px;}
+body.mode-outline .demo,
+body.mode-outline .note,
+body.mode-outline .bridge,
+body.mode-outline .mock .mb,
+body.mode-outline p:not(.cap):not(.sub):not(.sec-sub){display:none;}
+body.font-sans, body.font-sans .hero h1, body.font-sans .sec-head h2, body.font-sans h3,
+body.font-sans p, body.font-sans li, body.font-sans td, body.font-sans th,
+body.font-sans .sub, body.font-sans .sec-sub, body.font-sans .rc b, body.font-sans .rc span,
+body.font-sans .sc-title, body.font-sans .sc-desc, body.font-sans .lp b, body.font-sans .lp span,
+body.font-sans .es b, body.font-sans .es span, body.font-sans .et, body.font-sans .mock summary,
+body.font-sans .mb, body.font-sans .bridge, body.font-sans footer, body.font-sans .reader,
+body.font-sans .lesson-plan .t{font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",Arial,sans-serif;}
+.reader{position:fixed;right:26px;bottom:88px;z-index:90;font-size:14px;}
+.reader-btn{border:1px solid var(--line);background:#fff;color:var(--blue-deep);border-radius:999px;padding:9px 15px;font-size:14px;cursor:pointer;box-shadow:0 4px 14px rgba(20,40,70,.10);}
+.reader-btn:hover{border-color:var(--blue);}
+.reader-panel{position:absolute;right:0;bottom:calc(100% + 10px);width:270px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 15px;box-shadow:0 14px 34px rgba(20,40,70,.16);}
+.reader-panel[hidden]{display:none;}
+.rp-title{font-weight:700;color:var(--blue-deep);margin-bottom:10px;letter-spacing:1px;}
+.rp-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:9px 0;}
+.rp-row>span{color:#5b6474;font-size:13px;white-space:nowrap;}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;}
+.seg button{border:0;background:#fff;color:#445;padding:6px 10px;font-size:13px;cursor:pointer;}
+.seg button+button{border-left:1px solid var(--line);}
+.seg button.on{background:var(--blue);color:#fff;}
+.rp-note{margin:10px 0 0;color:#889;font-size:12px;line-height:1.6;}
+.mobile-tip{display:none;}
+@media(max-width:720px){
+  .qtable:not(.data-table){min-width:0;}
+  .qtable:not(.data-table):has(thead th:nth-child(4)){min-width:720px;}
+  .qtable:not(.data-table):has(thead th:nth-child(4)) td:nth-child(4),
+  .qtable:not(.data-table):has(thead th:nth-child(4)) th:nth-child(4){min-width:260px;}
+}
+@media(max-width:700px){.mobile-tip{display:block;margin:10px 0 14px;padding:9px 12px;background:#eef3fa;border:1px solid #d7e2f2;border-radius:8px;color:#36506f;font-size:13.5px;line-height:1.65;}}
+.rb-a{margin-right:5px;}
+@media(max-width:700px){.rb-text{display:none;}.reader-btn{padding:9px 13px;}.rb-a{margin-right:0;}}
+@media(max-width:900px){
+  .route.five{grid-template-columns:1fr 1fr;}
+  .reader{right:14px;bottom:80px;}
+  .reader-panel{width:min(300px,calc(100vw - 28px));}
+}
+@media(max-width:600px){
+  .route.five{grid-template-columns:1fr;}
+}
+</style>
+
+<style id="type-polish">
+body{font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC","Source Han Sans SC",Arial,sans-serif;
+  font-size:17.5px;line-height:1.85;color:#24303f;letter-spacing:.01em;}
+body.mode-outline main::before{content:"提纲模式：已隐藏代码与讲解，只保留标题、表格、关键提示与自测题";display:block;max-width:1060px;margin:16px auto 0;padding:10px 16px;background:#eef3fa;border:1px solid #d7e2f2;border-radius:8px;color:#36506f;font-size:14px;line-height:1.6;}
+.hero h1{font-family:inherit;font-size:46px;line-height:1.22;font-weight:800;letter-spacing:-.015em;color:#fff;}
+.hero .sub{font-size:18px;line-height:1.8;color:rgba(255,255,255,.84);max-width:900px;}
+.sec-head h2,h3{font-family:inherit;font-weight:800;letter-spacing:-.01em;color:#12233f;}
+.sec-head h2{font-size:30px;line-height:1.35;}
+h3{font-size:21px;margin:32px 0 12px;padding-left:12px;border-left:4px solid var(--blue);}
+p{max-width:860px;margin:12px 0;}
+.sec-head p.sec-sub{max-width:none;}
+strong{color:#0f2f57;font-weight:700;}
+p strong{background:linear-gradient(transparent 64%, #fbf0c9 64%);padding:0 2px;}
+.demo pre,pre.code{font-family:Consolas,"Cascadia Mono","SFMono-Regular","Courier New",monospace;
+  font-size:14.5px;line-height:1.85;letter-spacing:0;}
+code.inline{font-family:Consolas,"Cascadia Mono","Courier New",monospace;font-size:.92em;}
+table{font-size:15px;line-height:1.7;}
+thead th{font-weight:700;letter-spacing:.2px;}
+.tbl-wrap{margin:14px 0 22px;}
+.qtable td,.qtable th{padding:11px 12px;}
+.sec-num{font-weight:800;letter-spacing:0;}
+.mock summary{font-size:16px;}
+.reader-btn,.reader-panel{font-family:inherit;}
+body.font-serif,body.font-serif .hero h1,body.font-serif .sec-head h2,body.font-serif h3,
+body.font-serif p,body.font-serif li,body.font-serif td,body.font-serif th,
+body.font-serif .sub,body.font-serif .sec-sub,body.font-serif .rc b,body.font-serif .rc span,
+body.font-serif .sc-title,body.font-serif .sc-desc,body.font-serif .lp b,body.font-serif .lp span,
+body.font-serif .es b,body.font-serif .es span,body.font-serif .et,body.font-serif .mock summary,
+body.font-serif .mb,body.font-serif .bridge,body.font-serif footer,body.font-serif .reader,
+body.font-serif .lesson-plan .t{font-family:"Times New Roman","宋体",SimSun,serif;}
+@media(max-width:700px){
+  body{font-size:16.5px;line-height:1.8;}
+  .hero h1{font-size:34px;}
+  .sec-head h2{font-size:24px;}
+  h3{font-size:19px;margin-top:26px;}
+  p{max-width:none;}
+}
+</style>
+
+</main>
+<footer>中华女子学院 · 数据科学与信息技术学院 · Python 大数据分析基础（2026 秋）· 第 11 次课 期末复习 · 2026-12-18</footer>
+<button class="toTop" id="toTop" aria-label="回到顶部">↑</button>
+
+
+
+
+
+
+
+<script>
+document.documentElement.setAttribute('data-js', 'ok');
+
+/* 宽表格提示 */
+function addTableHints() {
+  document.querySelectorAll('.tbl-wrap').forEach(function (wrap) {
+    var old = wrap.previousElementSibling;
+    if (old && old.classList && old.classList.contains('tbl-hint')) old.remove();
+    if (wrap.scrollWidth > wrap.clientWidth + 2) {
+      var hint = document.createElement('div');
+      hint.className = 'tbl-hint';
+      hint.textContent = '表格可左右滑动 →';
+      wrap.parentNode.insertBefore(hint, wrap);
+    }
+  });
+}
+addTableHints();
+window.addEventListener('resize', addTableHints);
+
+/* 导航高亮 */
+var links = Array.prototype.slice.call(document.querySelectorAll('.nav-inner a[data-sec]'));
+var secs = links.map(function (a) { return document.getElementById(a.getAttribute('data-sec')); });
+function setActive(id) {
+  links.forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-sec') === id); });
+}
+if ('IntersectionObserver' in window) {
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (en) {
+      if (en.isIntersecting) setActive(en.target.id);
+    });
+  }, { rootMargin: '-20% 0px -70% 0px', threshold: 0 });
+  secs.forEach(function (s) { if (s) io.observe(s); });
+}
+
+/* 回到顶部 */
+var top = document.getElementById('toTop');
+window.addEventListener('scroll', function () {
+  top.classList.toggle('show', window.scrollY > 400);
+});
+top.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
+</script>
+
+<script src="assets/python-bigdata-2026/reader/reader.js" defer></script>
+</body>
+</html>

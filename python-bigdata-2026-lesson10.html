@@ -1,0 +1,2244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 10 次课 · Pandas 总复习 + 六个订单案例 + Matplotlib | 2026 Python 大数据分析基础</title>
+<style>
+
+/* ===== 基础 ===== */
+:root{
+  --ink:#2b2820; --ink-soft:#5d594c; --ink-faint:#8a8577;
+  --paper:#f6f3ec; --card:#fffdf8; --line:#e4ddcc; --line-soft:#efe9dc;
+  --blue:#306998; --blue-deep:#1f3864; --blue-soft:#eaf1f8;
+  --gold:#b8860b; --amber:#b45309; --amber-soft:#fdf3e3;
+  --green:#2e7d32; --green-soft:#eaf5eb;
+  --red:#b3392f; --red-soft:#fbeceb;
+  --code-bg:#191b24; --code-hd:#232533; --code-txt:#e8e6de;
+  --radius:14px;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;scroll-padding-top:72px;}
+body{
+  font-family:"Times New Roman","宋体",SimSun,"Songti SC","SimSun-ExtB",serif;
+  font-size:16px;line-height:1.95;color:var(--ink);background:var(--paper);
+  -webkit-font-smoothing:antialiased;
+}
+/* ===== 顶部 Hero ===== */
+.hero{
+  background:linear-gradient(120deg,#1b3157 0%,#264a7e 55%,#306998 100%);
+  color:#fff;padding:46px 20px 40px;position:relative;overflow:hidden;
+}
+.hero::after{
+  content:"";position:absolute;right:-60px;top:-60px;width:300px;height:300px;
+  border-radius:50%;background:rgba(255,212,59,.08);pointer-events:none;
+}
+.hero-inner{max-width:1060px;margin:0 auto;position:relative;z-index:1;}
+.hero .kicker{
+  display:inline-block;font-size:13px;letter-spacing:2px;color:#ffd43b;
+  border:1px solid rgba(255,212,59,.5);border-radius:999px;padding:3px 14px;margin-bottom:16px;
+}
+.hero h1{font-size:38px;font-weight:700;line-height:1.35;margin-bottom:10px;}
+.hero .sub{font-size:18px;color:#dbe6f5;margin-bottom:18px;}
+.hero .meta{display:flex;flex-wrap:wrap;gap:10px;}
+.hero .meta span{
+  font-size:13px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);
+  border-radius:999px;padding:4px 14px;color:#f2f6fb;
+}
+/* ===== 导航 ===== */
+.nav{
+  position:sticky;top:0;z-index:50;background:#fdfbf6;
+  border-bottom:1px solid var(--line);
+}
+.nav-inner{
+  max-width:1060px;margin:0 auto;display:flex;align-items:center;gap:4px;
+  overflow-x:auto;padding:8px 16px;scrollbar-width:none;-ms-overflow-style:none;
+  cursor:grab;overscroll-behavior-x:contain;
+}
+.nav-inner::-webkit-scrollbar{height:0;}
+.nav-inner.dragging{cursor:grabbing;scroll-behavior:auto;user-select:none;}
+.nav a{
+  flex:0 0 auto;font-size:13px;color:var(--ink-soft);text-decoration:none;
+  padding:5px 9px;border-radius:999px;border:1px solid transparent;white-space:nowrap;
+  transition:all .18s;-webkit-user-drag:none;user-select:none;
+}
+.nav a:hover{color:var(--blue);background:var(--blue-soft);}
+.nav a.on{color:#fff;background:var(--blue);border-color:var(--blue);}
+.nav a.nav-back{color:var(--blue-deep);font-weight:700;border-color:#cfe0f0;background:#fff;margin-right:4px;}
+/* ===== 主区域 ===== */
+main{max-width:1060px;margin:0 auto;padding:30px 16px 60px;}
+section{margin-bottom:34px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:30px 34px;box-shadow:0 1px 4px rgba(60,50,20,.05);}
+.sec-head{display:flex;align-items:flex-start;gap:14px;margin-bottom:6px;}
+.sec-num{
+  flex:0 0 auto;min-width:46px;height:46px;border-radius:12px;background:var(--blue-deep);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700;margin-top:4px;
+}
+.sec-head h2{font-size:26px;font-weight:700;line-height:1.3;}
+.sec-sub{font-size:14px;color:var(--ink-soft);margin:2px 0 18px;}
+h3{font-size:20px;font-weight:700;margin:30px 0 10px;padding-left:12px;border-left:5px solid var(--blue);line-height:1.5;}
+h4{font-size:17px;font-weight:700;margin:18px 0 8px;color:var(--blue-deep);}
+p{margin:8px 0;}
+ul,ol{margin:8px 0 8px 24px;}
+li{margin:5px 0;}
+strong{color:var(--blue-deep);}
+code.inline{
+  font-family:"Times New Roman","宋体",SimSun,serif;font-size:15px;background:var(--blue-soft);
+  color:var(--blue-deep);padding:1px 7px;border-radius:6px;border:1px solid #d5e2f0;white-space:nowrap;
+}
+/* 标签 */
+.tag{display:inline-block;font-size:12px;color:var(--blue);background:var(--blue-soft);border:1px solid #d2e2f2;border-radius:999px;padding:1px 10px;margin:2px 4px 2px 0;}
+.tag.gold{color:var(--amber);background:var(--amber-soft);border-color:#f0dcb8;}
+.tag.green{color:var(--green);background:var(--green-soft);border-color:#cfe6d1;}
+.tag.red{color:var(--red);background:var(--red-soft);border-color:#ecd0cd;}
+/* 提示框 */
+.note,.warn,.danger,.key,.ai{
+  border-radius:10px;padding:12px 16px 12px 44px;margin:14px 0;position:relative;font-size:15px;
+}
+.note{background:var(--blue-soft);border:1px solid #cfe0f0;color:#234a72;}
+.warn{background:var(--amber-soft);border:1px solid #efdcb5;color:#7a4a0a;}
+.danger{background:var(--red-soft);border:1px solid #ecd0cd;color:#8c2f28;}
+.key{background:#f4efe2;border:1px solid #e5dcc0;color:#5d5230;}
+.ai{background:#eef0fa;border:1px solid #d7dbef;color:#333a63;}
+.note::before,.warn::before,.danger::before,.key::before,.ai::before{
+  position:absolute;left:14px;top:12px;width:20px;height:20px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff;
+}
+.note::before{content:"i";background:var(--blue);}
+.warn::before{content:"!";background:var(--amber);}
+.danger::before{content:"×";background:var(--red);}
+.key::before{content:"★";background:#9c8a4a;}
+.ai::before{content:"AI";font-size:10px;background:#4c5691;letter-spacing:0;}
+/* 本节小结 */
+.sumline{
+  background:var(--green-soft);border:1px solid #cfe6d1;border-left:5px solid var(--green);
+  border-radius:10px;padding:10px 16px;margin:12px 0 6px;font-size:15px;color:#215c26;
+}
+.sumline b{color:#1b4d1f;}
+.sumline code.inline{background:#fff;border-color:#cfe6d1;color:#215c26;}
+/* 配套视频 */
+.vid{
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 4px;
+  background:#f7f4ec;border:1px solid var(--line-soft);border-left:5px solid var(--blue);
+  border-radius:10px;padding:9px 14px;font-size:14px;
+}
+.vid .vtag{font-size:12px;color:#fff;background:var(--blue);border-radius:999px;padding:1px 10px;flex:0 0 auto;}
+.vid a{color:var(--blue-deep);font-weight:700;text-decoration:none;border-bottom:1px solid #cfe0f0;}
+.vid a:hover{border-bottom-color:var(--blue);}
+.vid .vmeta{color:var(--ink-faint);font-size:12.5px;}
+/* ===== 表格 ===== */
+.tbl-wrap{overflow-x:auto;margin:14px 0;border:1px solid var(--line);border-radius:10px;}
+table{width:100%;border-collapse:collapse;font-size:15px;background:#fff;}
+th,td{padding:9px 14px;border-bottom:1px solid var(--line-soft);text-align:left;vertical-align:top;}
+th{background:var(--blue-soft);color:var(--blue-deep);font-weight:700;white-space:nowrap;}
+tbody tr:nth-child(even){background:#faf7f0;}
+tbody tr:last-child td{border-bottom:none;}
+td code.inline,th code.inline{white-space:nowrap;}
+.mini-table td{font-size:14px;}
+/* ===== 演示代码 ===== */
+.demo{border-radius:12px;overflow:hidden;border:1px solid #33364a;margin:16px 0;background:var(--code-bg);}
+.demo-head{
+  display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;
+  background:var(--code-hd);padding:8px 14px;border-bottom:1px solid #2e3142;
+}
+.demo-title{font-size:14px;color:#c8cde0;}
+.demo-actions{display:flex;gap:8px;}
+.btn{
+  font-family:inherit;font-size:13px;cursor:pointer;border-radius:8px;padding:4px 14px;
+  border:1px solid #3d4157;color:#d7dae8;background:#2b2e40;transition:all .15s;
+}
+.btn:hover{background:#383c52;}
+.btn-run{background:#1f6f43;border-color:#2b8a57;color:#fff;}
+.btn-run:hover{background:#26804f;}
+.btn.ok{background:var(--green);border-color:var(--green);color:#fff;}
+pre.code{
+  font-family:"Times New Roman","宋体",SimSun,serif;font-size:15px;line-height:1.75;
+  color:var(--code-txt);padding:14px 18px;overflow-x:auto;tab-size:4;
+}
+.demo-out{display:none;border-top:1px solid #2e3142;background:#12141c;padding:0 0 10px;}
+.demo.shown .demo-out{display:block;}
+.out-label{font-size:12px;color:#6b7288;letter-spacing:1px;padding:8px 18px 4px;border-bottom:1px solid #232634;}
+pre.out{
+  font-family:"Times New Roman","宋体",SimSun,serif;font-size:15px;line-height:1.7;
+  padding:10px 18px;color:#d6d9e4;overflow-x:auto;white-space:pre-wrap;
+}
+.demo.flash .demo-out{background:#16202c;}
+/* ===== 插图 ===== */
+.figure{margin:18px 0;text-align:center;}
+.figure img{max-width:100%;border:1px solid var(--line);border-radius:12px;background:#fff;padding:6px;}
+.figure figcaption{font-size:13px;color:var(--ink-soft);margin-top:8px;line-height:1.7;}
+.figsvg{background:#fbf8f1;border:1px solid var(--line);border-radius:12px;padding:14px 12px;margin:18px 0;}
+.figsvg svg{display:block;max-width:100%;height:auto;margin:0 auto;}
+.figsvg .figcap{font-size:13px;color:var(--ink-soft);text-align:center;margin-top:10px;line-height:1.7;}
+.figsvg svg text{font-family:"Times New Roman","宋体",SimSun,serif;}
+.grid2fig{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0;}
+@media(max-width:860px){.grid2fig{grid-template-columns:1fr;}}
+/* ===== 网格 ===== */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:16px 0;}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:16px 0;}
+.grid2 .cell,.grid3 .cell{background:#faf7f0;border:1px solid var(--line-soft);border-radius:12px;padding:16px 18px;}
+.cell h4{margin-top:0;}
+.cell ul{margin-left:20px;}
+.cell li{font-size:15px;}
+@media(max-width:860px){.grid2,.grid3{grid-template-columns:1fr;}}
+/* ===== 步骤 ===== */
+.step-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0;}
+.step-card{background:#faf7f0;border:1px solid var(--line-soft);border-radius:12px;padding:14px 16px;}
+.step-card .sc-no{font-size:12px;color:var(--blue);font-weight:700;letter-spacing:1px;}
+.step-card .sc-title{font-size:16px;font-weight:700;color:var(--blue-deep);margin:4px 0;}
+.step-card .sc-desc{font-size:14px;color:var(--ink-soft);line-height:1.7;}
+@media(max-width:860px){.step-grid{grid-template-columns:1fr 1fr;}}
+@media(max-width:560px){.step-grid{grid-template-columns:1fr;}}
+/* ===== 知识树 ===== */
+.tree{font-size:15px;line-height:1.7;border:1px solid var(--line);border-radius:12px;background:#fbf8f1;padding:16px 14px;}
+.tree .root-node{
+  display:inline-block;background:var(--blue-deep);color:#fff;font-weight:700;
+  border-radius:999px;padding:5px 22px;margin:4px 0 12px;
+}
+.tree .tn{display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:8px;cursor:pointer;color:var(--ink);transition:background .15s;}
+.tree .tn:hover{background:#f0ecdf;}
+.tree .tn .tw{flex:0 0 auto;width:14px;height:14px;display:inline-flex;align-items:center;justify-content:center;color:#9a937f;font-size:10px;transition:transform .2s;user-select:none;}
+.tree .tn.open .tw{transform:rotate(90deg);}
+.tree .tn.branch{font-weight:700;}
+.tree .tn .golink{color:#7a9cc7;font-size:11px;border:1px solid #c9d8ea;border-radius:999px;padding:0 6px;margin-left:auto;background:#fff;flex:0 0 auto;}
+.tree .tn.leaf{cursor:pointer;color:var(--ink-soft);}
+.tree .kids{border-left:2px solid #e0d9c6;margin-left:16px;padding-left:6px;display:none;}
+.tree .kids.show{display:block;}
+.tree .b-blue .tn.branch{color:var(--blue-deep);}
+.tree .b-amber .tn.branch{color:var(--amber);}
+.tree .b-green .tn.branch{color:var(--green);}
+.tree .b-purple .tn.branch{color:#6d4fa8;}
+.tree .legend{font-size:12px;color:var(--ink-faint);margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);}
+/* ===== 卡片网格 ===== */
+.map-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;margin:16px 0;}
+.map-card{
+  background:#faf7f0;border:1px solid var(--line-soft);border-radius:12px;padding:16px 18px;
+  transition:all .2s;text-decoration:none;color:var(--ink);display:block;
+}
+.map-card:hover{border-color:var(--blue);box-shadow:0 4px 14px rgba(48,105,152,.12);transform:translateY(-2px);}
+.map-card .mc-num{font-size:13px;color:var(--blue);font-weight:700;}
+.map-card .mc-title{font-size:18px;font-weight:700;color:var(--blue-deep);margin:4px 0 6px;}
+.map-card .mc-desc{font-size:14px;color:var(--ink-soft);line-height:1.7;}
+/* ===== 交互演示 ===== */
+.inter{background:#faf7f0;border:1px solid var(--line-soft);border-radius:12px;padding:16px 18px;margin:16px 0;}
+.inter h4{margin-top:0;}
+.inter-row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:10px 0;}
+.inter-row label{font-size:14px;color:var(--ink-soft);display:flex;align-items:center;gap:6px;}
+.inter-row input{
+  font-family:inherit;font-size:14px;color:var(--ink);background:#fff;border:1px solid var(--line);
+  border-radius:8px;padding:5px 10px;width:150px;
+}
+.inter-row input.wide{width:260px;}
+.inter-row select{
+  font-family:inherit;font-size:14px;color:var(--ink);background:#fff;border:1px solid var(--line);
+  border-radius:8px;padding:5px 8px;
+}
+.inter-row input:focus{outline:none;border-color:var(--blue);}
+.inter-btn{
+  font-family:inherit;font-size:14px;cursor:pointer;border-radius:8px;padding:5px 16px;
+  border:1px solid var(--blue);background:var(--blue);color:#fff;
+}
+.inter-btn:hover{background:var(--blue-deep);border-color:var(--blue-deep);}
+.inter-out{
+  font-family:"Times New Roman","宋体",SimSun,serif;font-size:14.5px;line-height:1.7;
+  background:#12141c;color:#d6d9e4;border-radius:8px;padding:10px 14px;margin-top:10px;
+  white-space:pre-wrap;min-height:44px;
+}
+/* ===== 动态演示图（可播放 / 单步） ===== */
+.anim{border:1px solid var(--line);border-radius:12px;background:#fbf8f1;margin:18px 0;overflow:hidden;}
+.anim-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--blue-deep);color:#fff;padding:8px 14px;}
+.anim-title{font-size:14px;font-weight:700;}
+.anim-actions{display:flex;gap:6px;flex-wrap:wrap;}
+.anim-actions .btn{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.4);color:#fff;padding:3px 12px;}
+.anim-actions .btn:hover{background:rgba(255,255,255,.3);}
+.anim-actions .btn-play{background:#2e7d32;border-color:#2e7d32;font-weight:700;}
+.anim-stage{padding:16px 14px;min-height:150px;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;}
+.anim-status{border-top:1px dashed var(--line);padding:9px 16px;font-size:14px;color:var(--ink-soft);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start;}
+.anim-progress{color:var(--ink-faint);font-size:12.5px;white-space:nowrap;}
+.acells{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:flex-start;}
+.acell{min-width:58px;height:50px;padding:0 6px;border-radius:9px;border:2px solid var(--line);background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:15px;font-weight:700;color:var(--ink);transition:all .3s;}
+.acell small{font-size:11px;font-weight:400;color:var(--ink-faint);margin-top:1px;}
+.acell.hi{background:var(--blue-soft);border-color:var(--blue);color:var(--blue-deep);}
+.acell.ok{background:var(--green-soft);border-color:var(--green);color:#215c26;}
+.acell.no{background:var(--red-soft);border-color:var(--red);color:#8c2f28;}
+.acell.dim{opacity:.4;}
+.acell.nested{font-size:13px;background:#fff7e6;border-color:var(--gold);color:#7a4a0a;}
+.arow{display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;}
+.alabel{font-size:13.5px;font-weight:700;color:var(--blue-deep);min-width:70px;text-align:right;}
+.abars{display:flex;gap:12px;align-items:flex-end;justify-content:center;height:158px;}
+.abar{width:48px;border-radius:8px 8px 0 0;background:linear-gradient(180deg,#4a86bd,#306998);color:#fff;font-size:13px;display:flex;align-items:flex-start;justify-content:center;padding-top:5px;transition:height .3s, background .3s;}
+.abar.hi{background:linear-gradient(180deg,#e0a63a,#b8860b);}
+.abar.done{background:linear-gradient(180deg,#57a05c,#2e7d32);}
+.abar.no{background:linear-gradient(180deg,#c96a63,#a8433b);}
+.anote{font-size:13.5px;color:#7a4a0a;background:var(--amber-soft);border:1px solid #efdcb5;border-radius:8px;padding:5px 12px;}
+.aresult{font-size:14px;color:#215c26;background:var(--green-soft);border:1px solid #cfe6d1;border-radius:8px;padding:6px 14px;font-weight:700;}
+@media(max-width:720px){.anim-stage{padding:12px 8px;}.acell{min-width:46px;height:44px;font-size:14px;}.abar{width:36px;}}
+/* ===== 小结 / 作业 ===== */
+.recap{background:#faf7f0;border:1px solid var(--line-soft);border-radius:12px;padding:16px 20px;margin:14px 0;}
+.homework{border:1px dashed var(--blue);border-radius:12px;background:var(--blue-soft);padding:16px 22px;margin:14px 0;}
+.homework h4{color:var(--blue-deep);margin-top:0;}
+.nextcard{
+  display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;
+  background:linear-gradient(120deg,#1b3157,#306998);color:#fff;border-radius:12px;padding:18px 22px;margin:16px 0;
+  text-decoration:none;
+}
+.nextcard .nc-title{font-size:18px;font-weight:700;}
+.nextcard .nc-desc{font-size:14px;color:#dbe6f5;}
+.nextcard .nc-go{font-size:14px;border:1px solid rgba(255,255,255,.5);border-radius:999px;padding:4px 16px;color:#fff;}
+.nextcard:hover .nc-go{background:#fff;color:var(--blue-deep);}
+/* 页脚 */
+footer{background:#1c2b44;color:#b9c6dc;text-align:center;padding:26px 20px;font-size:14px;}
+footer .f-main{color:#fff;font-size:16px;margin-bottom:4px;}
+footer a{color:#dfe7f4;text-decoration:none;}
+footer a:hover{text-decoration:underline;}
+/* 回到顶部 */
+#toTop{
+  position:fixed;right:22px;bottom:26px;width:44px;height:44px;border-radius:50%;border:none;
+  font-family:"Times New Roman","宋体",SimSun,serif;font-weight:700;
+  background:var(--blue-deep);color:#fff;font-size:18px;cursor:pointer;box-shadow:0 4px 14px rgba(31,56,100,.35);
+  opacity:0;pointer-events:none;transition:all .25s;z-index:60;
+}
+#toTop.show{opacity:1;pointer-events:auto;}
+#toTop:hover{background:var(--blue);}
+/* ===== 响应式 ===== */
+@media(max-width:720px){
+  body{font-size:15px;}
+  .hero h1{font-size:27px;}
+  .hero{padding:34px 16px 30px;}
+  section{padding:22px 18px;}
+  .sec-head h2{font-size:21px;}
+  .sec-num{min-width:38px;height:38px;font-size:15px;}
+  pre.code{font-size:14px;padding:12px 14px;}
+  pre.out{font-size:14px;padding:8px 14px;}
+  .demo-head{flex-direction:column;align-items:flex-start;}
+}
+
+/* ===== 第 10 次课新增 ===== */
+.tbl-hint{display:none;}
+@media(max-width:720px){.tbl-hint{display:block;font-size:12px;color:var(--ink-faint);text-align:right;margin:8px 2px 0;}}
+/* 移动端：网格子项允许收缩，长行内代码可断行 */
+.grid2 > *, .two-col > *, .step-grid > *{min-width:0;}
+@media(max-width:720px){code.inline{white-space:normal;overflow-wrap:anywhere;word-break:break-word;}}
+/* 直接写在 .demo 里的 pre 也要用浅色代码文字 */
+.demo > pre{color:var(--code-txt);font-family:"Times New Roman","宋体",SimSun,serif;font-size:15px;line-height:1.75;padding:14px 18px;overflow-x:auto;tab-size:4;}
+.kmap{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:18px 0 6px;}
+.kmap .km{background:#faf7f0;border:1px solid var(--line);border-top:4px solid var(--blue);border-radius:10px;padding:12px 12px 10px;position:relative;}
+.kmap .km .kno{font-size:12px;color:var(--blue);font-weight:700;letter-spacing:1px;}
+.kmap .km b{display:block;font-size:16px;color:var(--blue-deep);margin:2px 0 4px;}
+.kmap .km span{font-size:13px;color:var(--ink-soft);line-height:1.6;display:block;}
+.kmap .km:nth-child(3){border-top-color:var(--gold);}
+.kmap .km:nth-child(4){border-top-color:var(--green);}
+.kmap .km:nth-child(5){border-top-color:var(--red);}
+.kmap .km:nth-child(6){border-top-color:var(--ink-faint);}
+@media(max-width:880px){.kmap{grid-template-columns:repeat(2,1fr);}}
+.lesson-plan{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0;}
+.lesson-plan .lp{background:#fffdf8;border:1px solid var(--line);border-radius:10px;padding:13px 14px;}
+.lesson-plan .lp .t{font-size:12px;color:var(--gold);font-weight:700;letter-spacing:1px;}
+.lesson-plan .lp b{display:block;color:var(--blue-deep);margin:3px 0 4px;}
+.lesson-plan .lp span{font-size:13px;color:var(--ink-soft);line-height:1.65;}
+@media(max-width:880px){.lesson-plan{grid-template-columns:repeat(2,1fr);}}
+.cheat{font-size:14px;}
+.cheat td:first-child{white-space:nowrap;color:var(--blue-deep);font-weight:700;}
+.cheat td code{font-family:Consolas,"Courier New",monospace;font-size:13px;background:#f4f0e6;padding:1px 5px;border-radius:4px;color:#7a3b12;}
+.cheat tr.grp td{background:#eef4fa;color:var(--blue-deep);font-weight:700;letter-spacing:1px;font-size:13px;}
+.case-head{display:flex;align-items:flex-start;gap:14px;margin:26px 0 8px;}
+.case-no{flex:0 0 auto;width:44px;height:44px;border-radius:12px;background:var(--gold);color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;margin-top:2px;}
+.case-head h3{margin:0;border-left:none;padding-left:0;font-size:21px;}
+.case-head .cs{font-size:13px;color:var(--ink-soft);margin-top:2px;}
+.case-q{background:#fdf7e9;border:1px solid #efdcb5;border-left:5px solid var(--gold);border-radius:8px;padding:11px 15px;margin:12px 0;font-size:15px;}
+.case-q b{color:#8a5a00;}
+.reading{background:#f2f7f2;border:1px solid #cfe3d0;border-left:5px solid var(--green);border-radius:8px;padding:11px 15px;margin:12px 0;font-size:15px;}
+.reading b{color:var(--green);}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:14px 0;}
+@media(max-width:860px){.two-col{grid-template-columns:1fr;}}
+.prompt-card{background:#fffdf8;border:1px solid #d9c9a5;border-radius:12px;margin:16px 0;overflow:hidden;box-shadow:0 1px 4px rgba(60,50,20,.05);}
+.prompt-card .pc-head{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#f6efdc;border-bottom:1px solid #e4d6b6;padding:9px 14px;}
+.prompt-card .pc-head b{color:#6b4a00;font-size:15px;}
+.prompt-card .pc-head span{font-size:12px;color:#8a7a56;}
+.prompt-card pre{margin:0;padding:14px 16px;font-family:Consolas,"Courier New",monospace;font-size:13px;line-height:1.75;white-space:pre-wrap;word-break:break-word;color:#2b2820;background:#fffdf8;}
+.pc-copy{border:1px solid #c9b27a;background:#fff;color:#7a5a10;border-radius:999px;font-size:12px;padding:2px 10px;cursor:pointer;font-family:inherit;}
+.pc-copy:hover{background:#f3e6c8;}
+.badgood{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:14px 0;}
+.badgood>div{padding:12px 15px;font-size:14px;}
+.badgood .bad{background:#fbeceb;border-right:1px solid var(--line);}
+.badgood .good{background:#eef6ef;}
+.badgood h4{margin:0 0 6px;font-size:14px;}
+.badgood .bad h4{color:var(--red);}
+.badgood .good h4{color:var(--green);}
+@media(max-width:760px){.badgood{grid-template-columns:1fr;}.badgood .bad{border-right:none;border-bottom:1px solid var(--line);}}
+.checklist{margin:10px 0 10px 22px;}
+.checklist li{margin:6px 0;}
+.checklist li::marker{color:var(--green);}
+.agent-flow{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:16px 0;}
+.agent-flow .af{background:#f4f0e6;border:1px solid var(--line);border-radius:8px;padding:10px;text-align:center;font-size:13px;line-height:1.5;}
+.agent-flow .af b{display:block;color:var(--blue-deep);font-size:14px;}
+@media(max-width:880px){.agent-flow{grid-template-columns:repeat(3,1fr);}}
+.pill{display:inline-block;font-size:12px;padding:1px 9px;border-radius:999px;background:#eef4fa;color:var(--blue-deep);border:1px solid #d2e2f2;margin-right:4px;}
+.small{font-size:13px;color:var(--ink-soft);}
+.figure img{width:100%;height:auto;display:block;}
+.figure{padding:10px;}
+.figure figcaption{font-size:13px;color:var(--ink-soft);text-align:center;margin-top:8px;line-height:1.7;}
+.tight li{margin:3px 0;}
+.anchor-note{font-size:13px;color:var(--ink-faint);}
+.mpl-moved{border-top:1px dashed var(--line);margin-top:30px;padding-top:6px;}
+</style>
+<link rel="stylesheet" href="assets/python-bigdata-2026/reader/reader.css">
+</head>
+<body>
+<header class="hero">
+  <div class="hero-inner">
+    <span class="kicker">Python 大数据分析基础 · 第 10 次课</span>
+    <h1>第 10 次课 · Pandas 复习、六个订单案例与 Matplotlib</h1>
+    <p class="sub">先花半节课把 Pandas 的知识点重新排成一条能用的流水线，接着把第 9 章 Matplotlib 的语法与选型补齐，再用同一份订单数据做六个小案例：算指标、选图、画图、读结论，最后用一组提示词让 Agent 把整张看板复现出来。</p>
+    <div class="meta">
+      <span>中华女子学院</span>
+      <span>2026-12-11 · 第 15 周 · 4 学时</span>
+      <span>授课人：孙琪翔</span>
+      <span>Pandas 复习 1 学时 · 案例与绘图 2 学时 · Agent 1 学时</span>
+    </div>
+  </div>
+</header>
+<nav class="nav" id="nav">
+  <div class="nav-inner" id="navInner">
+    <a class="nav-back" href="python-bigdata-2026.html">← 课程主页</a>
+    <a href="#guide" data-sec="guide" class="on">导览</a>
+    <a href="#pandas" data-sec="pandas">一 Pandas 总复习</a>
+    <a href="#c4" data-sec="c4">二 图表类型</a>
+    <a href="#c5" data-sec="c5">三 Matplotlib</a>
+    <a href="#c6" data-sec="c6">四 Pandas 绘图</a>
+    <a href="#cases" data-sec="cases">五 六个案例</a>
+    <a href="#c7" data-sec="c7">六 教材应用</a>
+    <a href="#agent" data-sec="agent">七 Agent 实现</a>
+    <a href="#download" data-sec="download">八 下载</a>
+    <a href="#summary" data-sec="summary">小结 · 作业</a>
+  </div>
+</nav>
+<main>
+
+
+
+
+
+
+<section id="guide">
+  <div class="sec-head">
+    <div class="sec-num">导</div>
+    <div><h2>本讲导览</h2><p class="sec-sub">2026-12-11 · 第 15 周 · 4 学时 · 一张表 → 六张图 → 一套 Agent 提示词</p></div>
+  </div>
+
+  <p>上次课把 Pandas 的复习题和两套练习做完了，第 9 章可视化只开了个头。这次课把两件事并成一件：<strong>用一份订单数据，把 Pandas 的流水线重新走一遍，每走一步就画一张图</strong>。这样复习不是背 API，而是每次都能看到“这行代码换来了什么”。</p>
+
+  <div class="key">本课只围绕一份数据：<code class="inline">订单.xlsx</code>（310 行 × 7 列，2021 年 2 月）。所有计算、六张图、Agent 看板都用它。课后作业换一套数据，检验是不是真的会了。</div>
+
+  <h3 id="g-map">本课地图：一条流水线，六个动作</h3>
+  <div class="kmap">
+    <div class="km"><div class="kno">STEP 01</div><b>读进来</b><span>read_excel / read_csv，日期列、列名、编码先处理对。</span></div>
+    <div class="km"><div class="kno">STEP 02</div><b>看清楚</b><span>shape / info / describe / isnull，先知道手里是什么。</span></div>
+    <div class="km"><div class="kno">STEP 03</div><b>洗干净</b><span>缺失、重复、类型、异常值，四件事按顺序做。</span></div>
+    <div class="km"><div class="kno">STEP 04</div><b>选出来</b><span>loc / iloc / 布尔筛选，选出要分析的那部分行。</span></div>
+    <div class="km"><div class="kno">STEP 05</div><b>算出来</b><span>groupby / agg / pivot_table / rolling，把明细变成指标。</span></div>
+    <div class="km"><div class="kno">STEP 06</div><b>画出来</b><span>先定问题再选图，标题、坐标轴、图例、结论缺一不可。</span></div>
+  </div>
+
+  <h3 id="g-goal">学完这一课，应该能做到</h3>
+  <div class="grid2">
+    <div class="cell">
+      <h4>知识</h4>
+      <ul class="tight">
+        <li>说清 Series / DataFrame、索引、loc 与 iloc 的区别；</li>
+        <li>把“读—看—洗—选—算—画”六步对应到具体函数；</li>
+        <li>知道六类常用图各自回答什么问题、最容易错在哪。</li>
+      </ul>
+    </div>
+    <div class="cell">
+      <h4>能力</h4>
+      <ul class="tight">
+        <li>给定一份带缺失值的订单表，独立算出日趋势、商品结构、周内客单价；</li>
+        <li>把一张二维表画成带标题、坐标轴、图例、标注的图；</li>
+        <li>用一段结构化提示词让 Agent 生成看板，并能验收它写得对不对。</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3 id="g-plan">课堂节奏（4 × 45 分钟）</h3>
+  <div class="lesson-plan">
+    <div class="lp"><div class="t">0—15 min</div><b>开场 + 数据体检</b><span>打开订单.xlsx，先不写分析，只回答“这张表能不能用”。</span></div>
+    <div class="lp"><div class="t">15—55 min</div><b>Pandas 总复习</b><span>六步流水线 + 一页速查表 + 九组易混点，边讲边敲。</span></div>
+    <div class="lp"><div class="t">55—95 min</div><b>图表语法 + 案例 1—3</b><span>9.1—9.3 的图怎么画，然后把日趋势、商品结构、周内规律画出来。</span></div>
+    <div class="lp"><div class="t">95—105 min</div><b>休息</b><span>把前三张图存成 PNG，文件名统一。</span></div>
+  </div>
+  <div class="lesson-plan">
+    <div class="lp"><div class="t">105—140 min</div><b>案例 4—6</b><span>散点、分布、2×2 看板；重点讲“图与结论对不对得上”。</span></div>
+    <div class="lp"><div class="t">140—165 min</div><b>教材 9.4 + Agent</b><span>四个教材应用案例快过；拆解提示词，现场生成一版看板。</span></div>
+    <div class="lp"><div class="t">165—175 min</div><b>验收与讲评</b><span>用六条清单检查 Agent 的图，指出它错在哪。</span></div>
+    <div class="lp"><div class="t">175—180 min</div><b>收尾</b><span>作业：换一套数据，交提示词、代码、图、三句结论。</span></div>
+  </div>
+
+  <h3 id="g-ready">上课前准备</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>需要</th><th>说明</th><th>没有怎么办</th></tr></thead>
+      <tbody>
+        <tr><td>订单.xlsx</td><td>本页“数据与代码下载”里也有；放在代码同一目录，路径不要带空格。</td><td>用页面里的精简数据，或找老师拷。</td></tr>
+        <tr><td>Python 环境</td><td>能 <code class="inline">import pandas, matplotlib</code>；IDLE 或 Jupyter 都行。</td><td>用机房环境；先跑一遍 <code class="inline">import</code>。</td></tr>
+        <tr><td>中文字体</td><td>Windows 自带 SimHei / 微软雅黑，绘图时设置一次即可。</td><td>图上中文变方框时，回看 9.2.1。</td></tr>
+        <tr><td>Agent（可选）</td><td>能把提示词和报错贴给它的 AI 助手；没有也能上课，Agent 部分看演示。</td><td>课后用任何可用的 AI 助手补做。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note">本页的代码都能直接跑。图是<strong>本机实测</strong>导出的 PNG，不是示意图；数字也是用页面里给出的代码算出来的。你跑出来如果小数位略有差异，先检查是否漏了 <code class="inline">dropna</code> 或 <code class="inline">金额 &gt; 0</code>。</div>
+</section>
+
+<section id="pandas">
+  <div class="sec-head">
+    <div class="sec-num">一</div>
+    <div><h2>Pandas 总复习：把 API 排成一条能用的流水线</h2><p class="sec-sub">读进来 → 看清楚 → 洗干净 → 选出来 → 算出来 → 画出来；每一站只记“最常用的三个动作”</p></div>
+  </div>
+
+  <p>Pandas 的函数很多，但期末真正会反复用的，是同一套顺序。把顺序记牢，具体函数可以查；顺序乱了，就会在“还没清洗完的数据”上算指标，最后图画得再漂亮也是错的。</p>
+
+  <div class="note">这一节是<strong>复习 + 补漏</strong>，不是重新讲第 8 章。重点看三样：① 每一步的输入输出是什么；② 最容易混的九组写法；③ 一张能带进考场的速查表。</div>
+
+  <h3 id="p1">1. 第一站：读进来</h3>
+  <p>数据分析的第一个错误，往往在读文件时就埋下了：日期被读成字符串、数字列里混了“暂无”、表头不在第一行。读的时候多写两个参数，后面能省半小时。</p>
+
+  <div class="demo static">
+    <div class="demo-head"><div class="demo-title">读订单表：把日期列直接解析成日期类型</div><div class="demo-actions"><button class="btn btn-copy">复制代码</button></div></div>
+    <pre>import pandas as pd
+
+df = pd.read_excel("订单.xlsx", parse_dates=["订单日期"])
+print(df.shape)          # (310, 7)
+print(df.dtypes)
+print(df.head(3))</pre>
+  </div>
+
+  <div class="grid2">
+    <div class="cell">
+      <h4>读文件最该记住的参数</h4>
+      <ul class="tight">
+        <li><code class="inline">sheet_name=</code>：Excel 有多张表时指定；不写只读第一张。</li>
+        <li><code class="inline">parse_dates=</code>：把日期列直接转成 datetime，后面才能 <code class="inline">.dt</code>。</li>
+        <li><code class="inline">usecols=</code>：只读需要的列，表很大时明显更快。</li>
+        <li><code class="inline">dtype=</code>：强制某列类型，避免“编号”被读成数字后前导零丢失。</li>
+        <li><code class="inline">encoding="utf-8-sig"</code>：CSV 带 BOM 时中文列名会出现 <code class="inline">\ufeff</code>。</li>
+      </ul>
+    </div>
+    <div class="cell">
+      <h4>写文件最该记住的一条</h4>
+      <p>导出 Excel 时加 <code class="inline">index=False</code>，否则会把行号当成一列写进去：</p>
+      <p><code class="inline">df.to_excel("结果.xlsx", index=False)</code></p>
+      <p>CSV 同理：<code class="inline">df.to_csv("结果.csv", index=False, encoding="utf-8-sig")</code>。中文 Excel 打开不乱码，用 <code class="inline">utf-8-sig</code> 最稳。</p>
+    </div>
+  </div>
+
+  <h3 id="p2">2. 第二站：看清楚</h3>
+  <p>“看清楚”不是随便 <code class="inline">print(df)</code>，而是用五个固定动作回答五个问题：有多大、有哪些列、什么类型、缺不缺、有没有重复。</p>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>问题</th><th>写法</th><th>本数据上的结果 / 看点</th></tr></thead>
+      <tbody>
+        <tr><td>有多大</td><td><code class="inline">df.shape</code></td><td>(310, 7)：310 行、7 列；行数不等于有效订单数。</td></tr>
+        <tr><td>有哪些列、什么类型</td><td><code class="inline">df.info()</code></td><td>看每列非空数量与 dtype；日期列应是 datetime64。</td></tr>
+        <tr><td>数值列大概什么样</td><td><code class="inline">df.describe()</code></td><td>均值、四分位、最大最小；先看最大值是否离谱。</td></tr>
+        <tr><td>缺多少</td><td><code class="inline">df.isnull().sum()</code></td><td>本数据：商品名称 / 单价 / 数量各缺 5 行。</td></tr>
+        <tr><td>有没有重复</td><td><code class="inline">df.duplicated().sum()</code></td><td>按整行判断；按订单编号判断用 <code class="inline">duplicated(subset=["订单编号"])</code>。</td></tr>
+        <tr><td>类别怎么分布</td><td><code class="inline">df["商品名称"].value_counts()</code></td><td>五个商品各多少单；注意默认按数量降序，不是按名称。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="warn"><b>先看再洗，不要先洗再看。</b>没看清字段含义就 <code class="inline">dropna()</code>，很可能把“金额为 0 的赠品单”和“缺失单”一起删掉，后面所有均值都对不上。</div>
+
+  <h3 id="p3">3. 第三站：洗干净</h3>
+  <p>清洗按“缺失 → 重复 → 类型 → 异常值”的顺序做。每一步都问自己：<strong>删掉这几行，理由是什么？</strong>理由要能写进图注或报告，而不是“顺手删了”。</p>
+
+  <h4>3.1 缺失值：先判断，再决定删还是填</h4>
+  <div class="demo static">
+    <div class="demo-head"><div class="demo-title">订单表的清洗：5 行商品信息为空、金额为 0</div><div class="demo-actions"><button class="btn btn-copy">复制代码</button></div></div>
+    <pre>print(df.isnull().sum())
+
+# 这 5 行没有商品、单价、数量，金额也是 0，无法参与商品分析：删除
+clean = df.dropna(subset=["商品名称", "单价", "数量"]).copy()
+clean = clean[clean["金额"] &gt; 0]
+
+print(len(df), len(clean))     # 310 305</pre>
+  </div>
+  <ul class="tight">
+    <li><b>删：</b>缺失比例很低、且这一行本来就不能用（如没有商品名）。用 <code class="inline">dropna(subset=[...])</code>，不要无脑删整表。</li>
+    <li><b>填：</b>数值列填均值/中位数/0，类别列填“未知”。用 <code class="inline">fillna()</code>；填之前想清楚“填 0”会不会把平均值拉低。</li>
+    <li><b>留：</b>缺失本身是信息（如“未填写年龄”可能和消费行为有关），可以新增一列标记 <code class="inline">df["是否缺失"] = df["年龄"].isnull()</code>。</li>
+  </ul>
+
+  <h4>3.2 重复值、类型、文本</h4>
+  <div class="grid3">
+    <div class="cell">
+      <h4>重复</h4>
+      <p><code class="inline">df.drop_duplicates()</code> 按整行去重；按业务主键用 <code class="inline">subset=["订单编号"]</code>。去重前先 <code class="inline">duplicated().sum()</code> 看数量。</p>
+    </div>
+    <div class="cell">
+      <h4>类型</h4>
+      <p>数字被读成字符串：<code class="inline">pd.to_numeric(df["单价"], errors="coerce")</code>；日期：<code class="inline">pd.to_datetime()</code>；整数：<code class="inline">astype(int)</code>（先确认没有缺失）。</p>
+    </div>
+    <div class="cell">
+      <h4>文本</h4>
+      <p>类别对不上，常是空格或全半角：<code class="inline">df["商品名称"].str.strip()</code>；统一替换：<code class="inline">replace({"T 恤":"T恤"})</code>。</p>
+    </div>
+  </div>
+
+  <h4>3.3 异常值：先定义，再处理</h4>
+  <p>异常值不是“最大的一定是错的”。常用两种判断：<b>IQR 法</b>（小于 Q1−1.5×IQR 或大于 Q3+1.5×IQR）和 <b>3σ 法</b>（偏离均值超过 3 个标准差，要求近似正态）。本数据的金额右偏，用 IQR 更稳；而且最大 5,355 元对应 30 件运动服，业务上说得通，<b>不应删</b>。</p>
+  <div class="demo static">
+    <div class="demo-head"><div class="demo-title">IQR 找异常值：只标记，不急着删</div><div class="demo-actions"><button class="btn btn-copy">复制代码</button></div></div>
+    <pre>q1, q3 = clean["金额"].quantile([0.25, 0.75])
+iqr = q3 - q1
+low, high = q1 - 1.5 * iqr, q3 + 1.5 * iqr
+print(q1, q3, low, high)
+
+outliers = clean[(clean["金额"] &lt; low) | (clean["金额"] &gt; high)]
+print(len(outliers))</pre>
+  </div>
+
+  <h3 id="p4">4. 第四站：选出来</h3>
+  <p>选数据只有三类写法：选列、按标签/位置选行、按条件选行。考试最爱考 <code class="inline">loc</code> 与 <code class="inline">iloc</code> 的区别。</p>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>想做什么</th><th>写法</th><th>结果</th></tr></thead>
+      <tbody>
+        <tr><td>选一列</td><td><code class="inline">df["金额"]</code></td><td>Series（一维）</td></tr>
+        <tr><td>选多列</td><td><code class="inline">df[["订单编号", "金额"]]</code></td><td>DataFrame（二维），注意里面是双层方括号</td></tr>
+        <tr><td>按标签选单元格</td><td><code class="inline">df.loc[0, "金额"]</code></td><td>索引值为 0 的那一行；索引不一定是 0,1,2…</td></tr>
+        <tr><td>按位置选单元格</td><td><code class="inline">df.iloc[0, 5]</code></td><td>第 1 行、第 6 列（位置从 0 开始）</td></tr>
+        <tr><td>按条件选行</td><td><code class="inline">df[df["金额"] &gt; 1000]</code></td><td>布尔索引，保留 True 的行</td></tr>
+        <tr><td>多条件</td><td><code class="inline">df[(df["商品名称"] == "围巾") &amp; (df["数量"] &gt;= 20)]</code></td><td>每个条件加括号，用 <code class="inline">&amp;</code> / <code class="inline">|</code>，不能用 and/or</td></tr>
+        <tr><td>按候选值选</td><td><code class="inline">df[df["商品名称"].isin(["围巾", "T恤"])]</code></td><td>等价于多个“或”</td></tr>
+        <tr><td>用 query 写</td><td><code class="inline">df.query("金额 &gt; 1000 and 商品名称 == '围巾'")</code></td><td>可读性好；列名有空格时用反引号</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="warn"><b>loc 的切片包含右端点，iloc 的切片不包含。</b><code class="inline">df.loc[1:3]</code> 是索引 1、2、3；<code class="inline">df.iloc[1:3]</code> 是第 2、3 行（位置 1、2）。考试里这两个经常放在一道题里对比。</div>
+
+  <h3 id="p5">5. 第五站：算出来</h3>
+  <p>明细表到指标表，核心就三件：<b>排序</b>、<b>分组聚合</b>、<b>变形</b>。先把这三件练熟，透视表、分箱、移动平均都是它们的组合。</p>
+
+  <h4>5.1 排序与排名</h4>
+  <div class="demo static">
+    <div class="demo-head"><div class="demo-title">按金额降序，取前 5 单</div><div class="demo-actions"><button class="btn btn-copy">复制代码</button></div></div>
+    <pre>top5 = clean.sort_values("金额", ascending=False).head(5)
+print(top5[["订单编号", "商品名称", "数量", "金额"]])
+
+# 排名：金额最大的 rank 为 1
+clean["金额排名"] = clean["金额"].rank(ascending=False, method="min")</pre>
+  </div>
+  <p class="small"><code class="inline">sort_values</code> 默认升序，降序必须写 <code class="inline">ascending=False</code>；多列排序传列表，如 <code class="inline">["商品名称", "金额"]</code>，并给 <code class="inline">ascending=[True, False]</code>。</p>
+
+  <h4>5.2 groupby：分组的三个层次</h4>
+  <div class="demo static">
+    <div class="demo-head"><div class="demo-title">一份数据，三种粒度：按商品汇总 / 多指标聚合 / 占比</div><div class="demo-actions"><button class="btn btn-copy">复制代码</button></div></div>
+    <pre># ① 一组一列：只要销售额
+by_goods = clean.groupby("商品名称")["金额"].sum()
+
+# ② 一组多列：销售额、订单数、平均单价
+by_goods = clean.groupby("商品名称").agg(
+    金额=("金额", "sum"),
+    订单数=("订单编号", "count"),
+    单价均值=("单价", "mean"),
+).sort_values("金额", ascending=False)
+
+# ③ 占比：先算总额，再除
+by_goods["占比"] = by_goods["金额"] / clean["金额"].sum() * 100
+print(by_goods.round(1))</pre>
+  </div>
+
+  <div class="grid2">
+    <div class="cell">
+      <h4>agg 与 transform 的区别</h4>
+      <p><code class="inline">agg</code> 把每组压成一行（长表变短表）；<code class="inline">transform</code> 保持原行数，把组内结果广播回每一行，常用于“每个商品占本商品总额的比例”或标准化：</p>
+      <p><code class="inline">clean["组内占比"] = clean["金额"] / clean.groupby("商品名称")["金额"].transform("sum")</code></p>
+    </div>
+    <div class="cell">
+      <h4>count 与 size 的区别</h4>
+      <p><code class="inline">count()</code> 只数<b>非空</b>值；<code class="inline">size()</code> 数组内所有行，包括空值。统计订单数时用 <code class="inline">("订单编号", "count")</code> 或 <code class="inline">size()</code> 都可以，但要清楚差别。</p>
+    </div>
+  </div>
+
+  <h4>5.3 透视、分箱、时间与相关</h4>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>任务</th><th>写法</th><th>注意</th></tr></thead>
+      <tbody>
+        <tr><td>二维汇总</td><td><code class="inline">pd.pivot_table(df, values="金额", index="商品名称", columns="星期", aggfunc="sum", margins=True, margins_name="总计")</code></td><td>不写 aggfunc 默认求均值，这是最常考的默认值。</td></tr>
+        <tr><td>分箱</td><td><code class="inline">pd.cut(df["金额"], bins=[0,500,1000,2000,6000], labels=["低","中","高","超高"])</code></td><td>区间默认左开右闭；最低值刚好等于 0 时要加 <code class="inline">include_lowest=True</code>。</td></tr>
+        <tr><td>按分位数分箱</td><td><code class="inline">pd.qcut(df["金额"], 4, labels=["Q1","Q2","Q3","Q4"])</code></td><td>每组样本量尽量相等，适合分布不均的数据。</td></tr>
+        <tr><td>日期取字段</td><td><code class="inline">df["订单日期"].dt.year / .month / .day / .dayofweek</code></td><td><code class="inline">dayofweek</code> 周一为 0；画图前映射成“周一…周日”。</td></tr>
+        <tr><td>按日汇总</td><td><code class="inline">df.set_index("订单日期").resample("D")["金额"].sum()</code></td><td>没有订单的日期会补 0 行，折线不会断。</td></tr>
+        <tr><td>移动平均</td><td><code class="inline">daily.rolling(7).mean()</code></td><td>前 6 个是 NaN，不是 0；画图时自动断开。</td></tr>
+        <tr><td>相关系数</td><td><code class="inline">df["数量"].corr(df["金额"])</code></td><td>只说明线性相关强弱，不说明因果；对异常值敏感。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="p6">6. 第六站：画出来</h3>
+  <p>画图不是“把列丢给 plot”，而是先用一句话说清要回答的问题，再决定图型。下一节 9.1 会展开；这里先记住顺序：<b>问题 → 数据 → 图型 → 标题/坐标轴 → 结论</b>。</p>
+  <div class="key">一张合格的图，离开代码也能读懂：标题说结论，坐标轴带单位，图例能对上颜色，关键点有标注。缺一项，读者就要猜。</div>
+
+  <h3 id="p7">7. 九组最容易混的概念</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>容易混</th><th>区别</th><th>一句话记法</th></tr></thead>
+      <tbody>
+        <tr><td><code class="inline">loc</code> / <code class="inline">iloc</code></td><td>loc 按索引标签，iloc 按位置；loc 切片含右端，iloc 不含。</td><td>“标签 loc，位置 iloc”</td></tr>
+        <tr><td><code class="inline">df["金额"]</code> / <code class="inline">df[["金额"]]</code></td><td>前者 Series，后者 DataFrame。</td><td>双层括号保住二维</td></tr>
+        <tr><td><code class="inline">=</code> / <code class="inline">==</code></td><td>= 赋值，== 判断相等；筛选里只能用 ==。</td><td>筛选看等号是两个</td></tr>
+        <tr><td><code class="inline">and</code> / <code class="inline">&amp;</code></td><td>and 只能接单个布尔值；Series 要用 &amp; / |，且每个条件加括号。</td><td>数组逻辑用位运算符</td></tr>
+        <tr><td><code class="inline">axis=0</code> / <code class="inline">axis=1</code></td><td>0 沿行方向（删行、按列算），1 沿列方向（删列、按行算）。</td><td>0 是往下，1 是往右</td></tr>
+        <tr><td><code class="inline">count()</code> / <code class="inline">size()</code></td><td>count 数非空，size 数所有行。</td><td>count 跳过 NaN</td></tr>
+        <tr><td>布尔均值 / 布尔求和</td><td>True 当 1：mean 得比例，sum 得个数。</td><td>比例用 mean，个数用 sum</td></tr>
+        <tr><td><code class="inline">inplace=True</code> / 重新赋值</td><td>inplace 原地改、返回 None；链式写法容易出错。</td><td>初学一律重新赋值</td></tr>
+        <tr><td>视图 / 副本</td><td>切片可能返回视图，改它不一定改原表，还会报 SettingWithCopyWarning。</td><td>要改就 <code class="inline">.copy()</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="p8">8. 一页速查表</h3>
+  <p class="small">建议把这一页单独存下来。考试时先想“我在哪一步”，再往下找写法。</p>
+  <div class="tbl-wrap">
+    <table class="cheat">
+      <thead><tr><th>任务</th><th>写法</th><th>备注</th></tr></thead>
+      <tbody>
+        <tr class="grp"><td colspan="3">读 / 写</td></tr>
+        <tr><td>读 Excel</td><td><code>pd.read_excel("订单.xlsx", parse_dates=["订单日期"])</code></td><td>多表加 sheet_name</td></tr>
+        <tr><td>读 CSV</td><td><code>pd.read_csv("x.csv", encoding="utf-8-sig")</code></td><td>中文防乱码</td></tr>
+        <tr><td>导出</td><td><code>df.to_excel("out.xlsx", index=False)</code></td><td>不要行号</td></tr>
+        <tr class="grp"><td colspan="3">看</td></tr>
+        <tr><td>形状</td><td><code>df.shape</code></td><td>(行, 列)</td></tr>
+        <tr><td>结构</td><td><code>df.info()</code></td><td>类型 + 非空数</td></tr>
+        <tr><td>描述</td><td><code>df.describe()</code></td><td>数值列统计</td></tr>
+        <tr><td>缺失</td><td><code>df.isnull().sum()</code></td><td>按列计数</td></tr>
+        <tr><td>频数</td><td><code>df["商品名称"].value_counts()</code></td><td>默认降序</td></tr>
+        <tr class="grp"><td colspan="3">洗</td></tr>
+        <tr><td>删缺失</td><td><code>df.dropna(subset=["金额"])</code></td><td>只删关键列为空的行</td></tr>
+        <tr><td>填缺失</td><td><code>df.fillna({"数量": 0})</code></td><td>按列填不同值</td></tr>
+        <tr><td>去重</td><td><code>df.drop_duplicates(subset=["订单编号"])</code></td><td>按业务主键</td></tr>
+        <tr><td>转日期</td><td><code>pd.to_datetime(df["订单日期"])</code></td><td>之后可用 .dt</td></tr>
+        <tr class="grp"><td colspan="3">选</td></tr>
+        <tr><td>多列</td><td><code>df[["订单编号", "金额"]]</code></td><td>双层括号</td></tr>
+        <tr><td>条件</td><td><code>df[df["金额"] &gt; 1000]</code></td><td>布尔索引</td></tr>
+        <tr><td>多条件</td><td><code>df[(df["商品名称"] == "围巾") &amp; (df["数量"] &gt;= 20)]</code></td><td>括号 + &amp;</td></tr>
+        <tr><td>标签</td><td><code>df.loc[0, "金额"]</code></td><td>按索引名</td></tr>
+        <tr><td>位置</td><td><code>df.iloc[0, 5]</code></td><td>从 0 开始</td></tr>
+        <tr class="grp"><td colspan="3">算</td></tr>
+        <tr><td>排序</td><td><code>df.sort_values("金额", ascending=False)</code></td><td>默认升序</td></tr>
+        <tr><td>分组求和</td><td><code>df.groupby("商品名称")["金额"].sum()</code></td><td>返回 Series</td></tr>
+        <tr><td>多指标</td><td><code>df.groupby("商品名称").agg(金额=("金额","sum"), 单量=("订单编号","count"))</code></td><td>命名聚合</td></tr>
+        <tr><td>透视</td><td><code>pd.pivot_table(df, values="金额", index="商品名称", aggfunc="sum")</code></td><td>默认 mean</td></tr>
+        <tr><td>分箱</td><td><code>pd.cut(df["金额"], bins=[0,500,1000,2000,6000])</code></td><td>左开右闭</td></tr>
+        <tr><td>按日</td><td><code>df.set_index("订单日期").resample("D")["金额"].sum()</code></td><td>补全日期</td></tr>
+        <tr><td>移动平均</td><td><code>daily.rolling(7).mean()</code></td><td>前 6 个 NaN</td></tr>
+        <tr><td>相关</td><td><code>df["数量"].corr(df["金额"])</code></td><td>不是因果</td></tr>
+        <tr class="grp"><td colspan="3">画</td></tr>
+        <tr><td>折线</td><td><code>daily.plot()</code></td><td>索引做 x 轴</td></tr>
+        <tr><td>柱 / 横条</td><td><code>prod.plot.bar()</code> / <code>prod.plot.barh()</code></td><td>类别多时横条</td></tr>
+        <tr><td>直方</td><td><code>df["金额"].plot.hist(bins=20)</code></td><td>看分布</td></tr>
+        <tr><td>散点</td><td><code>df.plot.scatter(x="数量", y="金额")</code></td><td>看关系</td></tr>
+        <tr><td>保存</td><td><code>plt.savefig("fig.png", dpi=160, bbox_inches="tight")</code></td><td>必须在 show 前</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="p9">9. 先自测六题，再往下看</h3>
+  <p class="small">不用写代码，口头回答即可。答不上来的，回到对应小节。</p>
+  <div class="grid2">
+    <div class="cell"><h4>①</h4><p><code class="inline">df.loc[1:3]</code> 和 <code class="inline">df.iloc[1:3]</code> 各取几行？</p></div>
+    <div class="cell"><h4>②</h4><p>为什么 <code class="inline">groupby(...)["金额"].sum()</code> 返回 Series，而 <code class="inline">groupby(...)[["金额"]].sum()</code> 返回 DataFrame？</p></div>
+    <div class="cell"><h4>③</h4><p>一笔订单金额 0 元、商品名为空，能不能直接 <code class="inline">fillna(0)</code> 后参与商品分析？</p></div>
+    <div class="cell"><h4>④</h4><p><code class="inline">rolling(7).mean()</code> 的前 6 个值为什么是 NaN？画图时会怎样？</p></div>
+    <div class="cell"><h4>⑤</h4><p>要比较“哪个商品卖得多”和“哪个商品单价高”，分别该用 sum 还是 mean？</p></div>
+    <div class="cell"><h4>⑥</h4><p><code class="inline">pivot_table</code> 不写 <code class="inline">aggfunc</code> 时，默认算什么？</p></div>
+  </div>
+
+  <details class="qa"><summary>看答案</summary>
+    <p>① loc 取索引 1、2、3 三行（含右端），iloc 取位置 1、2 两行（不含右端）。</p>
+    <p>② 单层方括号选一列得到 Series；双层方括号选的是“一列组成的表”，得到 DataFrame。</p>
+    <p>③ 不能。商品名为空说明这笔单无法归到任何商品，填 0 只会制造一个“无名商品”类别，应先删或单独标记。</p>
+    <p>④ 7 天窗口在第 7 天才有完整 7 个值；前 6 天凑不满，结果是 NaN。画折线时默认断开，不显示前 6 个点。</p>
+    <p>⑤ “卖得多”看总量 sum（或数量 sum）；“单价高”看单价 mean。两者不能混着比较。</p>
+    <p>⑥ 默认 <code class="inline">aggfunc="mean"</code>，不是 sum。</p>
+  </details>
+</section>
+
+<section id="c4">
+  <div class="sec-head">
+    <div class="sec-num">二</div>
+    <div><h2>图表类型与图表构成（9.1）</h2><p class="sec-sub">先决定画什么图，再决定怎么画：七类常用图 + figure/axes + 画图四步 + 选型工具</p></div>
+  </div>
+<p>数据清洗完、指标算完，最后一步是把结论<strong>画出来</strong>——因为人眼对长度、位置、趋势的敏感度远高于数字表格。课件 9.1 先解决两个问题：<strong>有哪些图</strong>、<strong>一张图由哪些元素组成</strong>。</p><div class="note">本模块所有图都由本机 matplotlib 3.10.9 实跑生成，<b>图号 9-5 起</b>；代码在页面里都能直接抄进 Jupyter 运行（数据用下载区的 产量.csv / 订单_new.xlsx）。</div><h3 id="c4-1">9.1.1 七类常用图表与适用场景</h3><div class="tbl-wrap"><table class="mini"><thead><tr><th>图表</th><th>看什么</th><th>常用写法</th><th>典型例子</th></tr></thead><tbody><tr><td>折线图 line</td><td>趋势、随时间变化</td><td><code class='inline'>plt.plot(x, y)</code> / <code class='inline'>df.plot()</code></td><td>各组各季度产量变化</td></tr><tr><td>柱形图 bar</td><td>类别之间比大小</td><td><code class='inline'>plt.bar(x, h)</code> / <code class='inline'>df.plot.bar()</code></td><td>B 组各季度产量对比</td></tr><tr><td>条形图 barh</td><td>排名、类别名长</td><td><code class='inline'>plt.barh(y, w)</code> / <code class='inline'>df.plot(kind='barh')</code></td><td>各商品订购总数量排名</td></tr><tr><td>饼图 pie</td><td>部分占整体的比例</td><td><code class='inline'>plt.pie(v, labels=...)</code> / <code class='inline'>df.plot.pie()</code></td><td>各组总产量占比</td></tr><tr><td>散点图 scatter</td><td>两个变量的关系</td><td><code class='inline'>plt.scatter(x, y)</code> / <code class='inline'>df.plot.scatter()</code></td><td>T恤与运动服每日数量关系</td></tr><tr><td>直方图 hist</td><td>一个变量的分布</td><td><code class='inline'>plt.hist(data, bins=...)</code> / <code class='inline'>df.plot.hist()</code></td><td>学生成绩各分数段人数</td></tr><tr><td>箱线图 box</td><td>分布 + 离群点</td><td><code class='inline'>plt.boxplot()</code> / <code class='inline'>df.plot.box()</code></td><td>各商品订单金额分布</td></tr></tbody></table></div><div class="key"><strong>一句话记住</strong>：选图先问「我想让别人看到什么」：趋势→折线，比大小→柱形/条形，占比→饼图，关系→散点，分布→直方/箱线。</div><h3 id="c4-2">9.1.2 一张图由什么组成：figure 与 axes</h3><p>Matplotlib 把「整张画布」叫 <code class="inline">figure</code>，把画布里的「坐标系」叫 <code class="inline">axes</code>——标题、坐标轴、刻度、图例、网格、数据都是 axes 里的元素。用 <code class="inline">plt</code> 的快捷写法时，这些对象是隐式创建的；需要同一张画布放多个子图时，就用 <code class="inline">fig, ax = plt.subplots(...)</code> 显式拿到它们。</p><div class="figsvg">
+  <svg viewBox="0 0 900 330" width="900" height="330" role="img" aria-label="一张图表的构成：Figure 画布、Axes 坐标区、标题、坐标轴标签、图例、网格与数据">
+    <text x="450" y="24" text-anchor="middle" font-size="16" font-weight="700" fill="#1f3864">一张图的构成：figure（画布）里放 axes（坐标系）</text>
+
+    <rect x="20" y="40" width="650" height="250" rx="10" fill="#fbf8f1" stroke="#8a8577" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <text x="36" y="62" font-size="12.5" fill="#8a8577">figure（整张画布）</text>
+
+    <rect x="120" y="72" width="500" height="196" rx="8" fill="#ffffff" stroke="#306998" stroke-width="1.5"/>
+    <text x="132" y="92" font-size="12" fill="#306998">axes（坐标系，真正画图的地方）</text>
+
+    <line x1="150" y1="240" x2="590" y2="240" stroke="#2b2820" stroke-width="1.4"/>
+    <line x1="150" y1="240" x2="150" y2="104" stroke="#2b2820" stroke-width="1.4"/>
+    <text x="370" y="258" text-anchor="middle" font-size="11.5" fill="#2b2820">季度（x 轴标签 xlabel）</text>
+    <text x="118" y="176" text-anchor="middle" font-size="11.5" fill="#2b2820" transform="rotate(-90 118 176)">产量（y 轴标签 ylabel）</text>
+
+    <text x="370" y="108" text-anchor="middle" font-size="13.5" font-weight="700" fill="#8c2f28">标题 title</text>
+
+    <g fill="#dfe9f2" stroke="#8aa8c4" stroke-width="1">
+      <rect x="170" y="196" width="70" height="44"/>
+      <rect x="270" y="168" width="70" height="72"/>
+      <rect x="370" y="184" width="70" height="56"/>
+      <rect x="470" y="148" width="70" height="92"/>
+    </g>
+    <g font-size="10.5" fill="#2b2820" text-anchor="middle">
+      <text x="205" y="255">一季度</text>
+      <text x="305" y="255">二季度</text>
+      <text x="405" y="255">三季度</text>
+      <text x="505" y="255">四季度</text>
+    </g>
+    <polyline points="205,196 305,168 405,184 505,148" fill="none" stroke="#b3392f" stroke-width="2"/>
+    <g fill="#b3392f">
+      <circle cx="205" cy="196" r="3.2"/><circle cx="305" cy="168" r="3.2"/>
+      <circle cx="405" cy="184" r="3.2"/><circle cx="505" cy="148" r="3.2"/>
+    </g>
+
+    <g stroke="#cfd8dc" stroke-width="0.8" stroke-dasharray="3 3">
+      <line x1="150" y1="212" x2="590" y2="212"/><line x1="150" y1="180" x2="590" y2="180"/><line x1="150" y1="148" x2="590" y2="148"/>
+    </g>
+    <text x="596" y="146" font-size="10.5" fill="#8a8577">网格 grid</text>
+
+    <rect x="700" y="72" width="176" height="196" rx="8" fill="#f4f8fc" stroke="#8aa8c4" stroke-width="1.2"/>
+    <text x="788" y="94" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1f3864">其它常见元素</text>
+    <g font-size="11.5" fill="#2b2820">
+      <text x="716" y="118">· 图例 legend</text>
+      <text x="716" y="142">· 数据标签 text</text>
+      <text x="716" y="166">· 刻度 ticks</text>
+      <text x="716" y="190">· 线型 / 颜色 / marker</text>
+      <text x="716" y="214">· 注释 annotate</text>
+      <text x="716" y="238">· 子图 subplot</text>
+    </g>
+  </svg>
+</div><p class="pipe-tip">图 9-5　图表构成示意：figure（画布）→ axes（坐标系）→ 标题 / 坐标轴标签 / 刻度 / 数据 / 图例 / 网格。</p><div class="tbl-wrap"><table class="mini"><thead><tr><th>元素</th><th>作用</th><th>常用设置</th></tr></thead><tbody><tr><td>title 标题</td><td>一句话说清这张图在讲什么</td><td><code class='inline'>plt.title('…')</code> / <code class='inline'>ax.set_title('…')</code></td></tr><tr><td>xlabel / ylabel</td><td>坐标轴代表什么、单位是什么</td><td><code class='inline'>plt.xlabel('季度')</code>、<code class='inline'>plt.ylabel('产量（万吨）')</code></td></tr><tr><td>xticks / yticks</td><td>刻度位置与标签、旋转角度</td><td><code class='inline'>plt.xticks(rotation=20)</code></td></tr><tr><td>legend 图例</td><td>多系列时说明每条线/每种颜色</td><td><code class='inline'>plt.legend(df.columns)</code> / <code class='inline'>ax.legend(ncol=2)</code></td></tr><tr><td>grid 网格</td><td>辅助读数，不宜过密</td><td><code class='inline'>plt.grid()</code> / <code class='inline'>plt.grid(alpha=.3)</code></td></tr><tr><td>text / annotate</td><td>数据标签、极值标注、注释</td><td><code class='inline'>plt.text(x, y, '文本')</code></td></tr></tbody></table></div><h3 id="c4-3">9.1.3 画图四步：先有数据，再选图，最后调样式</h3><div class="step-grid grid2"><div class="step-card"><div class="sc-no">①</div><div class="sc-title">准备数据</div><div class="sc-desc">把要画的数据整理成「一列 x、一列/多列 y」；多系列时列名就是图例。数据清洗、聚合在图之前完成。</div></div><div class="step-card"><div class="sc-no">②</div><div class="sc-title">选图并创建画布</div><div class="sc-desc">先判断是趋势/对比/占比/关系/分布，再选 plot / bar / pie / scatter / hist / box；单图直接 <code class="inline">plt.figure()</code>，多子图用 <code class="inline">plt.subplots()</code>。</div></div><div class="step-card"><div class="sc-no">③</div><div class="sc-title">画图并设样式</div><div class="sc-desc">画数据 → 标题、坐标轴标签、图例、网格、数据标签；中文字体与负号要提前设好。</div></div><div class="step-card"><div class="sc-no">④</div><div class="sc-title">保存或显示</div><div class="sc-desc">脚本里用 <code class="inline">plt.savefig('图.png', dpi=150, bbox_inches='tight')</code> 保存；交互式环境用 <code class="inline">plt.show()</code>。保存要写在 show 之前。</div></div></div><h3 id="c4-4">9.1.4 小工具：图表选型器</h3><div class="inter"><h4>演示三：我该画哪种图？</h4><p>先选「我要表达什么」，再点按钮，看看推荐图型、写法和最容易出错的点。课堂上可以让学生先猜再点。</p><div class="inter-row"><label>我要表达：<select id="chart-task"><option value="0" selected>趋势：随时间怎么变</option><option value="1">比大小：哪个更高</option><option value="2">排名：谁最多谁最少（类别多、名字长）</option><option value="3">占比：各部分占整体多少</option><option value="4">关系：两个数值变量有没有关系</option><option value="5">分布：数据集中在哪、偏不偏</option><option value="6">分布 + 离群点：几组数据一起比</option></select></label><button class="inter-btn" id="chart-btn">推荐图型</button></div><pre class="inter-out" id="chart-out">选一个目标，点「推荐图型」。</pre></div><h3 id="c4-5">9.1.5 动手：先把要画的数据读进来</h3><div class="demo" data-demo="v9-data">
+    <div class="demo-head">
+      <span class="demo-title">读入产量数据，先看清数据长什么样（画图前必做）</span>
+      <div class="demo-actions"><button class="btn btn-run" type="button">▶ 运行</button><button class="btn btn-copy" type="button">复制代码</button></div>
+    </div>
+    <pre class="code">import pandas as pd
+from io import StringIO
+
+csv = """季度,A组,B组,C组
+一季度,72,60,82
+二季度,65,70,75
+三季度,73,62,80
+四季度,60,75,68"""
+df = pd.read_csv(StringIO(csv), index_col=0)
+print(df)
+print('shape:', df.shape)
+print('总产量:', df.sum(axis=0).to_dict())
+</pre>
+    <div class="demo-out"><div class="out-label">运行结果</div><pre class="out">
+     A组  B组  C组
+季度             
+一季度  72  60  82
+二季度  65  70  75
+三季度  73  62  80
+四季度  60  75  68
+shape: (4, 3)
+总产量: {'A组': 270, 'B组': 267, 'C组': 305}
+</pre></div>
+  </div><div class="sumline">✅ <b>本节小结</b>：画图之前先看数据形状与列名；<b>索引就是 x 轴</b>，列就是系列（图例），这是后面所有图的共同前提。</div>
+</section>
+<section id="c5">
+  <div class="sec-head">
+    <div class="sec-num">三</div>
+    <div><h2>Matplotlib 基础（9.2）</h2><p class="sec-sub">六类图一个个写：中文字体、plot / bar / barh / pie / scatter / hist、标题图例网格与数据标签</p></div>
+  </div>
+<p>Matplotlib 是 Python 最主流的绘图库，<code class="inline">pyplot</code> 提供了接近 MATLAB 的快捷接口。课件 9.2 用 6 个例子把最常用的六类图讲完；这里每个例子都是<strong>可抄的代码 + 本机实图</strong>。图的默认收起：先读代码，点右上角「▶ 运行看结果」再展开本机实测图，课堂上让学生先猜会画成什么样。</p><h3 id="c5-1">9.2.1 先解决中文：字体与负号</h3><div class="demo static">
+    <div class="demo-head"><span class="demo-title">导入与全局设置（每个绘图脚本都建议加上）</span></div>
+    <pre class="code">import matplotlib.pyplot as plt
+
+plt.rcParams['font.sans-serif'] = ['SimHei']   # Windows 黑体；macOS 可换 'Arial Unicode MS'
+plt.rcParams['axes.unicode_minus'] = False       # 负号能正常显示
+
+print('设置完成')</pre>
+  </div><div class="demo" data-demo="v9-font">
+    <div class="demo-head">
+      <span class="demo-title">检查中文字体与负号设置是否生效</span>
+      <div class="demo-actions"><button class="btn btn-run" type="button">▶ 运行</button><button class="btn btn-copy" type="button">复制代码</button></div>
+    </div>
+    <pre class="code">import matplotlib
+import matplotlib.pyplot as plt
+
+print('当前后端:', matplotlib.get_backend())
+plt.rcParams['font.sans-serif'] = ['SimHei']
+plt.rcParams['axes.unicode_minus'] = False
+print('中文字体:', plt.rcParams['font.sans-serif'])
+print('负号正常显示:', plt.rcParams['axes.unicode_minus'])
+print('中文标题示例:', '产量（万吨）')
+</pre>
+    <div class="demo-out"><div class="out-label">运行结果</div><pre class="out">
+当前后端: tkagg
+中文字体: ['SimHei']
+负号正常显示: False
+中文标题示例: 产量（万吨）
+</pre></div>
+  </div><div class="note">如果图上中文变成方框：Windows 装 SimHei / 微软雅黑并在 <code class="inline">font.sans-serif</code> 里写对名字；负号变方块就把 <code class="inline">axes.unicode_minus</code> 设为 False。</div><h3 id="c5-2">9.2.2 折线图：plot</h3><p><b>例 9-1</b> 单系列：B 组四个季度的产量。x 用索引（季度），y 用一列数据。</p><div class="demo static">
+    <div class="demo-head"><span class="demo-title">例 9-1　单系列折线图</span><div class="demo-actions"><button class="btn btn-run btn-fig" type="button">▶ 运行看结果</button><button class="btn btn-copy" type="button">复制代码</button></div></div><pre class="code">import pandas as pd
+import matplotlib.pyplot as plt
+
+plt.rcParams['font.sans-serif'] = ['SimHei']
+plt.rcParams['axes.unicode_minus'] = False
+
+df = pd.read_csv('产量.csv', index_col=0, encoding='gbk')
+x = df.index            # 索引作为 x 轴
+y = df['B组'].values    # 一列数据作为 y 轴
+
+plt.figure()            # 创建画布
+plt.plot(x, y, marker='o')
+plt.title('B组各季度产量')
+plt.ylabel('产量（万吨）')
+plt.xlabel('季度')
+plt.grid(alpha=0.3)
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson10/figs/fig_vis_line_b.png" alt="图 9-6　例 9-1 实跑结果：B 组各季度产量折线图" loading="eager" decoding="async"><figcaption>图 9-6　例 9-1 实跑结果：B 组各季度产量折线图</figcaption></figure></div></div><p><b>例 9-2</b> 多系列：三组一起画，用列名做图例。</p><div class="demo static">
+    <div class="demo-head"><span class="demo-title">例 9-2　多系列折线图 + 图例</span><div class="demo-actions"><button class="btn btn-run btn-fig" type="button">▶ 运行看结果</button><button class="btn btn-copy" type="button">复制代码</button></div></div><pre class="code">import pandas as pd
+import matplotlib.pyplot as plt
+
+plt.rcParams['font.sans-serif'] = ['SimHei']
+df = pd.read_csv('产量.csv', index_col=0, encoding='gbk')
+
+plt.figure()
+for col in df.columns:
+    plt.plot(df.index, df[col], marker='o', label=col)
+plt.legend()                          # 显示图例
+plt.title('三个组各季度产量比较图')
+plt.ylabel('产量（万吨）')
+plt.grid(alpha=0.3)
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson10/figs/fig_vis_line3.png" alt="图 9-7　例 9-2 实跑结果：三组产量对比折线图（带图例）" loading="eager" decoding="async"><figcaption>图 9-7　例 9-2 实跑结果：三组产量对比折线图（带图例）</figcaption></figure></div></div><div class="demo" data-demo="v9-line-data">
+    <div class="demo-head">
+      <span class="demo-title">先算清楚要画的值：B 组最高/最低在哪</span>
+      <div class="demo-actions"><button class="btn btn-run" type="button">▶ 运行</button><button class="btn btn-copy" type="button">复制代码</button></div>
+    </div>
+    <pre class="code">import pandas as pd
+from io import StringIO
+
+csv = """季度,A组,B组,C组
+一季度,72,60,82
+二季度,65,70,75
+三季度,73,62,80
+四季度,60,75,68"""
+df = pd.read_csv(StringIO(csv), index_col=0)
+b = df['B组']
+print('B组各季度:', b.tolist())
+print('合计:', b.sum())
+print('最高:', b.max(), '→', b.idxmax())
+print('最低:', b.min(), '→', b.idxmin())
+</pre>
+    <div class="demo-out"><div class="out-label">运行结果</div><pre class="out">
+B组各季度: [60, 70, 62, 75]
+合计: 267
+最高: 75 → 四季度
+最低: 60 → 一季度
+</pre></div>
+  </div><h3 id="c5-3">9.2.3 柱形图与条形图：bar / barh</h3><div class="demo static">
+    <div class="demo-head"><span class="demo-title">例 9-3　柱形图 + 条形图（双子图，带数据标签）</span><div class="demo-actions"><button class="btn btn-run btn-fig" type="button">▶ 运行看结果</button><button class="btn btn-copy" type="button">复制代码</button></div></div><pre class="code">import pandas as pd
+import matplotlib.pyplot as plt
+
+plt.rcParams['font.sans-serif'] = ['SimHei']
+df = pd.read_csv('产量.csv', index_col=0, encoding='gbk')
+data = df['B组']
+
+fig = plt.figure(figsize=(9, 4))
+ax1 = fig.add_subplot(1, 2, 1)        # 第 1 个子图：柱形图
+ax1.bar(data.index, data.values)
+ax1.set_title('柱形图：B组各季度产量')
+ax1.set_ylabel('产量（万吨）')
+for x, h in zip(data.index, data.values):
+    ax1.text(x, h, h, ha='center', va='bottom')
+
+ax2 = fig.add_subplot(1, 2, 2)        # 第 2 个子图：条形图
+ax2.barh(data.index, data.values)
+ax2.set_title('条形图：B组各季度产量')
+ax2.set_xlabel('产量（万吨）')
+for y, w in zip(data.index, data.values):
+    ax2.text(w, y, w, va='center')
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson10/figs/fig_vis_bar.png" alt="图 9-8　例 9-3 实跑结果：同一组数据的柱形图（左）与条形图（右）" loading="eager" decoding="async"><figcaption>图 9-8　例 9-3 实跑结果：同一组数据的柱形图（左）与条形图（右）</figcaption></figure></div></div><div class="demo" data-demo="v9-bar-data">
+    <div class="demo-head">
+      <span class="demo-title">画柱形前先准备：每根柱的高度与合计</span>
+      <div class="demo-actions"><button class="btn btn-run" type="button">▶ 运行</button><button class="btn btn-copy" type="button">复制代码</button></div>
+    </div>
+    <pre class="code">import pandas as pd
+from io import StringIO
+
+csv = """季度,A组,B组,C组
+一季度,72,60,82
+二季度,65,70,75
+三季度,73,62,80
+四季度,60,75,68"""
+df = pd.read_csv(StringIO(csv), index_col=0)
+for q, h in df['B组'].items():
+    print(q, ':', h, '万吨')
+print('合计:', df['B组'].sum())
+</pre>
+    <div class="demo-out"><div class="out-label">运行结果</div><pre class="out">
+一季度 : 60 万吨
+二季度 : 70 万吨
+三季度 : 62 万吨
+四季度 : 75 万吨
+合计: 267
+</pre></div>
+  </div><h3 id="c5-4">9.2.4 饼图：pie</h3><div class="demo static">
+    <div class="demo-head"><span class="demo-title">例 9-4　各组总产量占比（explode 突出第三块）</span><div class="demo-actions"><button class="btn btn-run btn-fig" type="button">▶ 运行看结果</button><button class="btn btn-copy" type="button">复制代码</button></div></div><pre class="code">import pandas as pd
+import matplotlib.pyplot as plt
+
+plt.rcParams['font.sans-serif'] = ['SimHei']
+df = pd.read_csv('产量.csv', index_col=0, encoding='gbk')
+data = df.sum(axis=0)                 # 每组四个季度合计
+
+plt.figure()
+plt.pie(data, explode=(0, 0, 0.075), labels=data.index, autopct='%0.0f%%')
+plt.title('各组总产量比例图', fontdict={'fontsize': 16, 'color': 'red'})
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson10/figs/fig_vis_pie.png" alt="图 9-9　例 9-4 实跑结果：三组总产量占比饼图" loading="eager" decoding="async"><figcaption>图 9-9　例 9-4 实跑结果：三组总产量占比饼图</figcaption></figure></div></div><div class="demo" data-demo="v9-pie-data">
+    <div class="demo-head">
+      <span class="demo-title">饼图前先把「合计」和「百分比」算清楚</span>
+      <div class="demo-actions"><button class="btn btn-run" type="button">▶ 运行</button><button class="btn btn-copy" type="button">复制代码</button></div>
+    </div>
+    <pre class="code">import pandas as pd
+from io import StringIO
+
+csv = """季度,A组,B组,C组
+一季度,72,60,82
+二季度,65,70,75
+三季度,73,62,80
+四季度,60,75,68"""
+df = pd.read_csv(StringIO(csv), index_col=0)
+tot = df.sum(axis=0)
+print('各组总产量:', tot.to_dict())
+print('全部合计:', tot.sum())
+for k, v in tot.items():
+    print(k, ':', v, '(', round(v / tot.sum() * 100, 1), '%)')
+</pre>
+    <div class="demo-out"><div class="out-label">运行结果</div><pre class="out">
+各组总产量: {'A组': 270, 'B组': 267, 'C组': 305}
+全部合计: 842
+A组 : 270 ( 32.1 %)
+B组 : 267 ( 31.7 %)
+C组 : 305 ( 36.2 %)
+</pre></div>
+  </div><div class="note">饼图只适合「部分占整体」且类别 ≤6；各类别必须互斥、合计为整体，数值不能为负。<b>别用饼图比趋势</b>。</div><h3 id="c5-5">9.2.5 散点图：scatter</h3><div class="demo static">
+    <div class="demo-head"><span class="demo-title">例 9-5　学生成绩散点图（网格 + 定制刻度 + 最小值标注）</span><div class="demo-actions"><button class="btn btn-run btn-fig" type="button">▶ 运行看结果</button><button class="btn btn-copy" type="button">复制代码</button></div></div><pre class="code">import numpy as np
+import matplotlib.pyplot as plt
+
+plt.rcParams['font.sans-serif'] = ['SimHei']
+data = np.array([70, 80, 85, 68, 84, 85, 76, 92, 87, 72,
+                 52, 79, 73, 84, 80, 79, 67, 90, 78, 77])
+
+plt.figure()
+plt.scatter(range(1, data.size + 1), data)
+plt.title('学生成绩分布图')
+plt.xlabel('学生')
+plt.ylabel('成绩')
+plt.grid(alpha=0.4)
+plt.xticks(range(1, data.size + 1))
+min_y = np.min(data)
+pos_x = np.argmin(data)
+plt.text(pos_x + 1, min_y, str(min_y) + '（最低）', color='red')
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson10/figs/fig_vis_scatter.png" alt="图 9-10　例 9-5 实跑结果：学生成绩散点图（红字标出最低分）" loading="eager" decoding="async"><figcaption>图 9-10　例 9-5 实跑结果：学生成绩散点图（红字标出最低分）</figcaption></figure></div></div><div class="demo" data-demo="v9-scatter-data">
+    <div class="demo-head">
+      <span class="demo-title">画散点前先看：最低分、最高分、平均分</span>
+      <div class="demo-actions"><button class="btn btn-run" type="button">▶ 运行</button><button class="btn btn-copy" type="button">复制代码</button></div>
+    </div>
+    <pre class="code">import numpy as np
+
+data = np.array([70, 80, 85, 68, 84, 85, 76, 92, 87, 72,
+                 52, 79, 73, 84, 80, 79, 67, 90, 78, 77])
+print('人数:', data.size)
+print('最低:', data.min(), '在第', int(data.argmin()) + 1, '个')
+print('最高:', data.max(), '在第', int(data.argmax()) + 1, '个')
+print('平均:', round(float(data.mean()), 2))
+</pre>
+    <div class="demo-out"><div class="out-label">运行结果</div><pre class="out">
+人数: 20
+最低: 52 在第 11 个
+最高: 92 在第 8 个
+平均: 77.9
+</pre></div>
+  </div><h3 id="c5-6">9.2.6 直方图：hist</h3><div class="demo static">
+    <div class="demo-head"><span class="demo-title">例 9-6　各分数段人数直方图（组距 bins + 人数标签）</span><div class="demo-actions"><button class="btn btn-run btn-fig" type="button">▶ 运行看结果</button><button class="btn btn-copy" type="button">复制代码</button></div></div><pre class="code">import numpy as np
+import matplotlib.pyplot as plt
+
+plt.rcParams['font.sans-serif'] = ['SimHei']
+data = np.array([70, 80, 85, 68, 84, 85, 76, 92, 87, 72,
+                 52, 79, 73, 84, 80, 79, 67, 90, 78, 77])
+bins = [50, 60, 70, 80, 90, 100]
+
+plt.figure()
+nums, bins_, _ = plt.hist(data, bins=bins, facecolor='g', alpha=0.65)
+plt.title('各分数段的人数统计图')
+plt.ylabel('人数')
+for i, n in enumerate(nums):
+    plt.text(bins[i], n, int(n))
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson10/figs/fig_vis_hist.png" alt="图 9-11　例 9-6 实跑结果：成绩直方图（每段人数标在柱顶）" loading="eager" decoding="async"><figcaption>图 9-11　例 9-6 实跑结果：成绩直方图（每段人数标在柱顶）</figcaption></figure></div></div><div class="demo" data-demo="v9-hist-data">
+    <div class="demo-head">
+      <span class="demo-title">先算每个分数段有几个人（直方图的数）</span>
+      <div class="demo-actions"><button class="btn btn-run" type="button">▶ 运行</button><button class="btn btn-copy" type="button">复制代码</button></div>
+    </div>
+    <pre class="code">import numpy as np
+
+data = np.array([70, 80, 85, 68, 84, 85, 76, 92, 87, 72,
+                 52, 79, 73, 84, 80, 79, 67, 90, 78, 77])
+nums, edges = np.histogram(data, bins=[50, 60, 70, 80, 90, 100])
+for i, n in enumerate(nums):
+    print('[' + str(edges[i]) + ', ' + str(edges[i+1]) + '):', n, '人')
+print('合计:', nums.sum())
+</pre>
+    <div class="demo-out"><div class="out-label">运行结果</div><pre class="out">
+[50, 60): 1 人
+[60, 70): 2 人
+[70, 80): 8 人
+[80, 90): 7 人
+[90, 100): 2 人
+合计: 20
+</pre></div>
+  </div><h3 id="c5-7">9.2.7 保存与显示：savefig 与 show</h3><div class="demo static">
+    <div class="demo-head"><span class="demo-title">保存图片的常用参数</span></div>
+    <pre class="code">plt.savefig('成绩_直方图.png', dpi=150, bbox_inches='tight')  # 保存
+plt.show()                                                # 交互环境里显示</pre>
+  </div><div class="note">脚本里 <code class="inline">plt.show()</code> 会阻塞或弹窗；<b>保存一定要写在 show 之前</b>，否则拿到的是空白图。批量出图可用 <code class="inline">matplotlib.use('Agg')</code> 关掉窗口。</div><div class="sumline">✅ <b>本节小结</b>：六类图的共同套路：<b>准备 x/y → 画 → 加标题/坐标轴/图例/数据标签 → 保存或显示</b>；中文字体与负号是每次都要先设的两行。</div>
+</section>
+<section id="c6">
+  <div class="sec-head">
+    <div class="sec-num">四</div>
+    <div><h2>Pandas 绘图（9.3）</h2><p class="sec-sub">一行 plot 出图：Series/DataFrame 的 kind 参数、索引即 x 轴、多列多系列与图例</p></div>
+  </div>
+<p>Pandas 把 Matplotlib 包了一层：<code class="inline">df.plot()</code> 默认按索引画折线，多列自动画多系列；<code class="inline">kind=</code> 换图型。课件 9.3 的例子都建立在前一步的 GroupBy / pivot_table 结果上——<strong>数据整理好，画图只有一行</strong>。</p><h3 id="c6-1">9.3.1 原理：索引是 x 轴，列是系列</h3><div class="demo" data-demo="v9-pandas-index">
+    <div class="demo-head">
+      <span class="demo-title">看一眼：索引与列名就是画图时的 x 与图例</span>
+      <div class="demo-actions"><button class="btn btn-run" type="button">▶ 运行</button><button class="btn btn-copy" type="button">复制代码</button></div>
+    </div>
+    <pre class="code">import pandas as pd
+from io import StringIO
+
+csv = """季度,A组,B组,C组
+一季度,72,60,82
+二季度,65,70,75
+三季度,73,62,80
+四季度,60,75,68"""
+df = pd.read_csv(StringIO(csv), index_col=0)
+print('索引（默认 x 轴）:', df.index.tolist())
+print('列（默认系列/图例）:', df.columns.tolist())
+print('df.plot() 会画', df.shape[1], '条线')
+</pre>
+    <div class="demo-out"><div class="out-label">运行结果</div><pre class="out">
+索引（默认 x 轴）: ['一季度', '二季度', '三季度', '四季度']
+列（默认系列/图例）: ['A组', 'B组', 'C组']
+df.plot() 会画 3 条线
+</pre></div>
+  </div><h3 id="c6-2">9.3.2 折线与柱状：plot / plot.bar</h3><div class="demo static">
+    <div class="demo-head"><span class="demo-title">例 9-7　单列折线（df['B组'].plot()）</span><div class="demo-actions"><button class="btn btn-run btn-fig" type="button">▶ 运行看结果</button><button class="btn btn-copy" type="button">复制代码</button></div></div><pre class="code">import pandas as pd
+import matplotlib.pyplot as plt
+
+plt.rcParams['font.sans-serif'] = ['SimHei']
+df = pd.read_csv('产量.csv', index_col=0, encoding='gbk')
+
+df['B组'].plot()
+plt.title('B组各季度产量')
+plt.ylabel('产量（万吨）')
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson10/figs/fig_vis_pandas_line.png" alt="图 9-12　例 9-7 实跑结果：一行 plot 得到的折线图" loading="eager" decoding="async"><figcaption>图 9-12　例 9-7 实跑结果：一行 plot 得到的折线图</figcaption></figure></div></div><div class="demo static">
+    <div class="demo-head"><span class="demo-title">例 9-8　多列柱状（df.plot.bar()）</span><div class="demo-actions"><button class="btn btn-run btn-fig" type="button">▶ 运行看结果</button><button class="btn btn-copy" type="button">复制代码</button></div></div><pre class="code">import pandas as pd
+import matplotlib.pyplot as plt
+
+plt.rcParams['font.sans-serif'] = ['SimHei']
+df = pd.read_csv('产量.csv', index_col=0, encoding='gbk')
+
+df.plot.bar()
+plt.title('三个组各季度产量比较图')
+plt.ylabel('产量（万吨）')
+plt.xticks(rotation=20)
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson10/figs/fig_vis_pandas_bar.png" alt="图 9-13　例 9-8 实跑结果：三组 × 四季度的分组柱状图" loading="eager" decoding="async"><figcaption>图 9-13　例 9-8 实跑结果：三组 × 四季度的分组柱状图</figcaption></figure></div></div><h3 id="c6-3">9.3.3 条形图与饼图：先聚合，再画</h3><div class="demo static">
+    <div class="demo-head"><span class="demo-title">例 9-10　各商品订购总数量（groupby + sort + barh）</span><div class="demo-actions"><button class="btn btn-run btn-fig" type="button">▶ 运行看结果</button><button class="btn btn-copy" type="button">复制代码</button></div></div><pre class="code">import pandas as pd
+import matplotlib.pyplot as plt
+
+plt.rcParams['font.sans-serif'] = ['SimHei']
+df = pd.read_excel('订单_new.xlsx')
+df2 = df.groupby('商品名称').agg({'数量': 'sum'})
+df2 = df2.sort_values(by='数量')          # 条形图按大小排序更好读
+
+df2['数量'].plot(kind='barh')
+plt.title('商品订购总数量比较图')
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson10/figs/fig_vis_barh_goods.png" alt="图 9-14　例 9-10 实跑结果：商品订购总数量条形图" loading="eager" decoding="async"><figcaption>图 9-14　例 9-10 实跑结果：商品订购总数量条形图</figcaption></figure></div></div><div class="demo static">
+    <div class="demo-head"><span class="demo-title">例 9-13　各商品订购总数量占比（plot.pie）</span><div class="demo-actions"><button class="btn btn-run btn-fig" type="button">▶ 运行看结果</button><button class="btn btn-copy" type="button">复制代码</button></div></div><pre class="code">import pandas as pd
+import matplotlib.pyplot as plt
+
+plt.rcParams['font.sans-serif'] = ['SimHei']
+df = pd.read_excel('订单_new.xlsx')
+df2 = df.groupby('商品名称').agg({'数量': 'sum'})
+df2 = df2.sort_values(by='数量', ascending=False)
+
+df2['数量'].plot.pie(autopct='%0.0f%%')
+plt.title('各商品的订购总数量比例图')
+plt.ylabel('')
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson10/figs/fig_vis_pie_goods.png" alt="图 9-15　例 9-13 实跑结果：商品订购总数量占比饼图" loading="eager" decoding="async"><figcaption>图 9-15　例 9-13 实跑结果：商品订购总数量占比饼图</figcaption></figure></div></div><div class="demo" data-demo="v9-goods-total">
+    <div class="demo-head">
+      <span class="demo-title">12 行精简订单：先 groupby 再画图的那张表</span>
+      <div class="demo-actions"><button class="btn btn-run" type="button">▶ 运行</button><button class="btn btn-copy" type="button">复制代码</button></div>
+    </div>
+    <pre class="code">import pandas as pd
+from io import StringIO
+
+csv = """订单编号,订单日期,用户ID,商品名称,单价,数量,金额
+302001,2021-02-01,137401,围巾,21.6,12,259.2
+302002,2021-02-01,177562,运动服,210.0,7,1470.0
+302003,2021-02-01,133422,T恤,55.93,24,1342.32
+302004,2021-02-05,138462,运动服,178.5,24,4284.0
+302005,2021-02-05,158949,T恤,65.8,14,921.2
+302006,2021-02-08,120957,卫衣,126.5,15,1897.5
+302006,2021-02-08,120957,卫衣,126.5,15,1897.5
+302008,2021-02-12,186059,T恤,65.8,5,329.0
+302009,2021-02-15,199357,,,,540.0
+302010,2021-02-20,149590,休闲鞋,162.0,30,4860.0
+302011,2021-02-25,149590,运动服,178.5,0,0.0
+302012,2021-02-28,137401,围巾,21.6,25,540.0"""
+df = pd.read_csv(StringIO(csv), parse_dates=['订单日期'])
+g = df.groupby('商品名称').agg({'数量': 'sum', '金额': 'sum'})
+g = g.sort_values(by='数量', ascending=False)
+print(g)
+print('数量合计:', g['数量'].sum())
+</pre>
+    <div class="demo-out"><div class="out-label">运行结果</div><pre class="out">
+        数量       金额
+商品名称               
+T恤    43.0  2592.52
+围巾    37.0   799.20
+运动服   31.0  5754.00
+卫衣    30.0  3795.00
+休闲鞋   30.0  4860.00
+数量合计: 171.0
+</pre></div>
+  </div><h3 id="c6-4">9.3.4 直方图与箱线图：看分布</h3><div class="demo static">
+    <div class="demo-head"><span class="demo-title">例 9-12　围巾每日订购数量直方图（plot.hist）</span><div class="demo-actions"><button class="btn btn-run btn-fig" type="button">▶ 运行看结果</button><button class="btn btn-copy" type="button">复制代码</button></div></div><pre class="code">import pandas as pd
+import matplotlib.pyplot as plt
+
+plt.rcParams['font.sans-serif'] = ['SimHei']
+df = pd.read_excel('订单_new.xlsx')
+df2 = df[df.商品名称 == '围巾'].groupby('订单日期').agg({'数量': 'sum'})
+bins = [0, 20, 40, 60, 80, 100]
+
+df2['数量'].plot.hist(bins=bins)
+plt.title('围巾每日订购数量的直方图')
+plt.ylabel('频数')
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson10/figs/fig_vis_hist_scarf.png" alt="图 9-16　例 9-12 实跑结果：围巾每日数量直方图" loading="eager" decoding="async"><figcaption>图 9-16　例 9-12 实跑结果：围巾每日数量直方图</figcaption></figure></div></div><div class="demo static">
+    <div class="demo-head"><span class="demo-title">例 9-9　单列箱线图（df['B组'].plot.box()）</span><div class="demo-actions"><button class="btn btn-run btn-fig" type="button">▶ 运行看结果</button><button class="btn btn-copy" type="button">复制代码</button></div></div><pre class="code">import pandas as pd
+import matplotlib.pyplot as plt
+
+plt.rcParams['font.sans-serif'] = ['SimHei']
+df = pd.read_csv('产量.csv', index_col=0, encoding='gbk')
+
+df['B组'].plot.box()
+plt.title('B组各季度产量箱线图')
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson10/figs/fig_vis_pandas_box.png" alt="图 9-17　例 9-9 实跑结果：B 组产量箱线图" loading="eager" decoding="async"><figcaption>图 9-17　例 9-9 实跑结果：B 组产量箱线图</figcaption></figure></div></div><div class="demo" data-demo="v9-scarf-counts">
+    <div class="demo-head">
+      <span class="demo-title">围巾 21 个有订单的日期：先描述统计，再直方图分箱</span>
+      <div class="demo-actions"><button class="btn btn-run" type="button">▶ 运行</button><button class="btn btn-copy" type="button">复制代码</button></div>
+    </div>
+    <pre class="code">import numpy as np
+
+qty = [12, 31, 77, 30, 29, 42, 57, 45, 93, 15, 59,
+       45, 56, 82, 35, 49, 27, 63, 75, 78, 19]
+q = np.array(qty)
+print('天数:', q.size, '合计:', q.sum(), '最多:', q.max(), '最少:', q.min())
+print('均值:', round(float(q.mean()), 2), '中位数:', float(np.median(q)))
+nums, edges = np.histogram(q, bins=[0, 20, 40, 60, 80, 100])
+for i, n in enumerate(nums):
+    print('(' + str(edges[i]) + ', ' + str(edges[i+1]) + ']:', n, '天')
+</pre>
+    <div class="demo-out"><div class="out-label">运行结果</div><pre class="out">
+天数: 21 合计: 1019 最多: 93 最少: 12
+均值: 48.52 中位数: 45.0
+(0, 20]: 3 天
+(20, 40]: 5 天
+(40, 60]: 7 天
+(60, 80]: 4 天
+(80, 100]: 2 天
+</pre></div>
+  </div><h3 id="c6-5">9.3.5 多系列柱状 + 图例：周次 × 商品</h3><div class="demo static">
+    <div class="demo-head"><span class="demo-title">例 9-11　透视后再画分组柱状（legend 两列）</span><div class="demo-actions"><button class="btn btn-run btn-fig" type="button">▶ 运行看结果</button><button class="btn btn-copy" type="button">复制代码</button></div></div><pre class="code">import pandas as pd
+import matplotlib.pyplot as plt
+
+plt.rcParams['font.sans-serif'] = ['SimHei']
+df = pd.read_excel('订单_new.xlsx')
+df2 = df.pivot_table(values='数量', index='周次', columns='商品名称', aggfunc='sum')
+
+df2.plot(kind='bar')
+plt.title('每周各种商品的订购总数量比较图')
+plt.legend(ncol=2)
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson10/figs/fig_vis_bar_week_goods.png" alt="图 9-18　例 9-11 实跑结果：周次 × 商品的分组柱状图" loading="eager" decoding="async"><figcaption>图 9-18　例 9-11 实跑结果：周次 × 商品的分组柱状图</figcaption></figure></div></div><div class="key"><strong>一句话记住</strong>：Pandas 绘图口诀：<b>先 groupby/pivot 得到「行是类别、列是系列」的表，再一行 plot(kind=…)</b>；饼图前记得 drop 掉 margins 的 All。</div><div class="sumline">✅ <b>本节小结</b>：Pandas 绘图省掉大量 Matplotlib 细节，但前提是数据表结构对：<b>索引 = x，列 = 系列</b>；聚合/透视后的结果直接 plot 就是想要的图。</div>
+</section>
+
+﻿<section id="cases">
+  <div class="sec-head">
+    <div class="sec-num">五</div>
+    <div><h2>六个订单案例：把 Pandas 的“算”接到 Matplotlib 的“画”</h2><p class="sec-sub">同一份数据，六个问题，六张图；每个案例都按“问题 → 算 → 画 → 读 → 坑”走一遍</p></div>
+  </div>
+
+  <p>下面六个案例用的都是 <code class="inline">订单.xlsx</code>。数据不大，正好适合把每一步都看清：310 行原始记录，清掉 5 行商品信息为空的记录，剩 305 笔有效订单，总金额 418,372.63 元，时间范围 2021-02-01 至 2021-02-28。</p>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>字段</th><th>含义</th><th>类型 / 取值</th><th>分析时要注意</th></tr></thead>
+      <tbody>
+        <tr><td>订单编号</td><td>一笔订单的唯一编号</td><td>整数</td><td>统计订单数用它 count，不要用行数代替</td></tr>
+        <tr><td>订单日期</td><td>下单日期</td><td>2021-02-01 — 2021-02-28</td><td>读入时 parse_dates，否则不能 .dt / resample</td></tr>
+        <tr><td>用户ID</td><td>下单用户</td><td>整数，284 个用户</td><td>一人可能多单；按用户汇总前先想清口径</td></tr>
+        <tr><td>商品名称</td><td>商品类别</td><td>运动服 / 卫衣 / 休闲鞋 / T恤 / 围巾</td><td>5 行为空，无法归类</td></tr>
+        <tr><td>单价</td><td>每件价格（元）</td><td>20—199</td><td>同一商品单价有浮动，比较“贵不贵”用均值</td></tr>
+        <tr><td>数量</td><td>每单件数</td><td>1—30</td><td>5 行为空；金额 = 单价 × 数量</td></tr>
+        <tr><td>金额</td><td>订单金额（元）</td><td>21.60—5,355.00</td><td>缺失行金额为 0；分析前剔除</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note">案例 1—4 建议课堂精讲，案例 5—6 按进度选讲；六个案例的完整脚本在页面末尾“数据与代码下载”里，可以整段运行。所有图都用 <code class="inline">dpi=160</code> 导出，插入网页后仍然清晰。</div>
+
+  <h3 id="cases-setup">0. 先做一次统一设置</h3>
+  <p>后面每段代码都默认已经执行过这一段。中文字体与负号只设置一次，避免每张图都写一遍。</p>
+  <div class="demo static">
+    <div class="demo-head"><div class="demo-title">导入、读数据、清洗、中文字体</div><div class="demo-actions"><button class="btn btn-copy">复制代码</button></div></div>
+    <pre>import pandas as pd
+import matplotlib.pyplot as plt
+
+plt.rcParams["font.sans-serif"] = ["SimHei", "Microsoft YaHei"]
+plt.rcParams["axes.unicode_minus"] = False
+
+df = pd.read_excel("订单.xlsx", parse_dates=["订单日期"])
+clean = df.dropna(subset=["商品名称", "单价", "数量"]).copy()
+clean = clean[clean["金额"] &gt; 0]
+
+print(df.shape, len(clean))        # (310, 7) 305
+print(clean["金额"].sum())         # 418372.63</pre>
+  </div>
+
+  <div class="case-head"><div class="case-no">1</div><div><h3 id="case1">日销售额：哪天最高，哪天下滑</h3><div class="cs">折线 / 柱形 + 移动平均 · 时间序列的第一张图</div></div></div>
+
+  <div class="case-q"><b>问题：</b>2 月每天的销售额是多少？最高的一天是哪天？月末为什么往下走？</div>
+
+  <p>先把 305 行明细按日期汇总成 28 个数字。这一步用 <code class="inline">groupby("订单日期")["金额"].sum()</code>，得到的是以日期为索引的 Series；索引正好可以当 x 轴。</p>
+
+  <div class="demo static">
+    <div class="demo-head"><div class="demo-title">按日汇总，再画柱形 + 7 日移动平均</div><div class="demo-actions"><button class="btn btn-copy">复制代码</button></div></div>
+    <pre>daily = clean.groupby("订单日期")["金额"].sum().sort_index()
+roll7 = daily.rolling(7).mean()
+
+print(daily.idxmax(), round(daily.max(), 2))   # 2021-02-10 33944.25
+print(daily.idxmin(), round(daily.min(), 2))   # 2021-02-26 3285.50
+
+fig, ax = plt.subplots(figsize=(9, 4.6))
+ax.bar(daily.index, daily.values, color="#9db9d4", label="日销售额")
+ax.plot(roll7.index, roll7.values, color="#b3392f", lw=2, label="7 日移动平均")
+
+mx, mn = daily.idxmax(), daily.idxmin()
+ax.scatter([mx, mn], [daily[mx], daily[mn]], s=55,
+           color=["#b8860b", "#5d594c"], zorder=5)
+ax.annotate(f"最高 {daily[mx]:,.0f} 元\n{mx.month}/{mx.day}", (mx, daily[mx]),
+            xytext=(0, 16), textcoords="offset points", ha="center",
+            fontsize=10, color="#b8860b")
+ax.annotate(f"最低 {daily[mn]:,.0f} 元（{mn.month}/{mn.day}）", (mn, daily[mn]),
+            xytext=(-68, 46), textcoords="offset points", ha="center",
+            fontsize=9.5, color="#5d594c",
+            arrowprops=dict(arrowstyle="-", color="#5d594c", lw=0.9))
+
+ax.set_ylim(0, daily.max() * 1.2)
+ax.set_title("2 月日销售额：10 日冲高，26 日触底", pad=14)
+ax.set_xlabel("日期")
+ax.set_ylabel("销售额（元）")
+ax.legend(frameon=False)
+ax.spines[["top", "right"]].set_visible(False)
+plt.tight_layout()
+plt.savefig("case1_daily.png", dpi=160)</pre>
+  </div>
+
+  <figure class="figure">
+    <img src="assets/python-bigdata-2026/lesson10/figs/fig_case1_daily.png" alt="2021 年 2 月日销售额柱形图与 7 日移动平均" loading="lazy">
+    <figcaption>图 10-1　日销售额（浅蓝柱）与 7 日移动平均（红线）。2 月 10 日最高 33,944 元，2 月 26 日最低 3,286 元。</figcaption>
+  </figure>
+
+  <div class="reading"><b>读图三句话：</b>① 2 月 7—12 日是一段明显高峰，2 月 10 日单日 33,944 元；② 2 月 17—20 日连续走低，2 月 26 日只有 3,286 元；③ 7 日移动平均把单日波动磨平，能看出“先冲高、后回落”的整体形状。</div>
+
+  <div class="grid2">
+    <div class="cell">
+      <h4>这段代码新学了什么</h4>
+      <ul class="tight">
+        <li><code class="inline">groupby(...)[...].sum()</code>：分组后只对金额求和，返回 Series。</li>
+        <li><code class="inline">.sort_index()</code>：按日期排序，折线才不会来回折。</li>
+        <li><code class="inline">rolling(7).mean()</code>：7 天移动平均，前 6 天是 NaN。</li>
+        <li><code class="inline">ax.bar</code> 与 <code class="inline">ax.plot</code> 画在同一张图上，靠 <code class="inline">label</code> + <code class="inline">legend</code> 区分。</li>
+      </ul>
+    </div>
+    <div class="cell">
+      <h4>三个容易错的地方</h4>
+      <ul class="tight">
+        <li>没加 <code class="inline">parse_dates</code>，日期是字符串，<code class="inline">rolling</code> 和 <code class="inline">.dt</code> 都用不了。</li>
+        <li>忘了 <code class="inline">sort_index()</code>，折线按字符串顺序连，会画出锯齿。</li>
+        <li>把 <code class="inline">rolling(7)</code> 当成“每 7 天求和”，它默认算均值。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="case-head"><div class="case-no">2</div><div><h3 id="case2">商品结构：谁贡献了近三成销售额</h3><div class="cs">分组聚合 + 占比 + 横向条形图</div></div></div>
+
+  <div class="case-q"><b>问题：</b>五个商品各卖了多少？谁占的份额最大？只看订单数会不会看错？</div>
+
+  <p>销售额和订单数是两个不同的口径：围巾订单最多（67 单），但单价低，金额只占 4.7%；运动服订单只有 46 单，却贡献了 28.7%。这就是为什么结构分析要同时看“金额”和“单量”。</p>
+
+  <div class="demo static">
+    <div class="demo-head"><div class="demo-title">多指标聚合，算占比，画横向条形图</div><div class="demo-actions"><button class="btn btn-copy">复制代码</button></div></div>
+    <pre>by_goods = (clean.groupby("商品名称")
+            .agg(金额=("金额", "sum"),
+                 单量=("订单编号", "count"))
+            .sort_values("金额"))
+by_goods["占比"] = by_goods["金额"] / clean["金额"].sum() * 100
+print(by_goods.round(2))
+
+fig, ax = plt.subplots(figsize=(9, 4.4))
+colors = ["#4f7fa8"] * len(by_goods)
+colors[-1] = "#b8860b"          # 排序后最后一行是金额最大的
+bars = ax.barh(by_goods.index, by_goods["金额"], color=colors)
+for b, (name, row) in zip(bars, by_goods.iterrows()):
+    ax.text(b.get_width() + 2500, b.get_y() + b.get_height() / 2,
+            f"{row['金额']:,.0f} 元｜{row['占比']:.1f}%",
+            va="center", fontsize=10)
+ax.set_title("各商品销售额：运动服接近三成，围巾不足 5%")
+ax.set_xlabel("销售额（元）")
+ax.set_xlim(0, by_goods["金额"].max() * 1.32)
+ax.spines[["top", "right"]].set_visible(False)
+plt.tight_layout()
+plt.savefig("case2_product.png", dpi=160)</pre>
+  </div>
+
+  <figure class="figure">
+    <img src="assets/python-bigdata-2026/lesson10/figs/fig_case2_product.png" alt="五个商品销售额横向条形图与占比" loading="lazy">
+    <figcaption>图 10-2　商品销售额结构。运动服 120,015 元（28.7%），卫衣 101,164 元（24.2%），休闲鞋 89,780 元（21.5%），T 恤 87,570 元（20.9%），围巾 19,843 元（4.7%）。</figcaption>
+  </figure>
+
+  <div class="reading"><b>读图三句话：</b>① 运动服、卫衣、休闲鞋、T 恤四类合计占 95.3%，结构比较均衡；② 围巾单量最多但金额最低，是典型的“低价走量”；③ 如果只看订单数，会误以为围巾是主力，看金额才知道它只占 4.7%。</div>
+
+  <div class="warn"><b>横向条形图一定要排序。</b><code class="inline">sort_values("金额")</code> 让金额最小的在最上面、最大的在最下面（barh 的 y 轴从下往上排），读者一眼能看到长短顺序。不排序也能画，但那就只是“把表搬上图”，没有信息增量。</div>
+
+  <div class="case-head"><div class="case-no">3</div><div><h3 id="case3">周内规律：周三的客单价为什么最高</h3><div class="cs">日期字段 + 映射 + 两个口径（总额 / 平均每单）</div></div></div>
+
+  <div class="case-q"><b>问题：</b>一周里哪天下单最“贵”？是周三总额最高，还是周三每单金额最高？</div>
+
+  <p>“总额高”可能只是因为那天订单多；“客单价高”才是每单平均花得多。这两个结论经常被混为一谈，所以先算清楚再画。</p>
+
+  <div class="demo static">
+    <div class="demo-head"><div class="demo-title">从日期取星期，按固定顺序汇总，算客单价</div><div class="demo-actions"><button class="btn btn-copy">复制代码</button></div></div>
+    <pre>week = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
+clean["星期"] = clean["订单日期"].dt.dayofweek.map(dict(enumerate(week)))
+
+wd = (clean.groupby("星期")
+      .agg(金额=("金额", "sum"), 单量=("订单编号", "count"))
+      .reindex(week))                      # 固定周一到周日
+wd["客单价"] = wd["金额"] / wd["单量"]
+print(wd.round(2))
+
+fig, ax = plt.subplots(figsize=(9, 4.2))
+ax.bar(wd.index, wd["客单价"], color="#9db9d4", width=0.62)
+ax.bar(["周三"], [wd.loc["周三", "客单价"]], color="#b8860b", width=0.62)
+for i, (name, row) in enumerate(wd.iterrows()):
+    ax.text(i, row["客单价"] + 60, f"{row['客单价']:,.0f}\n{int(row['单量'])} 单",
+            ha="center", va="bottom", fontsize=9)
+ax.set_title("一周里哪天下单最「贵」：周三客单价最高，周五最低")
+ax.set_ylabel("平均每单金额（元）")
+ax.set_ylim(0, wd["客单价"].max() * 1.24)
+ax.spines[["top", "right"]].set_visible(False)
+plt.tight_layout()
+plt.savefig("case3_weekday.png", dpi=160)</pre>
+  </div>
+
+  <figure class="figure">
+    <img src="assets/python-bigdata-2026/lesson10/figs/fig_case3_weekday.png" alt="周一到周日客单价柱形图" loading="lazy">
+    <figcaption>图 10-3　周内客单价：周三 1,668.57 元最高，周五 1,060.89 元最低；柱顶第二行是当天订单数。</figcaption>
+  </figure>
+
+  <div class="reading"><b>读图三句话：</b>① 周三客单价 1,668.57 元，比最低的周五高约 57%；② 周五订单数并不少（46 单），但每单金额低，说明当天以小单为主；③ 周六、周日的客单价没有明显高于工作日，周末效应在这份数据里不成立。</div>
+
+  <div class="warn"><b>groupby 默认按字母/编码排序，不按你想要的周序。</b>如果直接对“周一…周日”分组，中文会按 Unicode 排，图上的顺序会乱。两种修法：<code class="inline">reindex(week)</code>，或用 <code class="inline">pd.Categorical(..., categories=week, ordered=True)</code>。</div>
+
+  <div class="case-head"><div class="case-no">4</div><div><h3 id="case4">数量与金额：买得多，金额一定高吗</h3><div class="cs">散点图 + 相关系数 + 分组着色</div></div></div>
+
+  <div class="case-q"><b>问题：</b>每单件数和订单金额是什么关系？同样买 20 件，为什么金额能差好几倍？</div>
+
+  <p>把 305 笔订单画成散点：横轴是件数，纵轴是金额。点不是挤在一条线上，而是分成几条“带子”——因为同样件数，不同商品的单价不同。相关系数 0.56，只能说明“整体上件数越多金额越高”，不能解释全部差异。</p>
+
+  <div class="demo static">
+    <div class="demo-head"><div class="demo-title">按商品分组画散点，并算相关系数</div><div class="demo-actions"><button class="btn btn-copy">复制代码</button></div></div>
+    <pre>print(round(clean["数量"].corr(clean["金额"]), 3))   # 0.558
+
+palette = {"运动服": "#1f3864", "卫衣": "#306998", "休闲鞋": "#2e7d32",
+           "T恤": "#b8860b", "围巾": "#b3392f"}
+fig, ax = plt.subplots(figsize=(9, 5))
+for name, g in clean.groupby("商品名称"):
+    ax.scatter(g["数量"], g["金额"], s=22, alpha=0.6, label=name,
+               color=palette[name], edgecolors="none")
+ax.set_title(f"每单数量与订单金额：同是 20 件，金额能差出好几倍（r = {clean['数量'].corr(clean['金额']):.2f}）")
+ax.set_xlabel("每单数量（件）")
+ax.set_ylabel("订单金额（元）")
+ax.legend(title="商品", frameon=False, ncol=2, loc="upper left")
+ax.spines[["top", "right"]].set_visible(False)
+plt.tight_layout()
+plt.savefig("case4_qty_amount.png", dpi=160)</pre>
+  </div>
+
+  <figure class="figure">
+    <img src="assets/python-bigdata-2026/lesson10/figs/fig_case4_qty_amount.png" alt="每单数量与订单金额的散点图，按商品着色" loading="lazy">
+    <figcaption>图 10-4　数量 × 金额散点。整体呈正相关（r = 0.56），但同一件数下不同商品的金额带明显分层。</figcaption>
+  </figure>
+
+  <div class="reading"><b>读图三句话：</b>① 件数从 1 增到 30，金额整体往上走，但增长不是一条直线；② 同样 20 件，运动服约 3,700 元，T 恤约 1,100 元，围巾约 250 元；③ 相关系数只描述“线性相关的强弱”，不能拿它证明“多买就一定会多花”，还要看商品结构。</div>
+
+  <div class="grid2">
+    <div class="cell">
+      <h4>散点图怎么读</h4>
+      <ul class="tight">
+        <li>看方向：从左下到右上 = 正相关；从左上到右下 = 负相关。</li>
+        <li>看松紧：点越贴近一条直线，相关越强；越散，越弱。</li>
+        <li>看分层：点分成几条带，说明还有第三个变量（这里是商品）。</li>
+        <li>看离群：远离主体的点，先回原表查，再决定要不要处理。</li>
+      </ul>
+    </div>
+    <div class="cell">
+      <h4>相关系数的三个边界</h4>
+      <ul class="tight">
+        <li>只测线性关系；U 形关系可能算出接近 0。</li>
+        <li>对异常值敏感，一两个极端点就能把 r 拉高或拉低。</li>
+        <li>相关不等于因果；这里“件数多”与“金额高”还受商品单价影响。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="case-head"><div class="case-no">5</div><div><h3 id="case5">金额分布：均值为什么不能代表“典型订单”</h3><div class="cs">直方图 + 箱线图 + 均值/中位数</div></div></div>
+
+  <div class="case-q"><b>问题：</b>多数订单花多少钱？均值 1,372 元能代表“典型的一单”吗？哪个商品的金额最集中？</div>
+
+  <p>把 305 个金额从小到大排，中位数是 1,052.80 元，均值是 1,371.71 元。均值被少数高额订单拉高了；要看“典型订单”，中位数更合适。直方图看整体形状，箱线图比较五个商品。</p>
+
+  <div class="demo static">
+    <div class="demo-head"><div class="demo-title">上下两栏：直方图看偏态，箱线图比商品</div><div class="demo-actions"><button class="btn btn-copy">复制代码</button></div></div>
+    <pre>mean_v = clean["金额"].mean()
+med_v = clean["金额"].median()
+print(round(mean_v, 2), round(med_v, 2))    # 1371.71 1052.8
+
+fig, axes = plt.subplots(2, 1, figsize=(9, 7.6),
+                         gridspec_kw={"height_ratios": [1.15, 1]})
+
+axes[0].hist(clean["金额"], bins=22, color="#9db9d4", edgecolor="white")
+axes[0].axvline(mean_v, color="#b3392f", ls="--", label=f"均值 {mean_v:,.0f}")
+axes[0].axvline(med_v, color="#b8860b", ls="-.", label=f"中位数 {med_v:,.0f}")
+axes[0].set_title("订单金额右偏：均值被高额订单拉高")
+axes[0].set_xlabel("订单金额（元）")
+axes[0].set_ylabel("订单数")
+axes[0].legend(frameon=False)
+
+names = sorted(clean["商品名称"].unique())
+data = [clean.loc[clean["商品名称"] == n, "金额"] for n in names]
+bp = axes[1].boxplot(data, patch_artist=True, widths=0.55)
+for patch, n in zip(bp["boxes"], names):
+    patch.set_facecolor(palette[n]); patch.set_alpha(0.55)
+axes[1].set_xticklabels(names)
+axes[1].set_title("分商品看金额分布：运动服最高，T 恤最集中")
+axes[1].set_ylabel("订单金额（元）")
+
+plt.tight_layout()
+plt.savefig("case5_dist.png", dpi=160)</pre>
+  </div>
+
+  <figure class="figure">
+    <img src="assets/python-bigdata-2026/lesson10/figs/fig_case5_dist.png" alt="订单金额直方图与分商品箱线图" loading="lazy">
+    <figcaption>图 10-5　上：金额分布右偏，均值 1,372 元、中位数 1,053 元；下：五个商品的金额箱线图。</figcaption>
+  </figure>
+
+  <div class="reading"><b>读图三句话：</b>① 金额集中在 0—2,000 元，长尾拖到 5,000 元以上，是典型的右偏分布；② 均值 1,372 元高于中位数 1,053 元，说明“典型订单”更接近 1,000 元；③ 运动服的箱体最高、跨度最大，T 恤的箱体最矮最集中。</div>
+
+  <div class="warn"><b>箱线图不显示样本量。</b>某个商品只有几单时，箱线图看起来也很“像样”，但结论不可靠。这份数据里五个商品最少 39 单（休闲鞋），还够用；如果某类只有 2—3 单，应该直接标出样本量或不画。</div>
+
+  <div class="case-head"><div class="case-no">6</div><div><h3 id="case6">把四张图拼成一张看板</h3><div class="cs">subplots 2×2 + 统一标题 + 保存参数</div></div></div>
+
+  <div class="case-q"><b>问题：</b>如果只能给老师看一张图，怎样把“趋势、结构、周内、分布”四件事放进同一张画布？</div>
+
+  <p>看板不是“图越多越好”，而是“四个问题各占一格、互不重复”。这里用 <code class="inline">plt.subplots(2, 2)</code> 建四个坐标系，每个格子里画一个已经算好的结果。</p>
+
+  <div class="note">这段接着案例 1—5 的变量（<code class="inline">clean</code>、<code class="inline">daily</code>、<code class="inline">roll7</code>、<code class="inline">by_goods</code>、<code class="inline">wd</code>、<code class="inline">mean_v</code>、<code class="inline">med_v</code>）。单独运行时，先把前面五段按顺序跑一遍，或在开头补上清洗与聚合。</div>
+
+  <div class="demo static">
+    <div class="demo-head"><div class="demo-title">2×2 看板：日趋势 / 商品占比 / 周内客单价 / 金额分布</div><div class="demo-actions"><button class="btn btn-copy">复制代码</button></div></div>
+    <pre>import matplotlib.dates as mdates
+
+fig, axes = plt.subplots(2, 2, figsize=(11, 7.6))
+
+# ① 日销售额
+axes[0, 0].bar(daily.index, daily.values, color="#9db9d4")
+axes[0, 0].plot(roll7.index, roll7.values, color="#b3392f", lw=1.8)
+axes[0, 0].xaxis.set_major_locator(mdates.DayLocator(interval=7))
+axes[0, 0].xaxis.set_major_formatter(mdates.DateFormatter("%m-%d"))
+axes[0, 0].set_title("① 日销售额与 7 日均线")
+axes[0, 0].set_ylabel("销售额（元）")
+
+# ② 商品占比
+share = by_goods["占比"].sort_values()
+axes[0, 1].barh(share.index, share.values, color="#306998")
+for i, v in enumerate(share.values):
+    axes[0, 1].text(v + 0.4, i, f"{v:.1f}%", va="center", fontsize=8.5)
+axes[0, 1].set_title("② 各商品销售额占比")
+axes[0, 1].set_xlabel("占比（%）")
+axes[0, 1].set_xlim(0, 34)
+
+# ③ 周内客单价
+axes[1, 0].bar(wd.index, wd["客单价"], color="#9db9d4")
+axes[1, 0].set_title("③ 周内客单价")
+axes[1, 0].set_ylabel("客单价（元）")
+
+# ④ 金额分布
+axes[1, 1].hist(clean["金额"], bins=18, color="#9db9d4", edgecolor="white")
+axes[1, 1].axvline(mean_v, color="#b3392f", ls="--", lw=1.4)
+axes[1, 1].axvline(med_v, color="#b8860b", ls="-.", lw=1.4)
+axes[1, 1].set_title("④ 订单金额分布")
+axes[1, 1].set_xlabel("订单金额（元）")
+axes[1, 1].set_ylabel("订单数")
+
+fig.suptitle("订单数据分析看板 · 2021-02 · 305 笔有效订单", fontsize=15)
+fig.tight_layout(rect=[0, 0, 1, 0.97])
+fig.savefig("case6_dashboard.png", dpi=160, bbox_inches="tight")</pre>
+  </div>
+
+  <figure class="figure">
+    <img src="assets/python-bigdata-2026/lesson10/figs/fig_case6_dashboard.png" alt="订单数据 2×2 分析看板" loading="lazy">
+    <figcaption>图 10-6　2×2 看板：趋势、结构、周内规律、分布各占一格；标题只写“是什么”，结论放在图注或正文。</figcaption>
+  </figure>
+
+  <div class="reading"><b>看板的四条验收标准：</b>① 四格回答四个不同问题，不重复；② 每格有标题，整张有总标题；③ 坐标轴有单位，类别名能看清；④ 关键数字（最高日、最高占比、均值/中位数）有标注或写在图注里。</div>
+
+  <h3 id="cases-sum">六张图放在一起，应该能讲出一个完整故事</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>图</th><th>回答的问题</th><th>核心数字</th><th>结论一句话</th></tr></thead>
+      <tbody>
+        <tr><td>图 10-1 日趋势</td><td>二月销售节奏如何</td><td>最高 33,944（2/10），最低 3,286（2/26）</td><td>上旬冲高、下旬回落，波动很大。</td></tr>
+        <tr><td>图 10-2 商品结构</td><td>谁贡献销售额</td><td>运动服 28.7%，围巾 4.7%</td><td>四类均衡，围巾低价走量。</td></tr>
+        <tr><td>图 10-3 周内规律</td><td>哪天客单价高</td><td>周三 1,668.57，周五 1,060.89</td><td>周三每单最贵，周五最低。</td></tr>
+        <tr><td>图 10-4 数量与金额</td><td>件数能否解释金额</td><td>r = 0.56</td><td>正相关但分层明显，单价影响更大。</td></tr>
+        <tr><td>图 10-5 金额分布</td><td>典型订单多少钱</td><td>均值 1,372，中位数 1,053</td><td>右偏，典型订单约 1,000 元。</td></tr>
+        <tr><td>图 10-6 看板</td><td>能否一页看完</td><td>305 单，418,372.63 元</td><td>四个问题一页呈现，适合汇报。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="key">如果只允许带走一句话：<b>先算清口径，再选图；图上每个数字都要能回到原表。</b>比如“周三客单价 1,668.57 元”必须能由 <code class="inline">周三金额 ÷ 周三订单数</code> 复算出来，而不是从别处抄来的。</div>
+</section>
+
+<section id="c7">
+  <div class="sec-head">
+    <div class="sec-num">六</div>
+    <div><h2>可视化应用案例（9.4）</h2><p class="sec-sub">用订单数据走完「数据准备 → 选图 → 画图 → 解读」：折线极值、散点看关系、气泡看三重信息、箱线看分布</p></div>
+  </div>
+<p>课件 9.4 是整章的收口：数据还是那份订单，问题换成业务问题，依次用折线、散点、气泡、箱线来回答。顺序永远是 <b>先算清数据 → 再选图 → 最后调样式和结论</b>。</p><h3 id="c7-1">9.4.1 每日订购金额折线 + 极值标注（例 9-14）</h3><div class="demo static">
+    <div class="demo-head"><span class="demo-title">例 9-14　groupby 每日金额，折线图上标出最低/最高</span><div class="demo-actions"><button class="btn btn-run btn-fig" type="button">▶ 运行看结果</button><button class="btn btn-copy" type="button">复制代码</button></div></div><pre class="code">import pandas as pd
+import matplotlib.pyplot as plt
+
+plt.rcParams['font.sans-serif'] = ['SimHei']
+df = pd.read_excel('订单_new.xlsx')
+df2 = df.groupby('订单日期').agg({'金额': 'sum'})
+
+df2['金额'].plot()
+plt.title('2月份每日订购金额变化图')
+vals = df2['金额']
+plt.text(vals.idxmin(), vals.min(), str(round(vals.min(), 2)), color='m')
+plt.text(vals.idxmax(), vals.max(), str(round(vals.max(), 2)), color='r')
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson10/figs/fig_vis_line_daily.png" alt="图 9-19　例 9-14 实跑结果：2 月每日订购金额折线（标出最低/最高）" loading="eager" decoding="async"><figcaption>图 9-19　例 9-14 实跑结果：2 月每日订购金额折线（标出最低/最高）</figcaption></figure></div></div><div class="demo" data-demo="v9-daily-amount">
+    <div class="demo-head">
+      <span class="demo-title">先算：2 月每日金额的合计、最高、最低、平均</span>
+      <div class="demo-actions"><button class="btn btn-run" type="button">▶ 运行</button><button class="btn btn-copy" type="button">复制代码</button></div>
+    </div>
+    <pre class="code">import numpy as np
+
+amt = [21479.42, 8849.02, 18573.88, 10549.5, 20090.12, 12773.53, 29486.12,
+       25589.18, 20509.51, 33944.25, 30961.58, 18333.35, 8645.58, 11399.13,
+       9848.77, 7536.91, 5403.4, 8018.89, 7092.1, 10057.7, 12634.71,
+       15912.72, 17320.14, 17163.9, 11358.72, 3285.5, 9768.6, 11786.4]
+a = np.array(amt)
+print('天数:', a.size)
+print('合计:', round(float(a.sum()), 2))
+print('最高:', round(float(a.max()), 2), '（第', int(a.argmax()) + 1, '天）')
+print('最低:', round(float(a.min()), 2), '（第', int(a.argmin()) + 1, '天）')
+print('平均:', round(float(a.mean()), 2))
+</pre>
+    <div class="demo-out"><div class="out-label">运行结果</div><pre class="out">
+天数: 28
+合计: 418372.63
+最高: 33944.25 （第 10 天）
+最低: 3285.5 （第 26 天）
+平均: 14941.88
+</pre></div>
+  </div><h3 id="c7-2">9.4.2 时间 × 数量的散点：运动服每日订购（例 9-15）</h3><div class="demo static">
+    <div class="demo-head"><span class="demo-title">例 9-15　pivot_table(fill_value=0) 后散点看每日变化</span><div class="demo-actions"><button class="btn btn-run btn-fig" type="button">▶ 运行看结果</button><button class="btn btn-copy" type="button">复制代码</button></div></div><pre class="code">import pandas as pd
+import matplotlib.pyplot as plt
+
+plt.rcParams['font.sans-serif'] = ['SimHei']
+df = pd.read_excel('订单_new.xlsx')
+df2 = df.pivot_table(values='数量', index='订单日期', columns='商品名称',
+                     aggfunc='sum', fill_value=0).reset_index()
+
+df2.plot.scatter(x='订单日期', y='运动服')
+plt.xticks(rotation=45, fontsize=8)
+plt.title('运动服的每日订购数量变化图')
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson10/figs/fig_vis_scatter_daily.png" alt="图 9-20　例 9-15 实跑结果：运动服每日订购数量散点" loading="eager" decoding="async"><figcaption>图 9-20　例 9-15 实跑结果：运动服每日订购数量散点</figcaption></figure></div></div><div class="note">时间做 x 轴时<b>用散点而不是折线</b>：同一天可能有多笔（聚合后一天一个点），散点能看清分布，没订单的日子是 0 而不是断线。</div><h3 id="c7-3">9.4.3 两个商品数量的关系：T恤 × 运动服（例 9-16）</h3><div class="demo static">
+    <div class="demo-head"><span class="demo-title">例 9-16　两列散点看相关关系</span><div class="demo-actions"><button class="btn btn-run btn-fig" type="button">▶ 运行看结果</button><button class="btn btn-copy" type="button">复制代码</button></div></div><pre class="code">import pandas as pd
+import matplotlib.pyplot as plt
+
+plt.rcParams['font.sans-serif'] = ['SimHei']
+df = pd.read_excel('订单_new.xlsx')
+df2 = df.pivot_table(values='数量', index='订单日期', columns='商品名称',
+                     aggfunc='sum', fill_value=0)
+
+df2.plot.scatter(x='T恤', y='运动服')
+plt.title('T恤和运动服的每日订购数量关系图')
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson10/figs/fig_vis_scatter_t_scarf.png" alt="图 9-21　例 9-16 实跑结果：T恤与运动服每日数量散点" loading="eager" decoding="async"><figcaption>图 9-21　例 9-16 实跑结果：T恤与运动服每日数量散点</figcaption></figure></div></div><div class="demo" data-demo="v9-corr">
+    <div class="demo-head">
+      <span class="demo-title">散点之外再算一个相关系数（辅助判断）</span>
+      <div class="demo-actions"><button class="btn btn-run" type="button">▶ 运行</button><button class="btn btn-copy" type="button">复制代码</button></div>
+    </div>
+    <pre class="code">import numpy as np
+
+t = [47, 22, 0, 0, 25, 100, 92, 120, 262, 23, 126, 98, 55, 60,
+     85, 37, 13, 43, 67, 92, 93, 0, 0, 0, 0, 0, 0, 0]
+s = [99, 0, 36, 29, 0, 14, 25, 30, 27, 75, 14, 25, 2, 32,
+     20, 20, 7, 7, 9, 18, 30, 0, 63, 0, 30, 0, 0, 21]
+print('相关系数:', round(float(np.corrcoef(t, s)[0, 1]), 3))
+print('（&gt;0 正相关，&lt;0 负相关，接近 0 说明线性关系弱）')
+</pre>
+    <div class="demo-out"><div class="out-label">运行结果</div><pre class="out">
+相关系数: 0.05
+（&gt;0 正相关，&lt;0 负相关，接近 0 说明线性关系弱）
+</pre></div>
+  </div><h3 id="c7-4">9.4.4 气泡图：金额 + 数量 + 日期三个信息（例 9-17）</h3><div class="demo static">
+    <div class="demo-head"><span class="demo-title">例 9-17　散点的 s 参数 = 第三维（气泡大小）</span><div class="demo-actions"><button class="btn btn-run btn-fig" type="button">▶ 运行看结果</button><button class="btn btn-copy" type="button">复制代码</button></div></div><pre class="code">import pandas as pd
+import matplotlib.pyplot as plt
+
+plt.rcParams['font.sans-serif'] = ['SimHei']
+df = pd.read_excel('订单_new.xlsx')
+df2 = df.groupby('订单日期').agg({'金额': 'sum', '数量': 'sum'}).reset_index()
+
+df2.plot.scatter(x='订单日期', y='金额', s=df2['数量'] * 2, c='g', alpha=0.5)
+plt.title('每日订购金额和订购数量变化图')
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson10/figs/fig_vis_bubble.png" alt="图 9-22　例 9-17 实跑结果：气泡大小表示当日订购数量" loading="eager" decoding="async"><figcaption>图 9-22　例 9-17 实跑结果：气泡大小表示当日订购数量</figcaption></figure></div></div><div class="note">气泡图的 <code class="inline">s</code> 是面积不是半径，数值差一个数量级时可以乘系数调整；气泡别太密，必要时加 <code class="inline">alpha</code>。</div><h3 id="c7-5">9.4.5 箱线图：各商品订单金额分布（例 9-18）</h3><div class="demo static">
+    <div class="demo-head"><span class="demo-title">例 9-18　boxplot 按商品分组看金额分布（已修正课件注释 bug）</span><div class="demo-actions"><button class="btn btn-run btn-fig" type="button">▶ 运行看结果</button><button class="btn btn-copy" type="button">复制代码</button></div></div><pre class="code">import pandas as pd
+import matplotlib.pyplot as plt
+
+plt.rcParams['font.sans-serif'] = ['SimHei']
+df = pd.read_excel('订单_new.xlsx')
+
+df.boxplot(column='金额', by='商品名称')
+fig = plt.gcf()
+fig.suptitle('')                       # 去掉 pandas 自动加的副标题
+plt.title('商品订单金额分布图')          # 课件原注释把这行吞掉了，这里修正
+plt.show()</pre><div class="demo-out fig-out"><div class="out-label">运行结果（本机实测图）</div><figure class="figure"><img src="assets/python-bigdata-2026/lesson10/figs/fig_vis_box_amount.png" alt="图 9-23　例 9-18 实跑结果：各商品订单金额箱线图" loading="eager" decoding="async"><figcaption>图 9-23　例 9-18 实跑结果：各商品订单金额箱线图</figcaption></figure></div></div><div class="note">箱线图读法：箱体上下边是 Q3/Q1，中间线是中位数，须线外是离群点。<b>运动服金额分布最宽、围巾最集中</b>——这类结论要靠图 + 数据一起讲。</div><h3 id="c7-6">9.4.6 收口：从图到结论的三句话</h3><div class="grid2"><div class="cell"><h4>图要回答问题</h4><p>每张图先写一句话结论（谁最高、哪天最低、有没有关系），再想「这张图能不能支撑这句话」。</p></div><div class="cell"><h4>看分布再下结论</h4><p>均值相同不代表分布相同：箱线图/直方图能看出偏态与离群点，别只报平均数。</p></div></div><div class="sumline">✅ <b>本节小结</b>：应用案例的套路：<b>业务问题 → groupby/pivot 得到表 → 选图 → 标注关键点 → 用一两句话解读</b>；图表是为结论服务的，不是为炫技。</div>
+</section>
+
+<section id="agent">
+  <div class="sec-head">
+    <div class="sec-num">七</div>
+    <div><h2>Agent 实现：用一组提示词，把看板复现出来</h2><p class="sec-sub">不是“让 AI 替我写作业”，而是“我定规格、它敲代码、我验收”</p></div>
+  </div>
+
+  <p>前面六张图都是手写的。手写完再让 Agent 做一遍，目的不是省事，而是<strong>检验自己有没有把需求说清楚</strong>：数据在哪、要算什么、图长什么样、什么算合格。说不清，Agent 就会给你一张“看起来像图”的图。</p>
+
+  <div class="key">这一节是课后总结的脚手架：保存你的提示词、Agent 返回的代码、你改过的地方、最终图。作业交这四样，比只交一张图更能说明你真的会了。</div>
+
+  <h3 id="ag-flow">1. 一条可复用的协作流程</h3>
+  <div class="agent-flow">
+    <div class="af"><b>① 定问题</b>一句话说清要回答什么</div>
+    <div class="af"><b>② 给数据</b>文件、字段、口径、缺失情况</div>
+    <div class="af"><b>③ 定规格</b>图型、标题、单位、保存格式</div>
+    <div class="af"><b>④ 让它写</b>完整代码，不省略 import</div>
+    <div class="af"><b>⑤ 跑与看</b>报错、图、数字逐项核对</div>
+    <div class="af"><b>⑥ 迭代</b>只改错的地方，保留可用部分</div>
+  </div>
+
+  <div class="grid2">
+    <div class="cell">
+      <h4>Agent 擅长的</h4>
+      <ul class="tight">
+        <li>把“我要画什么”翻译成 matplotlib 代码；</li>
+        <li>补全你记不住的参数名、样式；</li>
+        <li>根据报错给出修改建议；</li>
+        <li>把重复的四张图排成 2×2 看板。</li>
+      </ul>
+    </div>
+    <div class="cell">
+      <h4>Agent 不能替你做的</h4>
+      <ul class="tight">
+        <li>判断这个指标在业务上有没有意义；</li>
+        <li>发现“数字算错了但图很好看”；</li>
+        <li>对最终结论负责；</li>
+        <li>替你解释为什么删了那 5 行。</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3 id="ag-prompt">2. 提示词的五段结构</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>段落</th><th>写什么</th><th>例子</th></tr></thead>
+      <tbody>
+        <tr><td>角色 / 背景</td><td>你是谁、在做什么课、面向谁</td><td>“你是我的数据分析助教，我在做一份课程订单分析。”</td></tr>
+        <tr><td>数据</td><td>文件名、字段、行数、已知问题</td><td>“订单.xlsx，7 列，5 行商品信息为空，金额为 0。”</td></tr>
+        <tr><td>任务</td><td>要算什么、画什么、回答什么问题</td><td>“按日汇总金额，画柱形 + 7 日移动平均。”</td></tr>
+        <tr><td>输出规格</td><td>代码、图、文件名、分辨率、结论</td><td>“保存 case1.png，dpi=160；先代码后三句结论。”</td></tr>
+        <tr><td>约束与自检</td><td>不能做什么、什么算合格</td><td>“不要改原文件；不要编数字；列出不确定处。”</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="ag-prompts">3. 五个可直接用的提示词</h3>
+  <p class="small">把方括号里的内容换成你的实际情况。提示词不是越长越好，但“数据、任务、规格、自检”四样不能缺。</p>
+
+  <div class="prompt-card">
+    <div class="pc-head"><b>提示词 A · 数据体检（先别画图）</b><span>适合开场 5 分钟</span><button class="pc-copy">复制提示词</button></div>
+    <pre>你是我的数据分析助教。我给你一份 Excel：【订单.xlsx】，字段为：订单编号、订单日期、用户ID、商品名称、单价、数量、金额；共 310 行，已知有 5 行商品名称/单价/数量为空、金额为 0。
+
+请先不要画图，只做数据体检，按下面四块输出：
+1. 行列数、每列的数据类型、缺失值数量；
+2. 你认为必须清洗的问题（最多 3 个），按优先级排序，并说明判断理由；
+3. 每个问题对应的 pandas 代码（只读原文件，不要修改，不要覆盖）；
+4. 清洗前后各多少行，总金额是否变化，为什么。
+
+约束：中文回答；代码基于 pandas；所有数字必须来自你实际运行的结果，不要编造；最后单独列出你不确定的地方。</pre>
+  </div>
+
+  <div class="prompt-card">
+    <div class="pc-head"><b>提示词 B · 单张图（日趋势）</b><span>适合对照案例 1</span><button class="pc-copy">复制提示词</button></div>
+    <pre>基于已经清洗好的 DataFrame clean（305 行，订单日期已用 parse_dates 转成日期），画 2021 年 2 月的日销售额图。
+
+要求：
+- 柱子表示每日销售额，另加一条 7 日移动平均线；
+- 标题写结论，不写“折线图”三个字；x 轴“日期”，y 轴“销售额（元）”；
+- 标出最高日和最低日的数值；
+- 中文字体用 SimHei，负号正常显示；有图例，去掉上/右边框；
+- 保存为 case1_daily.png，dpi=160，bbox_inches="tight"。
+
+输出顺序：完整可运行代码（含 import 和读取数据，不省略）→ 代码运行后的关键数字 → 三句读图结论。
+约束：不要修改 clean 的原数据；不要用随机数或假数据。</pre>
+  </div>
+
+  <div class="prompt-card">
+    <div class="pc-head"><b>提示词 C · 2×2 看板</b><span>适合课后总结</span><button class="pc-copy">复制提示词</button></div>
+    <pre>用同一份 clean 数据画一张 2×2 看板，四格分别是：
+① 日销售额 + 7 日移动平均；
+② 各商品销售额占比（横向条形，按金额排序，标百分比）；
+③ 周一到周日客单价（订单数标在柱顶）；
+④ 订单金额分布直方图，画出均值和中位数两条竖线。
+
+统一规格：
+- figsize=(11, 7.6)，总标题“订单数据分析看板 · 2021-02 · 305 笔有效订单”；
+- 每格有小标题，坐标轴有单位，类别名不重叠；
+- 中文字体 SimHei；配色不超过三种主色；
+- 保存 case6_dashboard.png，dpi=160，bbox_inches="tight"。
+
+输出：完整代码 + 每格一句话结论 + 一张验收清单（标题/单位/图例/标注/中文/保存六项逐项打勾）。
+约束：如果某个数据不够画图，直接说明，不要用假数据补。</pre>
+  </div>
+
+  <div class="prompt-card">
+    <div class="pc-head"><b>提示词 D · 审查与纠错</b><span>Agent 写完先别信</span><button class="pc-copy">复制提示词</button></div>
+    <pre>下面是我运行后得到的代码、报错信息和图。【粘贴代码 / 报错 / 描述图】。
+
+请按六条检查，只指出错误和最小修改点，不要重写全部代码：
+1. 日期是否真的转成了日期类型，rolling/resample 是否因此报错；
+2. 缺失值处理是否改变了总金额或订单数，口径是否说清；
+3. 分组聚合的字段和聚合函数是否配对（sum / count / mean）；
+4. 图的标题、坐标轴单位、图例、关键标注是否齐全；
+5. 中文字体是否生效，负号是否正常；
+6. 结论里的每个数字能否由代码复算出来。
+
+输出格式：问题 → 证据（代码行/报错）→ 最小修改 → 改完后的预期结果。不要编造没有出现的报错。</pre>
+  </div>
+
+  <div class="prompt-card">
+    <div class="pc-head"><b>提示词 E · 图注与结论</b><span>最后一公里</span><button class="pc-copy">复制提示词</button></div>
+    <pre>根据下面四个结果，写一段图注和三句结论。读者是没看过数据的大一学生。
+
+结果：
+- 日销售额最高 33,944.25 元（2/10），最低 3,285.50 元（2/26）；
+- 运动服占 28.7%，围巾占 4.7%；
+- 周三客单价 1,668.57 元，周五 1,060.89 元；
+- 金额均值 1,371.71 元，中位数 1,052.80 元。
+
+要求：
+- 图注说清“图里有什么、单位是什么、数据范围”；
+- 三句结论分别对应趋势、结构、分布，每句必须带一个数字；
+- 不写“显著提升”“大幅增长”这类没有统计检验的词；
+- 不把相关说成因果；不确定的地方明确写“这份数据不能说明”。</pre>
+  </div>
+
+  <h3 id="ag-demo">4. 一次真实的迭代：Agent 第一版也会错</h3>
+  <p>下面这段对话是课堂演示的简化版。重点不是“Agent 一次就对”，而是每一步都能指出它错在哪、怎么改。</p>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>轮次</th><th>我说的</th><th>Agent 做的</th><th>我发现的问题</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>“画 2 月日销售额折线，加 7 日均线。”</td><td>直接 <code class="inline">pd.read_excel</code> 后 <code class="inline">rolling(7)</code>。</td><td>日期是字符串，<code class="inline">rolling</code> 按行号算，不是按天；报错或结果错位。</td></tr>
+        <tr><td>2</td><td>“日期列要用 parse_dates，先按日 groupby 再 rolling。”</td><td>补了 <code class="inline">parse_dates</code>，但没 <code class="inline">sort_index</code>。</td><td>折线锯齿状，7 日均线跟着乱跳。</td></tr>
+        <tr><td>3</td><td>“按日期排序；最高/最低点标出来；中文用 SimHei。”</td><td>图基本对，但最低点标注被右边缘裁掉。</td><td>文字超出画布；需要调偏移或 <code class="inline">bbox_inches="tight"</code>。</td></tr>
+        <tr><td>4</td><td>“把最低点标注移到点的左上方，加箭头；再检查数字能否复算。”</td><td>给出最终图与复算结果。</td><td>通过。保存 PNG，写三句结论。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="warn"><b>不要接受“看起来对”的图。</b>Agent 最常见的三个错误：① 把字符串日期当日期用；② 用 <code class="inline">mean</code> 代替 <code class="inline">sum</code>（或反过来）；③ 图中中文方框但它在文字里说“已设置字体”。验收时只看图和数据，不看它的自述。</div>
+
+  <h3 id="ag-result">5. 目标产物：一张能交的看板</h3>
+  <p>下面是手写版看板。Agent 的任务是用提示词 C 复现它；不要求像素级一样，但六项验收必须全过。</p>
+
+  <figure class="figure">
+    <img src="assets/python-bigdata-2026/lesson10/figs/fig_case6_dashboard.png" alt="订单数据 2×2 看板，作为 Agent 任务的目标产物" loading="lazy">
+    <figcaption>图 10-7　Agent 任务的目标产物：四格分别回答趋势、结构、周内、分布四个问题。评分看“信息是否完整、数字是否可复算”，不看配色是否相同。</figcaption>
+  </figure>
+
+  <h4>验收清单（六项，缺一不算完成）</h4>
+  <ul class="checklist">
+    <li><b>标题：</b>总标题 + 每格小标题，标题写结论或对象，不写“图 1”。</li>
+    <li><b>单位：</b>金额轴写“元”，数量轴写“件”，日期轴写“日期”。</li>
+    <li><b>图例：</b>多系列必须有图例；单系列可省，但颜色含义要在标题/图注里说清。</li>
+    <li><b>标注：</b>最高/最低、最大占比、均值/中位数等关键数字至少标一处。</li>
+    <li><b>中文：</b>无方框、无负号乱码；类别名不重叠、不被裁切。</li>
+    <li><b>保存：</b>PNG 文件名固定、<code class="inline">dpi≥150</code>、<code class="inline">bbox_inches="tight"</code>，打开能看清小字。</li>
+  </ul>
+
+  <h3 id="ag-record">6. 课后作业：交四样，不只交一张图</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>要交的</th><th>具体要求</th><th>分值建议</th></tr></thead>
+      <tbody>
+        <tr><td>① 提示词</td><td>你实际发给 Agent 的完整提示词（可多轮，按顺序贴），标出你改过的地方。</td><td>30</td></tr>
+        <tr><td>② 代码</td><td>能独立运行的 .py 文件，含 import、读取数据、清洗、绘图、保存；不要只交截图。</td><td>30</td></tr>
+        <tr><td>③ 图</td><td>一张 2×2 看板 PNG，满足上面六项验收；文件名 <code class="inline">学号_姓名_dashboard.png</code>。</td><td>25</td></tr>
+        <tr><td>④ 结论</td><td>三句话，每句带一个数字；最后一句写“这份数据不能说明什么”。</td><td>15</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="prompt-card">
+    <div class="pc-head"><b>AI 使用记录模板</b><span>附在作业最后</span><button class="pc-copy">复制模板</button></div>
+    <pre>【AI 使用记录】
+工具与版本：
+使用时间：
+我的提示词（摘要或全文）：
+Agent 返回了什么（代码/图/结论）：
+我改了哪些地方（至少写一处）：
+我如何验证数字（复算/对照/换数据）：
+最终结论（三句，每句带数字）：</pre>
+  </div>
+
+  <div class="note">这份记录不是形式主义。考试时没有 Agent，能自己写出 <code class="inline">groupby</code>、<code class="inline">rolling</code>、<code class="inline">subplots</code> 才算数；Agent 的作用是让你把“要什么”想得更清楚，而不是替你记住 API。</div>
+</section>
+
+<section id="download">
+  <div class="sec-head">
+    <div class="sec-num">八</div>
+    <div><h2>数据与代码下载</h2><p class="sec-sub">一份订单数据 + 六个案例的完整脚本 + 五个提示词 + 一次打包</p></div>
+  </div>
+
+  <p>本页所有图都由同一份 <code class="inline">订单.xlsx</code> 跑出来。脚本按案例顺序清洗、聚合、画图，运行后在当前目录生成六张 PNG；提示词文档可以直接复制到任何 Agent 对话框里。</p>
+
+  <h3 id="dl-1">一、数据文件</h3>
+  <div class="tbl-wrap"><table class="dl-table">
+    <thead><tr><th style="width:34%">文件名（点击下载）</th><th>内容</th><th style="width:12%">大小</th></tr></thead>
+    <tbody>
+      <tr><td><a class="dl-link" href="assets/python-bigdata-2026/lesson10/%E8%AE%A2%E5%8D%95.xlsx">订单.xlsx</a></td><td>原始数据：310 行 × 7 列，含 5 行商品信息缺失、金额为 0 的记录；六个案例共用</td><td class="dl-size">90.0 KB</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 id="dl-2">二、第 9 章可视化示例的数据与代码</h3>
+  <p class="small">第二—四节、第六节沿用了第 9 次课的教材示例；示例代码在上课时已经跑过，这里补上数据文件，方便课后重跑。</p>
+  <div class="tbl-wrap"><table class="dl-table">
+    <thead><tr><th style="width:34%">文件名（点击下载）</th><th>内容</th><th style="width:12%">大小</th></tr></thead>
+    <tbody>
+      <tr><td><a class="dl-link" href="assets/python-bigdata-2026/lesson10/%E4%BA%A7%E9%87%8F.csv">产量.csv</a></td><td>例 9-1—9-4、9-7—9-9 用的产量数据：4 个季度 × A/B/C 三组（GBK 编码，<code class="inline">index_col=0</code>）</td><td class="dl-size">82 B</td></tr>
+      <tr><td><a class="dl-link" href="assets/python-bigdata-2026/lesson10/%E8%AE%A2%E5%8D%95_new.xlsx">订单_new.xlsx</a></td><td>第 9 章后半段与 9.4 案例用的订单数据：305 行 × 9 列，比 订单.xlsx 多出「地区编码」「周次」两列</td><td class="dl-size">18.3 KB</td></tr>
+      <tr><td><a class="dl-link" href="assets/python-bigdata-2026/lesson10/%E7%AC%AC9%E7%AB%A0_%E5%8F%AF%E8%A7%86%E5%8C%96%E7%A4%BA%E4%BE%8B%E4%BB%A3%E7%A0%81.py">第9章_可视化示例代码.py</a></td><td>教材 chpt9-1—18 共 18 段示例代码合集，与第二—四、六节一一对应</td><td class="dl-size">12.6 KB</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 id="dl-3">三、本页六个案例的代码与提示词</h3>
+  <div class="tbl-wrap"><table class="dl-table">
+    <thead><tr><th style="width:34%">文件名（点击下载）</th><th>内容</th><th style="width:12%">大小</th></tr></thead>
+    <tbody>
+      <tr><td><a class="dl-link" href="assets/python-bigdata-2026/lesson10/%E7%AC%AC10%E6%AC%A1%E8%AF%BE_%E5%85%AD%E4%B8%AA%E6%A1%88%E4%BE%8B.py">第10次课_六个案例.py</a></td><td>从清洗到 2×2 看板的完整脚本；运行后打印关键数字并保存 case1—case6 六张图</td><td class="dl-size">9.1 KB</td></tr>
+      <tr><td><a class="dl-link" href="assets/python-bigdata-2026/lesson10/%E4%BA%94%E4%B8%AA%E6%8F%90%E7%A4%BA%E8%AF%8D.md">五个提示词.md</a></td><td>数据体检、单图、看板、审查纠错、图注结论五段提示词，附一次真实迭代记录与六项验收清单</td><td class="dl-size">5.9 KB</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 id="dl-4">四、一次打包下载</h3>
+  <div class="datacard">
+    <div class="dc-name">第10次课_六个案例_资料包.zip<span class="dc-tag">83.0 KB · 数据 + 脚本 + 提示词 + 说明</span></div>
+    <div class="dc-body">
+      <p>把订单数据、完整脚本、五个提示词和一份 README 打成一个 zip，解压后即可使用。</p>
+      <p><a class="dl-link" href="assets/python-bigdata-2026/lesson10/%E7%AC%AC10%E6%AC%A1%E8%AF%BE_%E5%85%AD%E4%B8%AA%E6%A1%88%E4%BE%8B_%E8%B5%84%E6%96%99%E5%8C%85.zip"><span class="nb">⬇ 下载第10次课_六个案例_资料包.zip（83.0 KB）</span></a></p>
+    </div>
+    <div class="dc-meta">解压后先看 README_使用说明.md；运行脚本前确认 订单.xlsx 与脚本在同一文件夹。</div>
+  </div>
+
+  <div class="warn"><b>运行环境</b>：Python 3.10+；<code class="inline">pip install pandas openpyxl matplotlib</code>（本机实测 Python 3.10.20 + pandas 2.3.3 + matplotlib 3.10.9）。绘图用 Windows 的 SimHei 字体，macOS / Linux 把 <code class="inline">font.sans-serif</code> 改成系统里有的中文字体即可。脚本只读 <code class="inline">订单.xlsx</code>，不会覆盖原文件。</div>
+</section>
+
+<section id="summary">
+  <div class="sec-head">
+    <div class="sec-num">九</div>
+    <div><h2>一页带走：把六张图连成一个故事</h2><p class="sec-sub">复习、案例、Agent 三部分，最后都落到“能不能用图回答一个问题”</p></div>
+  </div>
+
+  <div class="note">第 9 章的可视化内容已并入本页第二—六节。上次课没跟上的同学，先看第一节的六站流水线，再从第二节的图表选型开始；不需要补第 9 次课的另一套练习。</div>
+
+  <h3 id="sum-pipe">1. 一条流水线，六个动作</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>动作</th><th>核心代码</th><th>这一步要回答的问题</th><th>最容易错</th></tr></thead>
+      <tbody>
+        <tr><td>读</td><td><code class="inline">pd.read_excel(..., parse_dates=["订单日期"])</code></td><td>数据从哪来、日期是不是日期</td><td>不写 <code class="inline">parse_dates</code>，后面对字符串做日期运算</td></tr>
+        <tr><td>看</td><td><code class="inline">head() / info() / describe() / isnull().sum()</code></td><td>多少行、什么类型、缺什么</td><td>只看前五行就下结论</td></tr>
+        <tr><td>洗</td><td><code class="inline">dropna(subset=[...])</code> + 条件筛选</td><td>哪些行不能进分析、为什么</td><td>把“缺商品名”当成“缺金额”，或直接 <code class="inline">fillna(0)</code></td></tr>
+        <tr><td>选</td><td><code class="inline">df[df["金额"] > 0]</code>、<code class="inline">loc / iloc</code></td><td>分析口径是哪一批订单</td><td>清洗后不核对行数与总金额</td></tr>
+        <tr><td>算</td><td><code class="inline">groupby(...).agg(...)</code>、<code class="inline">pivot_table</code>、<code class="inline">cut</code></td><td>按什么分组、算 sum 还是 mean</td><td>把“总额”和“客单价”混着说</td></tr>
+        <tr><td>画</td><td><code class="inline">fig, ax = plt.subplots()</code> + 标题/单位/标注</td><td>这张图让读者看到什么</td><td>图很漂亮，但标题没结论、轴没单位</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="sum-charts">2. 六张图，六个问题</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>图</th><th>回答的问题</th><th>关键数字</th><th>换一种图会怎样</th></tr></thead>
+      <tbody>
+        <tr><td>日销售额 + 7 日均线</td><td>二月的节奏是什么</td><td>最高 33,944（2/10），最低 3,286（2/26）</td><td>只画折线也能看趋势，但柱形更容易比较单日高低</td></tr>
+        <tr><td>商品销售额横向条形</td><td>谁贡献了销售额</td><td>运动服 28.7%，围巾 4.7%</td><td>饼图能看占比，但五个以上类别、或要比较接近的份额时，条形更准</td></tr>
+        <tr><td>周内客单价</td><td>哪天下单最“贵”</td><td>周三 1,668.57，周五 1,060.89</td><td>用总额会混入“订单多”的影响，必须用平均每单</td></tr>
+        <tr><td>数量 × 金额散点</td><td>买得多，金额一定高吗</td><td>r = 0.56，按商品分层</td><td>只看相关系数会忽略“同样 20 件，金额差十倍”</td></tr>
+        <tr><td>金额分布</td><td>大多数订单花多少钱</td><td>均值 1,371.71，中位数 1,052.80</td><td>只报均值会被高额订单拉高；右偏数据要同时看中位数</td></tr>
+        <tr><td>2×2 看板</td><td>四件事能否放在一页</td><td>趋势、结构、周内、分布</td><td>四张单独的图也能讲，但看板更适合汇报和对比</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="sum-sentence">3. 结论的三句式</h3>
+  <div class="grid3">
+    <div class="cell"><h4>第一句：趋势</h4><p>“2 月销售额从月初的 2 万左右冲高到 2 月 10 日的 33,944 元，随后回落到月末的 3,286 元。”</p></div>
+    <div class="cell"><h4>第二句：结构</h4><p>“运动服贡献 28.7% 的销售额，围巾单量最多但只占 4.7%，是低价走量。”</p></div>
+    <div class="cell"><h4>第三句：限制</h4><p>“金额均值 1,371.71 元、中位数 1,052.80 元，说明分布右偏；这份数据不能说明促销或季节因素。”</p></div>
+  </div>
+  <p class="small">每句至少带一个数字；第三句写“不能说明什么”，比硬编一个原因更可信。</p>
+
+  <h3 id="sum-errors">4. 五个高频错误，考前再看一遍</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>错误写法</th><th>后果</th><th>正确写法</th></tr></thead>
+      <tbody>
+        <tr><td><code class="inline">df["订单日期"].rolling(7)</code></td><td>按行号滚动，不是按天</td><td><code class="inline">df.groupby("订单日期")["金额"].sum().sort_index().rolling(7).mean()</code></td></tr>
+        <tr><td><code class="inline">clean.groupby("商品")["金额"].mean()</code></td><td>算的是“平均每单”，不是总销售额</td><td>要总额用 <code class="inline">sum()</code>，要客单价用 <code class="inline">mean()</code>，并在标题里写清</td></tr>
+        <tr><td><code class="inline">ax.set_title("销售额")</code></td><td>读者不知道结论</td><td><code class="inline">ax.set_title("运动服约占三成，围巾不足 5%")</code></td></tr>
+        <tr><td><code class="inline">plt.savefig("a.png")</code> 后再 <code class="inline">plt.show()</code></td><td>先存后显，图可能是空白</td><td>先 <code class="inline">tight_layout()</code>，再 <code class="inline">savefig(..., bbox_inches="tight")</code>，最后 <code class="inline">show()</code></td></tr>
+        <tr><td>把 <code class="inline">corr = 0.56</code> 写成“数量导致金额上升”</td><td>相关当因果</td><td>写“数量与金额正相关；同一数量下不同商品金额差异明显”</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="sum-homework">5. 课后作业与下节课</h3>
+  <div class="grid2">
+    <div class="cell">
+      <h4>作业（四样一起交）</h4>
+      <ol class="tight">
+        <li>你实际发给 Agent 的提示词（可多轮，标出修改）；</li>
+        <li>能独立运行的 .py 文件；</li>
+        <li>一张 2×2 看板 PNG，满足六项验收；</li>
+        <li>三句结论，每句带数字，最后一句写“不能说明什么”。</li>
+      </ol>
+    </div>
+    <div class="cell">
+      <h4>下节课：期末复习</h4>
+      <ul class="tight">
+        <li>按期末题型与章节考点逐项过一遍；</li>
+        <li>重点：Pandas 清洗与聚合、日期处理、Matplotlib 六类图、图注与结论；</li>
+        <li>带上你这学期错过的题、没跑通的代码，课上集中讲；</li>
+        <li>复习课不引入新知识点，只做“查漏 + 变式 + 限时练”。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="key">学完这一课，你应该能独立完成：给定一份带缺失值的订单表，在 30 分钟内清洗、算出三个指标、画出两张图，并写出三句带数字的结论。做不到，就回到第一节的六站流水线，逐站补。</div>
+
+  <p class="small">页面所有数字均由 <code class="inline">订单.xlsx</code> 现场计算；图表代码与下载脚本一致。发现错漏，欢迎在课上或课程群指出。</p>
+</section>
+
+﻿</main>
+<footer>
+  <div class="f-main">中华女子学院 · Python大数据分析基础</div>
+  <div>第 10 次课 · Pandas 总复习、六个订单案例 与 Matplotlib 工具箱 · 2026-12-11（第 15 周，4 学时）· 授课人：孙琪翔</div>
+  <div style="margin-top:6px;font-size:12px;opacity:.7;">本页依据课程课件《8-Pandas 数据处理与分析新》《9-数据可视化-新》、教材第 8、9 章与期末复习范围整理；六个案例的图由本机脚本对 订单.xlsx 实跑生成（Python 3.10.20 / pandas 2.3.3 / matplotlib 3.10.9），非截图；第 9 章示例图沿用原图，代码与讲解已迁入本页。</div>
+  <div style="margin-top:12px;font-size:14px;">
+    <a href="python-bigdata-2026.html">课程主页</a><span style="opacity:.45;margin:0 8px;">|</span>
+    <a href="python-bigdata-2026-lesson1.html">第1次课</a><span style="opacity:.45;margin:0 8px;">|</span><a href="python-bigdata-2026-lesson2.html">第2次课</a><span style="opacity:.45;margin:0 8px;">|</span><a href="python-bigdata-2026-lesson3.html">第3次课</a><span style="opacity:.45;margin:0 8px;">|</span><a href="python-bigdata-2026-lesson4.html">第4次课</a><span style="opacity:.45;margin:0 8px;">|</span><a href="python-bigdata-2026-lesson5.html">第5次课</a><span style="opacity:.45;margin:0 8px;">|</span><a href="python-bigdata-2026-lesson6.html">第6次课</a><span style="opacity:.45;margin:0 8px;">|</span><a href="python-bigdata-2026-lesson7.html">第7次课</a><span style="opacity:.45;margin:0 8px;">|</span><a href="python-bigdata-2026-lesson8.html">第8次课</a><span style="opacity:.45;margin:0 8px;">|</span><a href="python-bigdata-2026-lesson9.html">第9次课</a><span style="opacity:.45;margin:0 8px;">|</span><a href="python-bigdata-2026-lesson10.html">第10次课（本页）</a>
+  </div>
+</footer>
+
+<button id="toTop" title="回到顶部" aria-label="回到顶部">↑</button>
+
+<noscript><div class="js-warn">本页的复制代码、导航高亮与回到顶部需要 JavaScript。请在浏览器设置里允许 JavaScript，或改用 Chrome / Edge 打开本页。</div></noscript>
+<script>
+document.documentElement.setAttribute('data-js', 'ok');
+
+/* ===== 复制代码 / 复制提示词 ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  function fallback(text, done) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); done(); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+  document.querySelectorAll('.btn-copy, .pc-copy').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var box = btn.closest('.demo, .prompt-card');
+      var pre = box ? box.querySelector('pre') : null;
+      if (!pre) return;
+      var text = pre.textContent;
+      var old = btn.textContent;
+      var done = function () {
+        btn.textContent = '已复制 ✓';
+        btn.classList.add('ok');
+        setTimeout(function () { btn.textContent = old; btn.classList.remove('ok'); }, 1500);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () { fallback(text, done); });
+      } else {
+        fallback(text, done);
+      }
+    });
+  });
+});
+
+/* ===== 迁移自第 9 课的「运行看结果」按钮 ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('.btn-run').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var box = btn.closest('.demo');
+      if (!box) return;
+      box.classList.add('shown');
+      btn.textContent = '✓ 已显示运行结果';
+    });
+  });
+  document.querySelectorAll('.btn-fig').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var box = btn.closest('.demo');
+      if (!box) return;
+      box.classList.add('shown');
+      btn.textContent = '✓ 已显示运行结果';
+    });
+  });
+});
+
+/* ===== 移动端：宽表格补“可左右滑动”提示 ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('.tbl-wrap').forEach(function (w) {
+    if (w.scrollWidth <= w.clientWidth + 2) return;
+    if (w.previousElementSibling && w.previousElementSibling.classList.contains('tbl-hint')) return;
+    var d = document.createElement('div');
+    d.className = 'tbl-hint';
+    d.textContent = '表格可左右滑动 →';
+    w.parentNode.insertBefore(d, w);
+  });
+});
+/* ===== 导航滚动高亮 ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  var links = {};
+  document.querySelectorAll('#nav a[data-sec]').forEach(function (a) {
+    links[a.getAttribute('data-sec')] = a;
+  });
+  var ids = Object.keys(links);
+  function setOn(id) {
+    document.querySelectorAll('#nav a').forEach(function (a) { a.classList.remove('on'); });
+    if (links[id]) links[id].classList.add('on');
+  }
+  if ('IntersectionObserver' in window) {
+    var obs = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting) setOn(en.target.id);
+      });
+    }, { rootMargin: '-20% 0px -65% 0px' });
+    ids.forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) obs.observe(el);
+    });
+  }
+  document.querySelectorAll('#nav a').forEach(function (a) {
+    a.addEventListener('click', function () {
+      var id = a.getAttribute('data-sec');
+      if (id) setOn(id);
+    });
+  });
+  var navInner = document.getElementById('navInner');
+  var active = document.querySelector('#nav a.on');
+  if (navInner && active) {
+    var left = active.offsetLeft - navInner.clientWidth / 2 + active.clientWidth / 2;
+    navInner.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
+  }
+});
+
+/* ===== 导航横向拖拽（桌面鼠标） ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  var el = document.getElementById('navInner');
+  if (!el) return;
+  var down = false, startX = 0, startLeft = 0, moved = false;
+  el.addEventListener('mousedown', function (e) {
+    down = true; moved = false; startX = e.pageX; startLeft = el.scrollLeft;
+    el.classList.add('dragging');
+  });
+  window.addEventListener('mouseup', function () {
+    down = false; el.classList.remove('dragging');
+  });
+  el.addEventListener('mousemove', function (e) {
+    if (!down) return;
+    var dx = e.pageX - startX;
+    if (Math.abs(dx) > 4) moved = true;
+    el.scrollLeft = startLeft - dx;
+  });
+  el.addEventListener('click', function (e) {
+    if (moved) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+});
+
+/* ===== 回到顶部 ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  var toTop = document.getElementById('toTop');
+  if (!toTop) return;
+  function check() {
+    if (window.scrollY > 600) toTop.classList.add('show');
+    else toTop.classList.remove('show');
+  }
+  window.addEventListener('scroll', check);
+  check();
+  toTop.addEventListener('click', function () {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+});
+</script>
+<script src="assets/python-bigdata-2026/reader/reader.js" defer></script>
+</body>
+</html>

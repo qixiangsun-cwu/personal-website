@@ -1,0 +1,97 @@
+/* Shared reading controls for the Python big-data course pages.
+   Used by lesson10 and lesson11. Scoped under .rd- to avoid page collisions. */
+.rd{
+  position:fixed;right:26px;bottom:88px;z-index:120;
+  font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",Arial,sans-serif;
+  font-size:13px;line-height:1.5;color:#24303f;
+}
+.rd-btn{
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  height:42px;padding:0 15px;border:1px solid var(--line,#e2e6ee);border-radius:999px;
+  background:#fff;color:#17345c;cursor:pointer;
+  box-shadow:0 6px 20px rgba(18,35,63,.12),0 1px 0 rgba(255,255,255,.9) inset;
+  transition:border-color .18s,box-shadow .18s,transform .18s;
+}
+.rd-btn:hover{border-color:var(--blue,#2e5d92);box-shadow:0 8px 24px rgba(18,35,63,.17);transform:translateY(-1px);}
+.rd-btn .rd-aa{font-size:15px;font-weight:800;letter-spacing:-.5px;}
+.rd-btn em{font-style:normal;font-size:13px;font-weight:600;color:#43536a;}
+.rd-panel{
+  position:absolute;right:0;bottom:calc(100% + 12px);width:300px;
+  padding:16px;background:#fff;border:1px solid #e4e9f1;border-radius:16px;
+  box-shadow:0 22px 54px rgba(15,32,56,.20),0 2px 8px rgba(15,32,56,.06);
+}
+.rd-panel[hidden]{display:none;}
+.rd-head{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.rd-title{font-size:14px;font-weight:800;color:#12233f;letter-spacing:.4px;}
+.rd-close{
+  width:26px;height:26px;border:0;border-radius:8px;background:#f3f6fa;
+  color:#69788c;font-size:18px;line-height:1;cursor:pointer;
+}
+.rd-close:hover{background:#e8eef7;color:#17345c;}
+.rd-cap{margin:14px 0 7px;font-size:11px;font-weight:700;letter-spacing:1.2px;color:#8794a6;}
+.rd-modes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:5px;background:#f3f6fa;border-radius:12px;}
+.rd-modes button{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  min-height:52px;padding:6px 3px;border:0;border-radius:9px;background:transparent;
+  color:#4b5b70;cursor:pointer;font-family:inherit;
+}
+.rd-modes button b{font-size:13px;font-weight:700;line-height:1.2;}
+.rd-modes button small{font-size:10.5px;line-height:1.3;color:#8a97a9;white-space:nowrap;}
+.rd-modes button.on{background:#fff;color:#123a66;box-shadow:0 2px 8px rgba(20,40,70,.12);}
+.rd-modes button.on small{color:#5b708e;}
+.rd-hr{height:1px;background:#edf0f5;margin:14px 0 12px;}
+.rd-row{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.rd-row>span{font-size:12.5px;color:#5b6474;white-space:nowrap;}
+.rd-fonts{display:flex;border:1px solid #e2e7ef;border-radius:9px;overflow:hidden;background:#fff;}
+.rd-fonts button{
+  border:0;background:transparent;padding:6px 12px;font-size:12px;color:#5b6474;
+  cursor:pointer;font-family:inherit;
+}
+.rd-fonts button+button{border-left:1px solid #edf0f5;}
+.rd-fonts button.on{background:#eaf1fb;color:#17345c;font-weight:700;}
+.rd-note{margin:12px 0 0;color:#8b97a8;font-size:11px;line-height:1.55;}
+
+/* Outline: keep the skeleton, tables, warnings, key blocks and self-test. */
+body.mode-outline .demo,
+body.mode-outline .note,
+body.mode-outline .bridge,
+body.mode-outline .mock .mb,
+body.mode-outline p:not(.cap):not(.sub):not(.sec-sub){display:none;}
+body.mode-outline main::before{
+  content:"提纲模式：已隐藏代码与讲解，只保留标题、表格、关键提示与自测题";
+  display:block;max-width:1060px;margin:16px auto 0;padding:10px 16px;
+  background:#eef3fa;border:1px solid #d7e2f2;border-radius:8px;
+  color:#36506f;font-size:14px;line-height:1.6;
+}
+
+/* Projection: bigger type and a wider canvas for classroom screens. */
+body.mode-project{font-size:20px;line-height:1.95;}
+body.mode-project main{max-width:1240px;padding-top:24px;}
+body.mode-project .hero-inner,
+body.mode-project .nav-inner{max-width:1240px;}
+body.mode-project .hero h1{font-size:50px;line-height:1.2;}
+body.mode-project .hero .sub{font-size:20px;line-height:1.8;max-width:1120px;}
+body.mode-project .sec-head h2{font-size:38px;line-height:1.3;}
+body.mode-project h3{font-size:28px;line-height:1.45;}
+body.mode-project p,
+body.mode-project li{font-size:20px;line-height:1.95;}
+body.mode-project p{max-width:1000px;}
+body.mode-project .sub,
+body.mode-project .sec-sub{font-size:19px;}
+body.mode-project .sec-head p.sec-sub{max-width:none;}
+body.mode-project table{font-size:17px;line-height:1.75;}
+body.mode-project pre.code,
+body.mode-project .demo pre{font-size:18px;line-height:1.8;}
+body.mode-project code.inline{font-size:.92em;}
+body.mode-project .sec-num{width:50px;height:50px;font-size:19px;}
+body.mode-project .nav-inner a{font-size:15px;}
+body.mode-project .kicker{font-size:16px;}
+body.mode-project .meta span{font-size:15px;}
+body.mode-project .reader-btn{font-size:14px;}
+
+@media(max-width:700px){
+  .rd{right:14px;bottom:80px;}
+  .rd-btn{height:40px;padding:0 13px;}
+  .rd-btn em{display:none;}
+  .rd-panel{width:min(300px,calc(100vw - 28px));padding:14px;}
+}
