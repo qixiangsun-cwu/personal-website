@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>第 11 次课 · 期末复习：一条主线，五站走完九章 | 2026 Python 大数据分析基础</title>
+<title>第 11 次课 · 期末复习：四节课，一条主线走完九章 | 2026 Python 大数据分析基础</title>
 <style>
 
 
@@ -482,12 +482,12 @@ footer a:hover{text-decoration:underline;}
 <body data-reader-font="sans">
 <header class="hero">
   <div class="hero-inner">
-    <span class="kicker">Python 大数据分析基础 · 第 11 次课 · 复习课</span>
-    <h1>期末复习：一条主线，五站走完九章</h1>
-    <p class="sub">今天只走一条主线：把一份门店销售数据从文件读进来，算成指标，画成一张能说明问题的图。五站，每站固定三问：解决什么问题 → 最小代码是什么 → 最容易错哪一步。</p>
+    <span class="kicker">Python 大数据分析基础 · 第 11 次课 · 4 × 45 分钟</span>
+    <h1>期末复习：四节课，一条主线走完九章</h1>
+    <p class="sub">最后 180 分钟不刷原题：按“基础语法 → 容器与函数 → Pandas 流水线 → 绘图与限时自测”的顺序，把第 1—9 章的知识点和题型一次串完；再用 5 道手写编程题收口。</p>
     <div class="meta">
       <span>中华女子学院</span>
-      <span>2026-12-18 · 第 16 周 · 4 学时</span>
+      <span>2026-12-18 · 第 16 周 · 4 × 45 分钟</span>
       <span>授课人：孙琪翔</span>
       <span>复习课 · 覆盖第 1—9 章</span>
     </div>
@@ -497,39 +497,149 @@ footer a:hover{text-decoration:underline;}
   <div class="nav-inner" id="navInner">
     <a class="nav-back" href="python-bigdata-2026.html">← 课程主页</a>
     <a href="#guide" data-sec="guide" class="on">导览</a>
-    <a href="#map" data-sec="map">主线地图</a>
-    <a href="#base" data-sec="base">①上 写对程序</a>
-    <a href="#func" data-sec="func">①下 流程与函数</a>
-    <a href="#data" data-sec="data">② 装进内存</a>
-    <a href="#pandas" data-sec="pandas">③ 算明白表</a>
-    <a href="#plot" data-sec="plot">④ 画清楚图</a>
-    <a href="#review" data-sec="review">⑤ 考场不丢分</a>
-    <a href="#mock" data-sec="mock">收口 自测</a>
-    <a href="#download" data-sec="download">课后 下载</a>
+    <a href="#map" data-sec="map">四节路线</a>
+    <a href="#base" data-sec="base">①上 基础</a>
+    <a href="#func" data-sec="func">①下 函数</a>
+    <a href="#data" data-sec="data">② 容器文件</a>
+    <a href="#pandas" data-sec="pandas">③ Pandas</a>
+    <a href="#plot" data-sec="plot">④ 绘图</a>
+    <a href="#review" data-sec="review">⑤ 易错</a>
+    <a href="#mock" data-sec="mock">限时自测</a>
+    <a href="#homework" data-sec="homework">雨课堂作业</a>
+    <a href="#download" data-sec="download">下载</a>
   </div>
 </nav>
 <main>
 
+<style id="review-upgrade-css">
+/* 2026-12-17 四节课复习版新增组件 */
+.hw-lead{display:grid;grid-template-columns:1.15fr .85fr;gap:16px;margin:16px 0;}
+.hw-lead .box{background:#fffdf8;border:1px solid var(--line);border-radius:12px;padding:14px 18px;}
+.hw-lead .box h4{font-size:16px;color:var(--blue-deep);margin-bottom:6px;}
+.hw-lead ul{margin:6px 0 0 20px;font-size:14.5px;line-height:1.8;}
+.hw-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0;}
+.hw-card{background:#fffdf8;border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;}
+.hw-card.wide{grid-column:1 / -1;}
+.hw-h{display:flex;align-items:flex-start;gap:10px;padding:12px 16px;background:#fbf8f1;border-bottom:1px solid var(--line-soft);}
+.hw-no{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:32px;border-radius:8px;background:var(--blue-deep);color:#fff;font-weight:800;font-size:14px;letter-spacing:.3px;}
+.hw-h b{display:block;font-size:16px;color:var(--blue-deep);line-height:1.5;}
+.hw-h small{display:block;color:var(--ink-faint);font-size:12.5px;font-weight:400;margin-top:2px;}
+.hw-body{padding:13px 16px 14px;font-size:15px;line-height:1.8;flex:1;}
+.hw-body p{margin:5px 0;}
+.hw-io{background:#f7f6f2;border:1px solid var(--line-soft);border-radius:8px;padding:8px 12px;margin:8px 0;font-size:13.5px;line-height:1.75;}
+.hw-io b{color:var(--blue-deep);}
+.hw-ex{background:#f4f7fb;border-left:3px solid var(--blue);padding:7px 11px;margin:8px 0;font-size:13px;line-height:1.7;border-radius:0 6px 6px 0;overflow-x:auto;}
+.hw-ex code{font-family:Consolas,"Courier New",monospace;font-size:12.5px;white-space:pre-wrap;}
+.hw-foot{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:9px 16px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--ink-faint);background:#fffdf8;}
+.hw-foot .pts{color:var(--gold);font-weight:800;}
+.hw-hint{border:1px solid var(--line);border-radius:9px;background:#fbf8f1;margin:8px 0 0;font-size:13.5px;overflow:hidden;}
+.hw-hint summary{cursor:pointer;padding:8px 12px;color:var(--blue-deep);font-weight:700;list-style:none;}
+.hw-hint summary::-webkit-details-marker{display:none;}
+.hw-hint summary::before{content:"＋ ";color:var(--gold);font-weight:800;}
+.hw-hint[open] summary::before{content:"－ ";}
+.hw-hint .mb{padding:8px 12px 10px;border-top:1px solid var(--line-soft);line-height:1.75;font-size:13.5px;}
+.rubric{width:100%;border-collapse:collapse;font-size:14px;}
+.rubric th,.rubric td{border:1px solid var(--line);padding:8px 10px;text-align:left;line-height:1.65;}
+.rubric th{background:#f4f7fb;color:var(--blue-deep);}
+.copybar{display:flex;justify-content:flex-end;margin:-6px 0 8px;}
+.copybtn{font-family:inherit;font-size:13px;cursor:pointer;border:1px solid var(--blue);border-radius:8px;padding:5px 12px;background:#fff;color:var(--blue-deep);font-weight:700;}
+.copybtn:hover{background:var(--blue-soft);}
+.cklist{list-style:none;margin:8px 0 0;padding:0;font-size:14.5px;line-height:1.9;}
+.cklist li::before{content:"☐ ";color:var(--blue);font-weight:700;}
+.timeline{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0;}
+.timeline .tl{background:#fffdf8;border:1px solid var(--line);border-top:4px solid var(--blue);border-radius:9px;padding:10px 12px;font-size:13px;line-height:1.7;}
+.timeline .tl b{display:block;color:var(--blue-deep);font-size:14px;margin-bottom:2px;}
+.timeline .tl em{font-style:normal;color:var(--gold);font-weight:700;font-size:12px;display:block;}
+@media(max-width:900px){.hw-lead{grid-template-columns:1fr;}.timeline{grid-template-columns:1fr 1fr;}}
+@media(max-width:760px){.hw-grid{grid-template-columns:1fr;}.timeline{grid-template-columns:1fr;}.hw-h b{font-size:15px;}}
+
+/* ===== 作业区（新结构） ===== */
+.hw-lead .hw-box{background:#fffdf8;border:1px solid var(--line);border-radius:12px;padding:14px 18px;}
+.hw-lead .hw-box h4{font-size:16px;color:var(--blue-deep);margin:0 0 6px;}
+.hw-lead .hw-box ul{margin:6px 0 0 20px;font-size:14.5px;line-height:1.8;}
+.hw-flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 18px;}
+.hw-flow>div{display:flex;gap:10px;align-items:center;background:#f6f9fd;border:1px solid #dbe6f4;border-radius:10px;padding:10px 14px;font-size:13.5px;line-height:1.6;}
+.hw-flow b{color:var(--blue);font-size:12px;letter-spacing:.5px;white-space:nowrap;}
+.hw-card{padding:16px 18px 14px;}
+.hw-card.hw-wide{grid-column:1 / -1;}
+.hw-top{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;}
+.hw-top .hw-no{display:inline-block;width:auto;height:auto;border-radius:0;background:none;color:var(--blue);font-weight:800;font-size:15px;letter-spacing:.3px;}
+.hw-tag{font-size:12px;color:#36506f;background:#eef3fa;border-radius:999px;padding:2px 9px;}
+.hw-pts{margin-left:auto;font-size:12px;color:#8a5a0a;font-weight:700;}
+.hw-card h4{font-size:17px;margin:2px 0 8px;line-height:1.5;}
+.hw-card p{font-size:14.5px;line-height:1.8;margin:6px 0;}
+.hw-card .hw-io{font-size:13.5px;color:var(--ink-soft);background:#fbf8f1;border-radius:8px;padding:8px 12px;}
+.hw-card .hw-score{font-size:12.5px;color:#667085;border-top:1px dashed var(--line-soft);padding-top:8px;margin-top:8px;}
+.hw-qs{margin:6px 0 8px;padding-left:22px;}
+.hw-qs li{font-size:14px;line-height:1.8;margin:3px 0;}
+.hw-card .hw-hint{font-size:13px;background:#f7f9fc;border:1px solid #e3ebf5;border-radius:8px;padding:6px 10px;margin:8px 0;}
+.hw-card .hw-hint summary{cursor:pointer;color:#36506f;font-weight:600;padding:0;font-size:13px;}
+.hw-card .hw-hint>div{padding:6px 0 2px;}
+.hw-card .hw-hint ul{margin:0;padding-left:18px;line-height:1.8;}
+.copybar{align-items:center;gap:10px;}
+.copy-label{font-size:12.5px;color:var(--ink-faint);letter-spacing:.3px;margin-right:auto;}
+@media(max-width:900px){.hw-flow{grid-template-columns:1fr;}}
+@media(max-width:760px){.hw-card.hw-wide{grid-column:auto;}}
+
+/* 自测工具条 */
+.mock-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0 12px;}
+.mbtn{font-family:inherit;font-size:13px;font-weight:700;color:var(--blue-deep);background:#fff;border:1px solid var(--blue);border-radius:8px;padding:6px 14px;cursor:pointer;}
+.mbtn:hover{background:var(--blue-soft);}
+.mock-tip{font-size:12.5px;color:var(--ink-faint);}
+
+/* 作业区防溢出与发布文案样式 */
+#hw-publish-text{white-space:pre-wrap;overflow-wrap:anywhere;background:#f7f6f2;border:1px solid var(--line-soft);border-radius:10px;padding:14px 16px;font-family:Consolas,"Courier New",monospace;font-size:13.5px;line-height:1.8;color:#3c4656;margin:0 0 14px;}
+.hw-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+.hw-card{min-width:0;}
+.hw-card code.inline{overflow-wrap:anywhere;}
+.hw-lead .hw-box,.hw-flow>div{min-width:0;overflow-wrap:anywhere;}
+.hw-qs>li{overflow-wrap:anywhere;}
+.hw-qs code.inline{white-space:normal;overflow-wrap:anywhere;}
+/* hw mobile stack */
+@media(max-width:760px){.hw-grid{grid-template-columns:1fr;}}
+</style>
+
 <section id="guide">
   <div class="sec-head">
     <div class="sec-num">导</div>
-    <div><h2>本讲导览：今天只走一条主线</h2><p class="sec-sub">2026-12-18 · 第 16 周 · 4 学时 · 一条主线 → 五站 → 每站三问</p></div>
+    <div><h2>本讲导览：四节课，把九章串成一条线</h2><p class="sec-sub">2026-12-18 · 第 16 周 · 4 × 45 分钟 · 四节课 → 五站 → 每站三问</p></div>
   </div>
 
-  <p>这节课只做一件事：<strong>把第 1—9 章串成一条能走通的数据分析流水线</strong>。从写对程序开始，依次把数据装进内存、把表算成指标、把结论画成图，最后落到“会做的题不丢分”。每一站都固定回答三个问题，你随时知道自己在哪、下一步去哪。</p>
+  <p>最后一课只做一件事：<strong>按四节课的顺序，把第 1—9 章串成一条能走通的数据分析流水线</strong>。每节都有明确任务、当堂小测和过关标准；下课前，你应当能独立写出对应的最小代码。</p>
 
-  <p class="mobile-tip">手机端：代码块和宽表格都可以左右滑动；右下角 <b>Aa</b> 可切换字体和讲义/提纲。</p>
+  <p class="mobile-tip">手机端：代码块和宽表格都可以左右滑动；右下角 <b>Aa</b> 可切换讲义 / 提纲 / 投影和字体。</p>
 
-  <div class="warn"><b>关于复习材料</b>：本页不提供原题、成套答案或题号对照，也不按任何一套旧卷逐题讲。页面里的例题与自测均按知识点重新编写；复习目标是换一道题仍知道从哪下手。</div>
+  <div class="warn"><b>关于复习材料</b>：本页不提供试卷原题、成套答案或题号对照；例题、自测和雨课堂作业均按考点重新编写。复习目标是换一道题仍然知道从哪下手。作业题的手写答案请独立完成，不要照抄页面代码。</div>
 
   <div class="exam-strip">
-    <div class="es"><div class="et">复习范围</div><b>第 1—9 章</b><span>Python 基础、控制结构、组合数据、函数、文件、NumPy、Pandas、Matplotlib</span></div>
-    <div class="es"><div class="et">核心目标</div><b>换题还会</b><span>知道每一步的输入输出，换一份数据也能走通</span></div>
-    <div class="es"><div class="et">课堂方式</div><b>讲练各半</b><span>每站先讲 10—15 分钟，再做 2—4 道小测，当堂对答案</span></div>
+    <div class="es"><div class="et">复习范围</div><b>第 1—9 章</b><span>基础语法、控制结构、容器、函数、文件、NumPy、Pandas、Matplotlib</span></div>
+    <div class="es"><div class="et">四节安排</div><b>4 × 45 分钟</b><span>每节：讲 15—20 分钟 + 练 20 分钟 + 当堂过关 5—10 分钟</span></div>
+    <div class="es"><div class="et">过关方式</div><b>讲完就写</b><span>每节有 2—4 道当堂小测；第 4 节 20 题限时自测 + 雨课堂作业</span></div>
     <div class="es"><div class="et">考试时间</div><b>2026-12-22</b><span>闭卷；答题结果写在答题纸上</span></div>
   </div>
 
-  <h3 id="g-use">主线五站</h3>
+  <h3 id="g-time">四节课怎么排（每节 45 分钟）</h3>
+  <div class="lesson-plan">
+    <div class="lp"><div class="t">第 1 节 · 0—45 min</div><b>基础语法 + 控制 + 函数</b><span>第 1—5 章：输入输出与类型、字符串/列表/字典、if/elif/else、while/for、函数参数与 return。当堂写 2 段代码。</span></div>
+    <div class="lp"><div class="t">第 2 节 · 45—90 min</div><b>容器、文件、NumPy + 编程模板</b><span>第 2、4、6、7 章：append/extend、open/with、shape/size/下标；手写 while 按步长累加、阶梯计费函数和输入校验。</span></div>
+    <div class="lp"><div class="t">第 3 节 · 90—135 min</div><b>Pandas 一条线</b><span>第 8 章：读 Excel → 体检 → 清洗 → 筛选/排序 → 最值 → groupby → cut → pivot → plot.bar，10 个小步骤逐个过关。</span></div>
+    <div class="lp"><div class="t">第 4 节 · 135—180 min</div><b>Matplotlib + 易错 + 自测</b><span>第 9 章：选图、四步、plt 直写、中文与保存；20 题限时自测；发布雨课堂手写编程作业并说明提交要求。</span></div>
+  </div>
+
+  <h3 id="g-goal">每节下课的过关标准</h3>
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>节</th><th>下课前必须能独立写出</th><th>没过怎么办</th></tr></thead>
+      <tbody>
+        <tr><td><b>第 1 节</b></td><td>一个 if/elif/else 分支；一个带默认参数和 return 的函数；一个 while 累加</td><td>回看当堂小测，把错题重写一遍</td></tr>
+        <tr><td><b>第 2 节</b></td><td>一个列表推导式；一个按步长扫描的 while；一个带输入校验的阶梯计费函数</td><td>用页面模板换一组数值再写一题</td></tr>
+        <tr><td><b>第 3 节</b></td><td>读 Excel → dropna → 筛选/排序 → groupby → cut → pivot → plot.bar 全链路</td><td>用 cafe 数据再跑一遍，不看答案</td></tr>
+        <tr><td><b>第 4 节</b></td><td>一张有标题、轴、单位、图例的图；20 题自测至少对 16 题</td><td>错题回对应站重看；作业按评分标准自评</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="g-route">主线五站（知识依赖）</h3>
   <div class="route five">
     <div class="rc"><em>第 1 站</em><b>写对程序</b><span>变量、类型、输入输出；分支、循环、函数。先把步骤写成能跑的代码。</span></div>
     <div class="rc"><em>第 2 站</em><b>装进内存</b><span>列表、字典、文件、NumPy。数据从磁盘进到程序里，能按位置取到。</span></div>
@@ -537,16 +647,8 @@ footer a:hover{text-decoration:underline;}
     <div class="rc"><em>第 4 站</em><b>画清楚图</b><span>选图、四步、标题、轴、单位、保存。图能独立回答一个问题。</span></div>
     <div class="rc"><em>第 5 站</em><b>考场不丢分</b><span>易错、模板、时间、自测。会做的题不因格式和边界丢分。</span></div>
   </div>
-  <p>第 1 站分上、下两节：上节保证每个值有类型、每行代码合法；下节再把判断、重复和函数写对。两节都归在第 1 站，不另起一条主线。</p>
+  <p>第 1 站分上、下两段：第 1 节前 20 分钟打基础，后 25 分钟写函数；两段都归第 1 站，不另起主线。</p>
   <p class="cap">顺序不能倒：前一站的输出就是后一站的输入。页面每一站都标了站号，走丢了就看站号。</p>
-
-  <h3 id="g-time">4 学时怎么排</h3>
-  <div class="lesson-plan">
-    <div class="lp"><div class="t">0—40 min</div><b>第 1 站 · 写对程序</b><span>类型、输入输出、分支、循环、函数；每块配 2—3 道小测。</span></div>
-    <div class="lp"><div class="t">40—75 min</div><b>第 2 站 · 装进内存</b><span>列表/字典、文件读写、NumPy 的 shape / size / 下标。</span></div>
-    <div class="lp"><div class="t">75—120 min</div><b>第 3 站 · 算明白表</b><span>读、洗、选、算、分、透六个动作串一条流水线。</span></div>
-    <div class="lp"><div class="t">120—180 min</div><b>第 4/5 站 + 自测</b><span>Matplotlib 四步；易错清单；最后 15 题限时，错题回站。</span></div>
-  </div>
 
   <div class="key"><b>一条原则</b>：每写一行代码，都说得出“输入是什么、输出是什么、少了这一步会怎样”。说不出来，就是还没会。</div>
 </section>
@@ -554,20 +656,20 @@ footer a:hover{text-decoration:underline;}
 <section id="map">
   <div class="sec-head">
     <div class="sec-num">一</div>
-    <div><h2>主线地图：五站，一条数据分析流水线</h2><p class="sec-sub">先看全线，再进站；章节是零件，不是讲法</p></div>
+    <div><h2>四节路线：五站，一条数据分析流水线</h2><p class="sec-sub">先看全线，再进站；四节课按学习顺序走，五站按知识依赖排</p></div>
   </div>
 
-  <p>今天只走一条线：<strong>把一份门店销售数据，从文件读进来，算成指标，画成一张能说明问题的图。</strong> 五站顺序不能倒，因为后一站要用的，正是前一站的输出。</p>
+  <p>四节课只走一条线：<strong>把一份门店销售数据，从文件读进来，算成指标，画成一张能说明问题的图。</strong> 五站顺序不能倒，因为后一站要用的，正是前一站的输出。表中的“课时”就是四节课里的安排。</p>
 
   <div class="tbl-wrap">
     <table class="qtable">
-      <thead><tr><th>站</th><th>这一站解决什么</th><th>对应章节</th><th>过关标准</th></tr></thead>
+      <thead><tr><th>站</th><th>这一站解决什么</th><th>章节 · 课时</th><th>过关标准</th></tr></thead>
       <tbody>
-        <tr><td><b>1</b>&nbsp;写对程序</td><td>变量、类型、输入输出；分支、循环、函数</td><td>第 1、2、3、5 章</td><td>给一段需求，能写出可运行、有返回值的代码</td></tr>
-        <tr><td><b>2</b>&nbsp;装进内存</td><td>列表、字典、文件、NumPy 数组</td><td>第 4、6、7 章</td><td>能把文件读成列表或数组，按位置取到值</td></tr>
-        <tr><td><b>3</b>&nbsp;算明白表</td><td>读表、清洗、筛选、分组、分档、透视</td><td>第 8 章</td><td>能从一张原始表算出指标和分组结果</td></tr>
-        <tr><td><b>4</b>&nbsp;画清楚图</td><td>选图、四步、标题、轴、单位、保存</td><td>第 9 章</td><td>图能独立回答一个问题，标题就是结论</td></tr>
-        <tr><td><b>5</b>&nbsp;考场不丢分</td><td>易错、模板、时间分配、自测</td><td>全部</td><td>会做的题不因格式、边界、单位丢分</td></tr>
+        <tr><td><b>1</b>&nbsp;写对程序</td><td>变量、类型、输入输出；分支、循环、函数</td><td>第 1、2、3、5 章<br>第 1 节</td><td>给一段需求，能写出可运行、有返回值的代码</td></tr>
+        <tr><td><b>2</b>&nbsp;装进内存</td><td>列表、字典、文件、NumPy 数组</td><td>第 4、6、7 章<br>第 2 节</td><td>能把文件读成列表或数组，按位置取到值</td></tr>
+        <tr><td><b>3</b>&nbsp;算明白表</td><td>读表、清洗、筛选、分组、分档、透视、画图</td><td>第 8 章（+ 第 9 章绘图）<br>第 3 节</td><td>能从一张原始表算出指标、分组结果和一张图</td></tr>
+        <tr><td><b>4</b>&nbsp;画清楚图</td><td>选图、四步、标题、轴、单位、保存</td><td>第 9 章<br>第 4 节</td><td>图能独立回答一个问题，标题就是结论</td></tr>
+        <tr><td><b>5</b>&nbsp;考场不丢分</td><td>易错、模板、时间分配、自测</td><td>全部<br>第 4 节</td><td>会做的题不因格式、边界、单位丢分</td></tr>
       </tbody>
     </table>
   </div>
@@ -588,21 +690,21 @@ footer a:hover{text-decoration:underline;}
   <h3 id="b-type">1. 字符串与切片</h3>
   <div class="demo static">
     <div class="demo-head"><span class="demo-title">切片：左闭右开，负号从右往左数</span></div>
-    <pre class="code">s = "DataScience"
-print(s[0], s[-1])      # D e
-print(s[4:7])           # Sci
-print(s[:4], s[4:])     # Data Science
-print(len(s))           # 11</pre>
+    <pre class="code">s = "PythonReview"
+print(s[0], s[-1])      # P w
+print(s[6:10])          # Revi
+print(s[:6], s[6:])     # Python Review
+print(len(s))           # 12</pre>
   </div>
 
   <div class="tbl-wrap">
     <table class="qtable">
       <thead><tr><th>写法</th><th>结果</th><th>说明</th></tr></thead>
       <tbody>
-        <tr><td><code class="inline">"5" + "3"</code></td><td><code class="inline">"53"</code></td><td>字符串拼接，不是算术加法</td></tr>
-        <tr><td><code class="inline">s[4:7]</code></td><td><code class="inline">"Sci"</code></td><td>含下标 4，不含下标 7</td></tr>
-        <tr><td><code class="inline">s[-1]</code></td><td><code class="inline">"e"</code></td><td>最后一个字符</td></tr>
-        <tr><td><code class="inline">len(s)</code></td><td><code class="inline">11</code></td><td>字符个数，空格也算</td></tr>
+        <tr><td><code class="inline">"7" + "4"</code></td><td><code class="inline">"74"</code></td><td>字符串拼接，不是算术加法（7 + 4 = 11）</td></tr>
+        <tr><td><code class="inline">s[6:10]</code></td><td><code class="inline">"Revi"</code></td><td>含下标 6，不含下标 10；左闭右开</td></tr>
+        <tr><td><code class="inline">s[-1]</code></td><td><code class="inline">"w"</code></td><td>负下标从右往左：-1 是最后一个字符</td></tr>
+        <tr><td><code class="inline">len(s)</code></td><td><code class="inline">12</code></td><td>字符个数：Python 6 个 + Review 6 个</td></tr>
       </tbody>
     </table>
   </div>
@@ -652,7 +754,10 @@ point = (3, 5)
 
 d = {"name": "A", "score": 90}
 d["score"] = 95
-print(d["score"], d.get("age", 0))   # 95 0</pre>
+print(d["score"], d.get("age", 0))   # 95 0
+
+scores = {"语文": 88, "数学": 95}
+print(scores["数学"])                # 95：键要加引号</pre>
   </div>
 
   <div class="tbl-wrap">
@@ -662,7 +767,12 @@ print(d["score"], d.get("age", 0))   # 95 0</pre>
         <tr><td>加一个元素</td><td><code class="inline">nums.append(x)</code></td><td>把 <code class="inline">x</code> 当一个整体加进去</td></tr>
         <tr><td>拆开加入</td><td><code class="inline">nums.extend([x, y])</code></td><td>把可迭代对象里的元素逐个加进去</td></tr>
         <tr><td>指定位置插入</td><td><code class="inline">nums.insert(1, x)</code></td><td>在下标 1 前插入，原元素后移</td></tr>
+        <tr><td>弹出末尾 / 指定位置</td><td><code class="inline">nums.pop()</code> / <code class="inline">nums.pop(1)</code></td><td>返回并删除；默认删最后一个</td></tr>
+        <tr><td>按值删除</td><td><code class="inline">nums.remove(x)</code></td><td>删第一个等于 x 的元素；不存在会报错</td></tr>
+        <tr><td>按下标删除</td><td><code class="inline">del nums[0]</code></td><td>删除指定下标元素，不返回值</td></tr>
+        <tr><td>取最后一个</td><td><code class="inline">nums[-1]</code></td><td>负下标从右往左：-1 最后一个，-2 倒数第二个</td></tr>
         <tr><td>字典取值</td><td><code class="inline">d["score"]</code></td><td>键要加引号；键不存在会报错</td></tr>
+        <tr><td>中文键取值</td><td><code class="inline">scores["数学"]</code></td><td>键是字符串就必须加引号；<code class="inline">scores.数学</code> 是错的</td></tr>
         <tr><td>安全取值</td><td><code class="inline">d.get("age", 0)</code></td><td>键不存在时返回默认值 0</td></tr>
       </tbody>
     </table>
@@ -723,6 +833,7 @@ print(float("3.5") * 2)        # 7.0</pre>
         <tr><td><code class="inline">float("3.5")</code></td><td>小数 3.5</td><td>字符串转浮点数</td></tr>
         <tr><td><code class="inline">str(12)</code></td><td>字符串 "12"</td><td>转成字符串才能拼接</td></tr>
         <tr><td><code class="inline">type(x)</code></td><td><code class="inline">&lt;class 'int'&gt;</code></td><td>不确定类型时先打印它</td></tr>
+        <tr><td><code class="inline">.py</code></td><td>Python 源文件扩展名</td><td><code class="inline">.ipynb</code> 是 Jupyter 笔记本，不是 Python 源文件扩展名</td></tr>
       </tbody>
     </table>
   </div>
@@ -732,6 +843,8 @@ print(float("3.5") * 2)        # 7.0</pre>
   <details class="mock"><summary>1. <code class="inline">s = "Python"</code>，<code class="inline">s[1:4]</code> 是什么？</summary><div class="mb"><code class="inline">"yth"</code>。下标 1、2、3 分别是 y、t、h，不含下标 4。</div></details>
   <details class="mock"><summary>2. <code class="inline">[1, 2] + [3]</code> 与 <code class="inline">[1, 2] * 2</code> 分别是什么？</summary><div class="mb"><code class="inline">[1, 2, 3]</code> 与 <code class="inline">[1, 2, 1, 2]</code>。列表的 <code class="inline">+</code> 是拼接，<code class="inline">*</code> 是重复。</div></details>
   <details class="mock"><summary>3. <code class="inline">d = {"a": 1}; d["b"] = 2; len(d)</code> 是多少？</summary><div class="mb">2。字典的 <code class="inline">len</code> 数的是键值对个数。</div></details>
+  <details class="mock"><summary>4. <code class="inline">s = "PythonReview"</code>，<code class="inline">s[6:10]</code> 与 <code class="inline">s[-1]</code> 分别是什么？</summary><div class="mb"><code class="inline">"Revi"</code> 与 <code class="inline">"w"</code>。切片含左不含右；-1 是最后一个字符。</div></details>
+  <details class="mock"><summary>5. Python 源文件的扩展名是什么？</summary><div class="mb"><code class="inline">.py</code>。Jupyter 笔记本是 <code class="inline">.ipynb</code>，不要混。</div></details>
   <div class="bridge"><b>下一站</b> 程序能跑，但还不会自己判断和重复。 → 分支、循环与函数</div>
 </section>
 
@@ -741,7 +854,7 @@ print(float("3.5") * 2)        # 7.0</pre>
     <div><h2>第 1 站（下）· 写对程序：分支、循环与函数</h2><p class="sec-sub">让程序会判断、会重复，并把一段逻辑打包复用</p></div>
   </div>
 
-  <p>编程题的分不在“写得多”，而在“结构对”：有没有初始化、循环条件对不对、函数有没有把结果返回出来。下面这个运费函数是一个最小完整例子。</p>
+  <p>编程题的分不在“写得多”，而在“结构对”：有没有初始化、循环条件对不对、函数有没有把结果返回出来。下面先用一个带默认参数的运费函数，把“参数—分支—return”串起来。</p>
 
   <div class="demo static">
     <div class="demo-head"><span class="demo-title">函数：参数、默认值、分支、return</span></div>
@@ -833,10 +946,35 @@ while i &lt;= 5:
     <table class="qtable">
       <thead><tr><th>写法</th><th>结果</th><th>提醒</th></tr></thead>
       <tbody>
-        <tr><td><code class="inline">range(1, 5)</code></td><td>1、2、3、4</td><td>右边界不含 5</td></tr>
+        <tr><td><code class="inline">range(3, 7)</code></td><td>3、4、5、6</td><td>右边界不含 7；range 含左不含右</td></tr>
         <tr><td><code class="inline">range(1, 6, 2)</code></td><td>1、3、5</td><td>第三个参数是步长</td></tr>
         <tr><td><code class="inline">break</code></td><td>结束整个循环</td><td>循环后面的语句还会执行</td></tr>
         <tr><td><code class="inline">continue</code></td><td>跳过本次，回到开头</td><td>不要写死循环</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h4 id="f-while">按步长扫描：while 累加的标准骨架</h4>
+  <p>while 题常常不是“从 1 到 n”，而是“从某个起点出发，每次走固定步长，遇到满足条件的才累加”。先把四件套写出来，再写循环体；循环变量的更新一定要放在 if 外面。</p>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">从 8 开始每次加 8，跳过 6 的倍数</span></div>
+    <pre class="code">total = 0
+i = 8
+while i &lt;= 100:
+    if i % 6 != 0:
+        total += i
+    i += 8
+print(total)          # 384</pre>
+  </div>
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>要素</th><th>写法</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>循环变量</td><td><code class="inline">i</code></td><td>从 8 开始，每次加 8，只扫描 8 的倍数</td></tr>
+        <tr><td>初值</td><td><code class="inline">i = 8</code>；<code class="inline">total = 0</code></td><td>累加变量必须在循环外清零</td></tr>
+        <tr><td>循环条件</td><td><code class="inline">i &lt;= 100</code></td><td>含 100；下一个 104 会超过，不进入循环</td></tr>
+        <tr><td>循环体</td><td><code class="inline">if i % 6 != 0: total += i</code><br><code class="inline">i += 8</code></td><td>先判断再累加；<code class="inline">i += 8</code> 不能写进 if，否则死循环</td></tr>
+        <tr><td>输出</td><td><code class="inline">print(total)</code></td><td>384 = 8+16+32+40+56+64+80+88</td></tr>
       </tbody>
     </table>
   </div>
@@ -905,7 +1043,43 @@ y = show(2, 3)            # 屏幕显示 5，y = None</pre>
 
   <div class="warn"><b>作用域</b>：函数里第一次赋值的变量是局部变量，函数外访问不到。函数里要改全局变量必须写 <code class="inline">global</code>，但复习阶段尽量用参数和返回值，不要靠全局变量。</div>
 
-  <h3 id="f-params">6. 函数参数、递归与异常</h3>
+  <h3 id="f-tier">6. 综合：阶梯计费函数 + 输入校验</h3>
+  <p>函数题常把“分段计费”和“输入校验”放在一起考：先定义带 <code class="inline">if / elif / else</code> 的函数，再在主程序里读入、判断负数、调用并输出。下面用停车费举例，结构和“按时长打折/分段收费”一类题完全一样。</p>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">停车费：2 小时内 8 元；2—6 小时每小时 3 元；超过 6 小时每小时 2 元</span></div>
+    <pre class="code">def parking(hours):
+    if hours &lt;= 2:
+        fee = 8
+    elif hours &lt;= 6:
+        fee = 8 + (hours - 2) * 3
+    else:
+        fee = 8 + 4 * 3 + (hours - 6) * 2
+    return fee
+
+for h in [1, 2, 5, 6, 8]:
+    print(h, parking(h))     # 1→8  2→8  5→17  6→20  8→24
+
+hours = float(input("停车时长（小时）："))
+if hours &lt; 0:
+    print("输入错误")
+else:
+    print("停车费：", parking(hours))</pre>
+  </div>
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>看什么</th><th>这道题怎么写</th><th>为什么</th></tr></thead>
+      <tbody>
+        <tr><td>函数形参</td><td><code class="inline">hours</code></td><td>表示停车时长（小时），调用时传实际值</td></tr>
+        <tr><td>多分支</td><td><code class="inline">if hours &lt;= 2</code> / <code class="inline">elif hours &lt;= 6</code> / <code class="inline">else</code></td><td>从上到下判断，命中即停；边界 2、6 归前一段</td></tr>
+        <tr><td>每段怎么算</td><td>前 2 小时 8 元；2—6 小时加 <code class="inline">(hours - 2) * 3</code>；超过 6 小时再加 <code class="inline">(hours - 6) * 2</code></td><td>后一段要把前一段的费用加进来，不能只算超出部分</td></tr>
+        <tr><td>返回值</td><td><code class="inline">return fee</code></td><td>调用处才能用结果；只 print 不 return 的函数拿不到值</td></tr>
+        <tr><td>输入校验</td><td>先 <code class="inline">if hours &lt; 0:</code> 输出“输入错误”，否则再调用</td><td>负数不应该进入计费；提示文字按题目逐字写</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="warn"><b>函数题三条硬规矩</b>：① 函数名按题面逐字写——要求考生姓名全拼（如 <code class="inline">zhangsan</code>）就写小写连写，不要写 <code class="inline">SunQiXiang</code>、<code class="inline">sun_qi_xiang</code>，也不要给函数名加引号；② 每个分支都要有 <code class="inline">return</code>，调用处要接住；③ 先判断输入是否合法，再调用函数。</div>
+
+  <h3 id="f-params">7. 函数参数、递归与异常</h3>
   <p>函数题先看“要传什么、要返回什么”，再看“中间怎么算”。参数写错、返回值漏写，是比算法更常见的扣分点。</p>
   <div class="demo static">
     <div class="demo-head"><span class="demo-title">默认参数、关键字参数、多返回值、lambda、递归</span></div>
@@ -936,7 +1110,7 @@ print(fact(4))                       # 24</pre>
       <thead><tr><th>参数形式</th><th>写法</th><th>调用示例 / 提醒</th></tr></thead>
       <tbody>
         <tr><td>位置参数</td><td><code class="inline">def f(a, b):</code></td><td><code class="inline">f(1, 2)</code>，按顺序对应</td></tr>
-        <tr><td>默认参数</td><td><code class="inline">def f(a, b=2):</code></td><td><code class="inline">f(3)</code> 只传 a；默认值别用可变对象</td></tr>
+        <tr><td>默认参数</td><td><code class="inline">def f(a, b=2):</code></td><td><code class="inline">f(3)</code> 只传 a，b 用 2；<code class="inline">f(3, 4)</code> 时 b 被覆盖为 4</td></tr>
         <tr><td>关键字参数</td><td><code class="inline">def f(a, b):</code></td><td><code class="inline">f(b=2, a=1)</code>，按名字对应</td></tr>
         <tr><td>可变位置参数</td><td><code class="inline">def f(*args):</code></td><td><code class="inline">args</code> 是元组，接收任意多个位置参数</td></tr>
         <tr><td>可变关键字参数</td><td><code class="inline">def f(**kwargs):</code></td><td><code class="inline">kwargs</code> 是字典，接收任意多个键值对</td></tr>
@@ -945,6 +1119,7 @@ print(fact(4))                       # 24</pre>
       </tbody>
     </table>
   </div>
+  <div class="warn"><b>默认参数三条</b>：① 默认值在调用时可以被实参覆盖（<code class="inline">f(3, 4)</code> 里 <code class="inline">b=4</code>），不是“不能改变”；② 默认参数必须放在非默认参数后面；③ 不要用列表、字典做默认值（会跨调用共享）。</div>
   <div class="demo static">
     <div class="demo-head"><span class="demo-title">异常处理：不让程序因为一个坏输入整个崩掉</span></div>
     <pre class="code">try:
@@ -959,11 +1134,13 @@ finally:
   </div>
   <div class="warn"><b>函数题检查顺序</b>：① 参数名和顺序对不对；② 有没有处理边界（0、负数、空列表）；③ 每个分支都有 return 吗；④ 调用处有没有接住返回值。四步都过，再检查算法。</div>
 
-<h3 id="f-quiz">7. 当堂小测</h3>
+  <h3 id="f-quiz">8. 当堂小测</h3>
   <details class="mock"><summary>1. <code class="inline">list(range(2, 10, 2))</code> 是什么？</summary><div class="mb"><code class="inline">[2, 4, 6, 8]</code>。从 2 开始，步长 2，不含 10。</div></details>
-  <details class="mock"><summary>2. <code class="inline">def f(a, b=2): return a * b</code>，<code class="inline">f(3)</code> 是多少？</summary><div class="mb">6。只传了 <code class="inline">a=3</code>，<code class="inline">b</code> 用默认值 2。</div></details>
+  <details class="mock"><summary>2. <code class="inline">def calc(a, b=4): return a * b</code>，<code class="inline">calc(5)</code> 是多少？<code class="inline">calc(5, 2)</code> 呢？</summary><div class="mb">20 与 10。只传一个实参时 <code class="inline">b</code> 用默认值 4；传两个实参时默认值被覆盖为 2。</div></details>
   <details class="mock"><summary>3. <code class="inline">for i in range(3): print(i, end="")</code> 输出什么？</summary><div class="mb"><code class="inline">012</code>。<code class="inline">range(3)</code> 是 0、1、2。</div></details>
   <details class="mock"><summary>4. <code class="inline">x = 5; def g(): x = 3; return x</code>，<code class="inline">print(g(), x)</code> 输出什么？</summary><div class="mb"><code class="inline">3 5</code>。函数里的 <code class="inline">x</code> 是局部变量，不影响外面的 <code class="inline">x</code>。</div></details>
+  <details class="mock"><summary>5. 用上面的 <code class="inline">parking(hours)</code>，<code class="inline">parking(8)</code> 是多少？</summary><div class="mb">24。8 &gt; 6，走 else：<code class="inline">8 + 4 * 3 + (8 - 6) * 2 = 24</code>。</div></details>
+  <details class="mock"><summary>6. 输入 <code class="inline">-2</code> 时，主程序应该输出什么？还调用函数吗？</summary><div class="mb">输出 <code class="inline">输入错误</code>，不调用函数；先判断负数，再进入计费分支。</div></details>
   <div class="bridge"><b>下一站</b> 程序会判断、会复用，数据却还写在代码里。 → 把文件读进内存</div>
 </section>
 
@@ -1056,11 +1233,14 @@ except UnicodeDecodeError:
     <div class="demo-head"><span class="demo-title">先看形状，再取元素</span></div>
     <pre class="code">import numpy as np
 
-a = np.array([[1, 2, 3], [4, 5, 6]])
-print(a.shape)      # (2, 3)
-print(a.size)       # 6
-print(a[1, 2])      # 6
-print(a[:, 1])      # [2 5]</pre>
+a = np.array([[2, 5, 8], [1, 4, 9]])
+print(a.shape)      # (2, 3)  → a.shape[1] 是 3
+print(a.size)       # 6       → 一共有 6 个元素
+print(a[1, 2])      # 9
+print(a[:, 1])      # [5 4]
+
+b = np.array([[3, 5], [7, 9], [11, 13]])
+print(b.size, b[2, 1])   # 6 13</pre>
   </div>
 
   <div class="key"><b>一句话区分</b>：<code class="inline">shape</code> 是“几行几列”，<code class="inline">size</code> 是“一共几个元素”；二维下标写 <code class="inline">a[行, 列]</code>，不要写成两个方括号。</div>
@@ -1107,7 +1287,7 @@ print(np.where(a &gt; 2, 1, 0))</pre>
   <details class="mock"><summary>1. <code class="inline">len("Python")</code>、<code class="inline">len([1,2,3])</code>、<code class="inline">len((1,2))</code> 分别是多少？</summary><div class="mb">6、3、2。字符串按字符数，列表和元组按元素个数。</div></details>
   <details class="mock"><summary>2. <code class="inline">a = [1, 2]; a.append([3, 4])</code> 后 <code class="inline">len(a)</code> 是多少？</summary><div class="mb">3。整个列表 <code class="inline">[3, 4]</code> 被当成一个元素加进去；想拆开加要用 <code class="inline">extend</code>。</div></details>
   <details class="mock"><summary>3. 想保留原文件内容并在末尾继续写，应该用哪个模式？</summary><div class="mb"><code class="inline">"a"</code>。用 <code class="inline">"w"</code> 会先把原内容清空。</div></details>
-  <details class="mock"><summary>4. <code class="inline">np.array([[1,2,3],[4,5,6]]).shape</code> 与 <code class="inline">size</code> 分别是什么？</summary><div class="mb"><code class="inline">(2, 3)</code> 与 <code class="inline">6</code>。</div></details>
+  <details class="mock"><summary>4. <code class="inline">np.array([[2,5,8],[1,4,9]]).shape</code> 与 <code class="inline">size</code> 分别是什么？</summary><div class="mb"><code class="inline">(2, 3)</code> 与 <code class="inline">6</code>；<code class="inline">shape[1]</code> 是列数 3。</div></details>
   <div class="bridge"><b>下一站</b> 数据进了内存，还是一堆列表和数组。 → 把表算成指标</div>
 </section>
 
@@ -1118,6 +1298,7 @@ print(np.where(a &gt; 2, 1, 0))</pre>
   </div>
 
   <p>Pandas 的函数很多，真正反复用的是同一套顺序：<strong>读进来 → 看清楚 → 洗干净 → 选出来 → 算出来 → 画出来</strong>。下面用一份 15 行的门店销售数据走一遍。</p>
+  <div class="note"><span class="ic">i</span><div><strong>先分清：数据预处理 vs 数据可视化。</strong>预处理发生在“算”之前：缺失值（删或填）、重复值（去重）、异常值（先判定再决定保留/替换/删除）、类型与格式统一；<strong>数据可视化属于分析展示，不是预处理</strong>。选择题常把“可视化”混进预处理选项里设陷阱。</div></div>
 
   <div class="tbl-wrap">
     <table class="qtable">
@@ -1133,53 +1314,57 @@ print(np.where(a &gt; 2, 1, 0))</pre>
   </div>
   <p class="sec-sub">完整 15 行数据在下载区；其中最后一行单价缺失、金额为 0，用来练缺失值处理。</p>
 
-  <h3 id="p-read">1. 读表与体检</h3>
+  <h3 id="p-read">1. 读表与体检：先看清 15 行 6 列</h3>
+  <p>考试给的 Excel 一般在 <code class="inline">D:</code> 盘根目录，用 <code class="inline">pd.read_excel()</code> 读；日期列加 <code class="inline">parse_dates=["日期"]</code>。读完先做三件事：看形状、看前三行、看类型与缺失。</p>
   <div class="demo static">
-    <div class="demo-head"><span class="demo-title">先看形状、前三行、缺失值</span></div>
+    <div class="demo-head"><span class="demo-title">read_excel 之后，先体检再动手</span></div>
     <pre class="code">import pandas as pd
 
-df = pd.read_csv("门店销售.csv", parse_dates=["日期"])
-print(df.shape)          # (15, 6)
+df = pd.read_excel("门店销售.xlsx", parse_dates=["日期"])
+print(df.shape)                # (15, 6)
 print(df.head(3))
-print(df.isnull().sum()) # 单价 1，其余 0</pre>
+print(df.info())               # 6 列；单价 14 non-null，其余 15 non-null
+print(df.dtypes)
+print(df.isnull().any())       # 日期 False ... 单价 True ...</pre>
   </div>
-
-  <h3 id="p-clean">2. 清洗：缺失值和 0 金额都不参与分析</h3>
-  <div class="demo static">
-    <div class="demo-head"><span class="demo-title">先删缺失，再筛有效金额</span></div>
-    <pre class="code">clean = df.dropna(subset=["单价"]).copy()
-clean = clean[clean["金额"] &gt; 0]
-print(clean.shape)       # (14, 6)
-print(clean["金额"].sum())  # 2220</pre>
-  </div>
-
-  <div class="warn"><b>顺序很重要</b>：先 <code class="inline">dropna</code> 再筛金额，避免把“单价缺失但金额恰好不为 0”的脏数据留下；如果先筛金额，缺失单价的行可能被误保留。</div>
-
-  <p>这份数据没有重复行，<code class="inline">clean.duplicated().sum()</code> 为 0；换一份数据时，先去重再计算，否则“总额”会悄悄变大。</p>
-
-  <h3 id="p-select">3. 筛选与排序</h3>
-  <div class="demo static">
-    <div class="demo-head"><span class="demo-title">多条件要加括号，排序要写降序</span></div>
-    <pre class="code">fruit = clean[(clean["品类"] == "水果") &amp; (clean["数量"] &gt;= 15)]
-print(fruit[["日期", "门店", "数量", "金额"]])
-
-top3 = clean.sort_values("金额", ascending=False).head(3)
-print(top3[["日期", "门店", "品类", "金额"]])</pre>
-  </div>
-
-  <p class="cap">fruit 输出（4 列，只含数量不少于 15 的水果）</p>
   <div class="tbl-wrap">
     <table class="qtable">
-      <thead><tr><th>日期</th><th>门店</th><th>数量</th><th>金额</th></tr></thead>
+      <thead><tr><th>体检项</th><th>写法</th><th>本题结果</th><th>说明</th></tr></thead>
       <tbody>
-        <tr><td>2026-03-01</td><td>北京</td><td>20</td><td>250</td></tr>
-        <tr><td>2026-03-02</td><td>广州</td><td>18</td><td>198</td></tr>
-        <tr><td>2026-03-03</td><td>北京</td><td>16</td><td>200</td></tr>
+        <tr><td>形状</td><td><code class="inline">df.shape</code></td><td><code class="inline">(15, 6)</code></td><td>15 行记录、6 列；<code class="inline">shape[0]</code> 是行数，<code class="inline">shape[1]</code> 是列数</td></tr>
+        <tr><td>前几行</td><td><code class="inline">df.head(3)</code></td><td>前 3 条订单</td><td><code class="inline">head()</code> 默认 5 行；加数字看前 n 行</td></tr>
+        <tr><td>基本信息</td><td><code class="inline">df.info()</code></td><td>15 entries，6 columns；单价 14 non-null</td><td>一次看行数、列数、缺失、类型；填空题问“查看基本信息的方法”写 <code class="inline">info()</code></td></tr>
+        <tr><td>各列类型</td><td><code class="inline">df.dtypes</code></td><td>日期 datetime64[ns]；门店/品类 object；单价 float64；数量/金额 int64</td><td>属性，不加括号；问“查看各列数据类型的属性”写 <code class="inline">dtypes</code></td></tr>
+        <tr><td>有没有缺失</td><td><code class="inline">df.isnull().any()</code></td><td>只有单价 True</td><td>返回每列一个布尔值；<code class="inline">any()</code> 回答“这一列有没有缺失”</td></tr>
+        <tr><td>缺失个数</td><td><code class="inline">df.isnull().sum()</code></td><td>单价 1，其余 0</td><td><code class="inline">isnull()</code> 是布尔表，<code class="inline">sum()</code> 才得到个数</td></tr>
       </tbody>
     </table>
   </div>
 
-  <p class="cap">top3 输出（按金额降序；并列 200 按原顺序）</p>
+  <h3 id="p-clean">2. 原地清洗：dropna(inplace=True)</h3>
+  <p>第 15 行是广州水果：单价缺失、金额为 0。先确认它，再整行删掉。题目说“直接从数据框中原地删除”，就写 <code class="inline">df.dropna(inplace=True)</code>。</p>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">先看缺失，再原地删除；删完立刻复查形状</span></div>
+    <pre class="code">print(df[df["单价"].isnull()])
+# 2026-03-05  广州  水果  NaN  12  0
+
+df.dropna(inplace=True)
+print(df.shape)                 # (14, 6)
+print(df["金额"].sum())         # 2220</pre>
+  </div>
+  <div class="warn"><b>三条易错</b>：① <code class="inline">dropna(inplace=True)</code> 返回 <code class="inline">None</code>，不能写 <code class="inline">df = df.dropna(inplace=True)</code>，否则 <code class="inline">df</code> 变成 <code class="inline">None</code>；② 只检查指定列用 <code class="inline">dropna(subset=["单价"])</code>，不写 <code class="inline">subset</code> 是“任一行有缺失就删整行”；③ 这里要删缺失单价，不要用 <code class="inline">fillna(0)</code> 把缺失单价补成 0，否则单价均值和“单价×数量”都会失真。</div>
+
+  <h3 id="p-select">3. 筛选与排序：先“行条件”，再“列选择”</h3>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">布尔筛选、组合条件、按金额降序</span></div>
+    <pre class="code">print(df[df["门店"] == "北京"].shape)       # (6, 6)
+
+print(df[(df["门店"] == "北京") &amp; (df["金额"] &gt; 150)])
+
+top3 = df.sort_values(by="金额", ascending=False).head(3)
+print(top3[["日期", "门店", "品类", "金额"]])</pre>
+  </div>
+  <p class="cap">北京门店共 6 行；金额大于 150 的 4 行；top3 输出如下（并列 200 按原顺序）</p>
   <div class="tbl-wrap">
     <table class="qtable">
       <thead><tr><th>日期</th><th>门店</th><th>品类</th><th>金额</th></tr></thead>
@@ -1190,44 +1375,129 @@ print(top3[["日期", "门店", "品类", "金额"]])</pre>
       </tbody>
     </table>
   </div>
+  <div class="note"><b>筛选与排序两句口诀</b>：行条件写在 <code class="inline">df[...]</code> 里，多个条件各加括号、用 <code class="inline">&amp;</code> 连接；降序写 <code class="inline">ascending=False</code>，不要写 <code class="inline">reverse=True</code>。只看前 3 行在排序后接 <code class="inline">.head(3)</code>，不要先 head 再排序。</div>
 
-  <h3 id="p-group">4. 分组、分档与透视</h3>
+  <h3 id="p-agg">4. 最值、分组与 Series：df_sum 是什么类型</h3>
   <div class="demo static">
-    <div class="demo-head"><span class="demo-title">groupby / cut / pivot_table</span></div>
-    <pre class="code">store = clean.groupby("门店", as_index=False)["金额"].sum()
+    <div class="demo-head"><span class="demo-title">最大值、分组求和、两种输出形态</span></div>
+    <pre class="code">print(df["数量"].max())                 # 40
+
+df_sum = df.groupby("品类")["金额"].sum()
+print(df_sum)
+print(type(df_sum))                     # &lt;class 'pandas.core.series.Series'&gt;
+
+store = df.groupby("门店", as_index=False)["金额"].sum()
 print(store.sort_values("金额", ascending=False))
-# 北京 1080 / 上海 597 / 广州 543
-
-clean["档位"] = pd.cut(clean["金额"], bins=[0, 150, 200, 300],
-                       labels=["小", "中", "大"])
-print(clean["档位"].value_counts().sort_index())
-# 小 6 / 中 7 / 大 1
-
-pivot = pd.pivot_table(clean, values="数量", index="门店",
-                       columns="品类", aggfunc="sum", fill_value=0)
-print(pivot)</pre>
+# 北京 1080 / 上海 597 / 广州 543</pre>
   </div>
-
+  <p class="cap">按品类汇总金额：df_sum 是 Series（品类做索引）；按门店汇总的普通表另存为 store</p>
   <div class="tbl-wrap">
     <table class="qtable">
-      <thead><tr><th>门店</th><th>水果</th><th>零食</th><th>饮料</th></tr></thead>
+      <thead><tr><th>品类</th><th>金额</th></tr></thead>
       <tbody>
-        <tr><td>北京</td><td>36</td><td>40</td><td>62</td></tr>
-        <tr><td>上海</td><td>18</td><td>22</td><td>30</td></tr>
-        <tr><td>广州</td><td>18</td><td>20</td><td>35</td></tr>
+        <tr><td>水果</td><td>882</td></tr>
+        <tr><td>零食</td><td>688</td></tr>
+        <tr><td>饮料</td><td>650</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="warn"><b>为什么 df_sum 不能随手加 as_index=False</b>：后面第 8 题要 <code class="inline">pd.cut(df_sum, ...)</code>，第 10 题要 <code class="inline">df_sum.plot.bar()</code>，两处都要求 <code class="inline">df_sum</code> 是 Series。写成 <code class="inline">df.groupby("品类", as_index=False)["金额"].sum()</code> 会得到 DataFrame，<code class="inline">pd.cut</code> 会直接报错。想要普通表，可以在 Series 后接 <code class="inline">.reset_index()</code> 另存。</div>
+
+  <h3 id="p-cut">5. 分档：用第 7 题的 df_sum 做 pd.cut</h3>
+  <p>把三个品类的总金额分成低、中、高三档。分界自己定，但要满足：最小边界小于最小值（或设 <code class="inline">include_lowest=True</code>）、最大边界不小于最大值、区间不重叠。</p>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">bins 要覆盖全部值，labels 比 bins 少一个</span></div>
+    <pre class="code">bins = [0, 660, 800, 1000]
+labels = ["低", "中", "高"]
+level = pd.cut(df_sum, bins=bins, labels=labels)
+print(level)
+print(level.value_counts().sort_index())   # 低 1 / 中 1 / 高 1</pre>
+  </div>
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>区间（默认左开右闭）</th><th>档位</th><th>落到这一档</th><th>数量</th></tr></thead>
+      <tbody>
+        <tr><td>(0, 660]</td><td>低</td><td>饮料 650</td><td>1</td></tr>
+        <tr><td>(660, 800]</td><td>中</td><td>零食 688</td><td>1</td></tr>
+        <tr><td>(800, 1000]</td><td>高</td><td>水果 882</td><td>1</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="warn"><b>cut 四个扣分点</b>：① 默认左开右闭，最小值刚好等于第一个边界时会被漏掉，要写 <code class="inline">include_lowest=True</code>；② <code class="inline">labels</code> 比 <code class="inline">bins</code> 少一个，长度不对会报错；③ bins 没覆盖全部值，范围外的会变成 <code class="inline">NaN</code>；④ <code class="inline">value_counts()</code> 默认按数量降序，加 <code class="inline">.sort_index()</code> 才按“低→中→高”排列。</div>
+
+  <h3 id="p-pivot">6. 透视：均值 + 总计行 + 总计列</h3>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">行 = 门店，列 = 品类，值 = 数量均值，带 margins</span></div>
+    <pre class="code">pivot = pd.pivot_table(
+    clean, values="数量", index="门店", columns="品类",
+    aggfunc="mean", margins=True, margins_name="总计"
+)
+pivot = pivot.reindex(["北京", "上海", "广州", "总计"])[["水果", "零食", "饮料", "总计"]]
+print(pivot.round(2))</pre>
+  </div>
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>门店</th><th>水果</th><th>零食</th><th>饮料</th><th>总计</th></tr></thead>
+      <tbody>
+        <tr><td>北京</td><td>18.00</td><td>20.00</td><td>31.00</td><td>23.00</td></tr>
+        <tr><td>上海</td><td>9.00</td><td>11.00</td><td>30.00</td><td>14.00</td></tr>
+        <tr><td>广州</td><td>18.00</td><td>20.00</td><td>35.00</td><td>24.33</td></tr>
+        <tr><td>总计</td><td>14.40</td><td>16.40</td><td>31.75</td><td>20.07</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="note"><b>读透视表</b>：<code class="inline">values="数量"</code> 是要汇总的数值列，<code class="inline">index="门店"</code> 变行，<code class="inline">columns="品类"</code> 变列，<code class="inline">aggfunc="mean"</code> 求平均；<code class="inline">margins=True</code> 加上“总计”行和列，<code class="inline">margins_name="总计"</code> 指定它的名字。不写 <code class="inline">aggfunc</code> 默认也是均值，但写出来更稳。透视表默认按索引的字符顺序排行；上面的 <code class="inline">reindex</code> 只是调整展示顺序，不改变任何数值。</div>
+
+  <h3 id="p-plot">7. 用 df_sum 画柱状图：Series.plot.bar</h3>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">第 10 题：直接用 df_sum 画，不再绕回 DataFrame</span></div>
+    <pre class="code">import matplotlib.pyplot as plt
+
+plt.rcParams["font.sans-serif"] = ["SimHei"]
+plt.rcParams["axes.unicode_minus"] = False
+
+df_sum.plot.bar(figsize=(7, 4), color="#4f7fa8", rot=0)
+plt.title("品类销售额：水果最高")
+plt.xlabel("品类")
+plt.ylabel("销售额（元）")
+plt.tight_layout()
+plt.savefig("图_品类销售额.png", dpi=160)
+plt.show()</pre>
+  </div>
+  <figure class="fig">
+    <img src="assets/python-bigdata-2026/lesson11_review/图_品类销售额.png" alt="品类销售额柱状图：水果 882 元最高，零食 688 元，饮料 650 元">
+    <figcaption>参考效果：直接用第 4 步的 df_sum（Series）画柱状图；标题写结论、纵轴带单位、保存放在 show 之前。</figcaption>
+  </figure>
+  <div class="warn"><b>第 10 题三条提醒</b>：① 画图对象是 <code class="inline">df_sum</code>（Series），直接 <code class="inline">df_sum.plot.bar()</code>；不要写 <code class="inline">df.plot.bar()</code> 把 14 行明细画出来；② 先 <code class="inline">savefig</code> 再 <code class="inline">show</code>，顺序反了可能保存空白图；③ 中文标题要设 <code class="inline">font.sans-serif=["SimHei"]</code> 和 <code class="inline">axes.unicode_minus=False</code>，否则方框、负号乱码。</div>
+
+  <h3 id="p-ten">8. 考场版十步答题卡（Pandas 大题照这个顺序写）</h3>
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>步</th><th>题目要做的事</th><th>核心写法</th><th>易错点</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>导入并读取 Excel</td><td><code class="inline">import pandas as pd</code><br><code class="inline">df = pd.read_excel(r"D:\门店销售.xlsx")</code></td><td>路径要用原始字符串或双反斜杠；文件在 D 盘根目录时别漏盘符</td></tr>
+        <tr><td>2</td><td>看形状、前三行</td><td><code class="inline">df.shape</code>；<code class="inline">df.head(3)</code></td><td><code class="inline">shape</code> 是属性不加括号；<code class="inline">head(3)</code> 是方法</td></tr>
+        <tr><td>3</td><td>查缺失并原地删除</td><td><code class="inline">df.isnull().any()</code><br><code class="inline">df.dropna(inplace=True)</code></td><td><code class="inline">inplace=True</code> 返回 None；不要写成重新赋值</td></tr>
+        <tr><td>4</td><td>按某列等于某值筛选</td><td><code class="inline">df[df["门店"] == "北京"]</code></td><td>列名是字符串要加引号；条件外要有 <code class="inline">df[...]</code></td></tr>
+        <tr><td>5</td><td>按金额降序</td><td><code class="inline">df.sort_values(by="金额", ascending=False)</code></td><td>降序是 <code class="inline">ascending=False</code>；不是 <code class="inline">reverse=True</code></td></tr>
+        <tr><td>6</td><td>统计某列最大值</td><td><code class="inline">df["数量"].max()</code></td><td>是 <code class="inline">max()</code>，不是 <code class="inline">max</code>；先 dropna 再算</td></tr>
+        <tr><td>7</td><td>按某列分组求和，存 df_sum</td><td><code class="inline">df_sum = df.groupby("品类")["金额"].sum()</code></td><td>结果是 Series；不要加 <code class="inline">as_index=False</code></td></tr>
+        <tr><td>8</td><td>用 df_sum 分档并统计</td><td><code class="inline">pd.cut(df_sum, bins=bins, labels=labels)</code><br><code class="inline">.value_counts().sort_index()</code></td><td>默认左开右闭；bins 覆盖全部值；labels 少一个</td></tr>
+        <tr><td>9</td><td>透视：均值 + 总计行列</td><td><code class="inline">df.pivot_table(values="数量", index="门店", columns="品类", aggfunc="mean", margins=True, margins_name="总计")</code></td><td>漏 <code class="inline">aggfunc="mean"</code>、<code class="inline">margins=True</code> 或 values 写错列</td></tr>
+        <tr><td>10</td><td>用 df_sum 画柱状图</td><td><code class="inline">df_sum.plot.bar()</code><br>加标题、轴标签、<code class="inline">savefig</code>、<code class="inline">show</code></td><td>画错对象；先 show 后 save；中文变方框</td></tr>
       </tbody>
     </table>
   </div>
 
-  <h3 id="p-obj">5. 先认清 Series 和 DataFrame</h3>
-  <p>读表之前，先分清两种对象：Series 是带标签的一列，DataFrame 是带行标签和列名的二维表。后面所有筛选、分组、透视，都是在 DataFrame 上做。</p>
+  <h3 id="p-obj">9. 先认清 Series 和 DataFrame</h3>
+  <p>读表之前，先分清两种对象：Series 是带标签的一列，DataFrame 是带行标签和列名的二维表——<strong>既有行索引，也有列索引</strong>；<strong>各列的数据类型可以不同</strong>（日期、字符串、数值可以混排），并不是只能由列表创建（字典也能建）。后面所有筛选、分组、透视，都是在 DataFrame 上做。</p>
   <div class="demo static">
     <div class="demo-head"><span class="demo-title">建对象、按标签取、按位置取</span></div>
     <pre class="code">s = pd.Series([90, 85, 78], index=["甲", "乙", "丙"])
-df = pd.DataFrame({"书名": ["Python编程", "数据分析"], "数量": [3, 5]})
+df2 = pd.DataFrame({"商品": ["笔记本", "中性笔"], "数量": [3, 5]})
 print(s["乙"])              # 85
-print(df.loc[0, "书名"])    # Python编程
-print(df.iloc[0, 1])        # 3</pre>
+print(df2.loc[0, "商品"])   # 笔记本
+print(df2.iloc[0, 1])       # 3</pre>
   </div>
   <div class="tbl-wrap">
     <table class="qtable">
@@ -1243,36 +1513,36 @@ print(df.iloc[0, 1])        # 3</pre>
     </table>
   </div>
 
-  <h3 id="p-actions">6. Pandas 常用动作：读、看、洗、选、算、存</h3>
+  <h3 id="p-actions">10. Pandas 常用动作：读、看、洗、选、算、存</h3>
   <p>Pandas 不需要背全部 API，但下面这些动作要能“看题就知道用哪一个”。括号里的提醒，都是最容易在考场丢分的地方。</p>
   <div class="tbl-wrap">
     <table class="qtable">
       <thead><tr><th>阶段</th><th>动作</th><th>写法</th><th>提醒</th></tr></thead>
       <tbody>
         <tr><td>读</td><td>读 CSV / Excel</td><td><code class="inline">pd.read_csv(path)</code> / <code class="inline">pd.read_excel(path)</code></td><td>日期列加 <code class="inline">parse_dates</code>；Excel 多表用 <code class="inline">sheet_name</code></td></tr>
-        <tr><td>看</td><td>形状 / 列名 / 类型</td><td><code class="inline">df.shape</code> / <code class="inline">df.columns</code> / <code class="inline">df.dtypes</code></td><td>先确认行数、列数和日期类型，再算</td></tr>
+        <tr><td>看</td><td>形状 / 列名 / 类型 / 基本信息</td><td><code class="inline">df.shape</code> / <code class="inline">df.columns</code> / <code class="inline">df.dtypes</code> / <code class="inline">df.info()</code></td><td>先确认行数、列数和日期类型；填空题问“基本信息”写 <code class="inline">info()</code>，问“类型属性”写 <code class="inline">dtypes</code></td></tr>
         <tr><td>看</td><td>前几行 / 统计摘要</td><td><code class="inline">df.head()</code> / <code class="inline">df.describe()</code></td><td>describe 默认只统计数值列</td></tr>
-        <tr><td>看</td><td>缺失值</td><td><code class="inline">df.isnull().sum()</code></td><td>isnull 是布尔表，sum 才得到每列个数</td></tr>
-        <tr><td>洗</td><td>删缺失</td><td><code class="inline">df.dropna(subset=["列"])</code></td><td>不写 subset 是整行删；subset 只盯指定列</td></tr>
+        <tr><td>看</td><td>缺失值</td><td><code class="inline">df.isnull().any()</code> / <code class="inline">df.isnull().sum()</code></td><td>isnull 是布尔表；any 看“有没有”，sum 得个数</td></tr>
+        <tr><td>洗</td><td>删缺失</td><td><code class="inline">df.dropna(inplace=True)</code> / <code class="inline">df.dropna(subset=["列"])</code></td><td>原地删除写 inplace=True，返回 None；不写 subset 是整行删</td></tr>
         <tr><td>洗</td><td>填缺失</td><td><code class="inline">df["列"].fillna(0)</code></td><td>默认返回新对象；要改原表加 <code class="inline">inplace=True</code> 或重新赋值</td></tr>
         <tr><td>洗</td><td>重复值</td><td><code class="inline">df.duplicated().sum()</code> / <code class="inline">df.drop_duplicates()</code></td><td>先去重再算总额，否则金额会变大</td></tr>
         <tr><td>洗</td><td>替换 / 类型转换</td><td><code class="inline">df.replace({"旧":"新"})</code> / <code class="inline">df["列"].astype(int)</code></td><td>有缺失值时 astype(int) 可能报错，先处理缺失</td></tr>
         <tr><td>选</td><td>按标签 / 按位置</td><td><code class="inline">df.loc[行标签, "列"]</code> / <code class="inline">df.iloc[行号, 列号]</code></td><td>loc 认名字，iloc 认序号；切片边界也不同</td></tr>
         <tr><td>选</td><td>布尔筛选</td><td><code class="inline">df[(df["A"] &gt; 1) &amp; (df["B"] == "x")]</code></td><td>每个条件加括号，连接用 &amp; / |，不能用 and/or</td></tr>
         <tr><td>选</td><td>排序</td><td><code class="inline">df.sort_values("金额", ascending=False)</code></td><td>多列排序传列表；默认升序</td></tr>
-        <tr><td>算</td><td>分组求和 / 均值</td><td><code class="inline">df.groupby("门店", as_index=False)["金额"].sum()</code></td><td>要普通表加 <code class="inline">as_index=False</code></td></tr>
+        <tr><td>算</td><td>分组求和 / 均值</td><td><code class="inline">df.groupby("门店")["金额"].sum()</code> / <code class="inline">df.groupby("门店", as_index=False)["金额"].sum()</code></td><td>前者得 Series（可 cut / plot）；后者得 DataFrame（普通表）</td></tr>
         <tr><td>算</td><td>多个聚合</td><td><code class="inline">df.groupby("门店")["金额"].agg(["sum","mean","count"])</code></td><td>agg 返回多列结果，列名会自动带方法名</td></tr>
         <tr><td>算</td><td>频数</td><td><code class="inline">df["品类"].value_counts()</code></td><td>默认按频数降序；加 <code class="inline">normalize=True</code> 得占比</td></tr>
-        <tr><td>算</td><td>等距分档</td><td><code class="inline">pd.cut(df["金额"], bins=[0,150,200,300], labels=["小","中","大"])</code></td><td>默认左开右闭，边界值归右档；bins 要覆盖全部值</td></tr>
+        <tr><td>算</td><td>等距分档</td><td><code class="inline">pd.cut(df["金额"], bins=[0,150,200,300], labels=["小","中","大"])</code></td><td>默认左开右闭，边界值归左档（右端闭合）；bins 要覆盖全部值</td></tr>
         <tr><td>算</td><td>等频分档</td><td><code class="inline">pd.qcut(df["金额"], 4, labels=["Q1","Q2","Q3","Q4"])</code></td><td>每组样本量近似相等，适合分布不均的数据</td></tr>
-        <tr><td>算</td><td>透视表</td><td><code class="inline">pd.pivot_table(df, values="金额", index="门店", columns="品类", aggfunc="sum", fill_value=0)</code></td><td>index 是行、columns 是列；不写 aggfunc 默认 mean</td></tr>
+        <tr><td>算</td><td>透视表</td><td><code class="inline">pd.pivot_table(df, values="数量", index="门店", columns="品类", aggfunc="mean", margins=True, margins_name="总计")</code></td><td>index 行、columns 列；margins=True 加总计行列；不写 aggfunc 默认 mean</td></tr>
         <tr><td>算</td><td>相关 / 排序</td><td><code class="inline">df["数量"].corr(df["金额"])</code></td><td>相关只说明线性关系，不说明因果</td></tr>
-        <tr><td>存</td><td>导出</td><td><code class="inline">df.to_csv("out.csv", index=False, encoding="utf-8-sig")</code></td><td>index=False 防止把行号写成一列；中文 Excel 用 utf-8-sig</td></tr>
+        <tr><td>存</td><td>导出 Excel / CSV</td><td><code class="inline">df.to_excel("out.xlsx", index=False)</code> / <code class="inline">df.to_csv("out.csv", index=False, encoding="utf-8-sig")</code></td><td>保存 Excel 的方法是 <code class="inline">to_excel</code>；index=False 防止行号写成一列</td></tr>
       </tbody>
     </table>
   </div>
 
-  <h3 id="p-time">7. 时间、合并与滚动：Pandas 的进阶动作</h3>
+  <h3 id="p-time">11. 时间、合并与滚动：Pandas 的进阶动作（了解）</h3>
   <div class="demo static">
     <div class="demo-head"><span class="demo-title">日期取字段、按日汇总、7 日移动平均、合并两张表</span></div>
     <pre class="code">df["日期"] = pd.to_datetime(df["日期"])
@@ -1304,22 +1574,26 @@ df.to_csv("clean.csv", index=False, encoding="utf-8-sig")</pre>
     </table>
   </div>
 
-  <h3 id="p-five">8. Pandas 题的五步答题法</h3>
+  <h3 id="p-five">12. Pandas 题的五步答题法</h3>
   <div class="route">
     <div class="rc"><em>STEP 1</em><b>先读表</b><span>shape、columns、dtypes、isnull().sum()，确认行列、日期和缺失。</span></div>
     <div class="rc"><em>STEP 2</em><b>再清洗</b><span>dropna / fillna / drop_duplicates，写清“删了多少、为什么删”。</span></div>
     <div class="rc"><em>STEP 3</em><b>选子集</b><span>loc / iloc / 布尔筛选，条件加括号，连接用 &amp; / |。</span></div>
     <div class="rc"><em>STEP 4</em><b>算指标</b><span>groupby + agg、cut/qcut、pivot_table，先想清楚行和列各是什么。</span></div>
-    <div class="rc"><em>STEP 5</em><b>存或画</b><span><code class="inline">df.to_csv(..., index=False)</code>；要画图先 reset_index，再交给 Matplotlib。</span></div>
+    <div class="rc"><em>STEP 5</em><b>存或画</b><span><code class="inline">df.to_excel(..., index=False)</code>；要画图直接用 <code class="inline">df_sum.plot.bar()</code>，或先 reset_index 再交给 Matplotlib。</span></div>
   </div>
 
-<h3 id="p-quiz">9. 当堂小测</h3>
-  <details class="mock"><summary>1. 读表后怎么看“一共几行几列”？</summary><div class="mb"><code class="inline">df.shape</code>，返回一个元组，例如 <code class="inline">(15, 6)</code>。</div></details>
-  <details class="mock"><summary>2. 怎么统计每一列的缺失值个数？</summary><div class="mb"><code class="inline">df.isnull().sum()</code>。<code class="inline">isnull()</code> 得到布尔表，<code class="inline">sum()</code> 按列统计 True 的个数。</div></details>
-  <details class="mock"><summary>3. 筛选“品类是水果且数量不少于 15”的行，条件怎么写？</summary><div class="mb"><code class="inline">df[(df["品类"] == "水果") &amp; (df["数量"] &gt;= 15)]</code>。每个条件都要括号，连接用 <code class="inline">&amp;</code>。</div></details>
-  <details class="mock"><summary>4. 按金额降序取前 3 行怎么写？</summary><div class="mb"><code class="inline">df.sort_values("金额", ascending=False).head(3)</code>。</div></details>
-  <details class="mock"><summary>5. 按门店汇总金额，结果要普通表，怎么写？</summary><div class="mb"><code class="inline">df.groupby("门店", as_index=False)["金额"].sum()</code>。</div></details>
-  <details class="mock"><summary>6. <code class="inline">pd.cut</code> 的 <code class="inline">bins=[0,150,200,300]</code>，金额 200 落在哪一档？</summary><div class="mb">落在 <code class="inline">(150, 200]</code>，也就是“中”档。默认左开右闭，边界值归右边一档。</div></details>
+<h3 id="p-quiz">13. 当堂小测</h3>
+  <details class="mock"><summary>1. 读取 D 盘根目录的 Excel 文件，并查看形状和前 3 行，怎么写？</summary><div class="mb"><code class="inline">import pandas as pd</code>；<code class="inline">df = pd.read_excel(r"D:\文件名.xlsx")</code>；<code class="inline">df.shape</code>；<code class="inline">df.head(3)</code>。</div></details>
+  <details class="mock"><summary>2. 检查是否存在缺失值，并直接原地删除，怎么写？</summary><div class="mb"><code class="inline">df.isnull().any()</code> 看有没有；<code class="inline">df.dropna(inplace=True)</code> 原地删除。不要写 <code class="inline">df = df.dropna(inplace=True)</code>。</div></details>
+  <details class="mock"><summary>3. 筛选“门店是北京”的记录，怎么写？返回几行？</summary><div class="mb"><code class="inline">df[df["门店"] == "北京"]</code>；返回 6 行。列名和字符串都要加引号。</div></details>
+  <details class="mock"><summary>4. 按“金额”降序排列，并取前 3 行，怎么写？</summary><div class="mb"><code class="inline">df.sort_values(by="金额", ascending=False).head(3)</code>。</div></details>
+  <details class="mock"><summary>5. 统计所有记录“数量”的最大值，怎么写？</summary><div class="mb"><code class="inline">df["数量"].max()</code>，结果为 40。</div></details>
+  <details class="mock"><summary>6. 按“品类”分组统计总金额，保存为 df_sum；为什么不能加 <code class="inline">as_index=False</code>？</summary><div class="mb"><code class="inline">df_sum = df.groupby("品类")["金额"].sum()</code>，得到 Series（水果 882、零食 688、饮料 650）。下一题 <code class="inline">pd.cut(df_sum)</code> 和 <code class="inline">df_sum.plot.bar()</code> 都需要 Series；加 <code class="inline">as_index=False</code> 会变成 DataFrame。</div></details>
+  <details class="mock"><summary>7. <code class="inline">pd.cut(df_sum, bins=[0,660,800,1000], labels=["低","中","高"])</code> 后，为什么最小值 650 能进“低”档？如果最小值刚好是 0 呢？</summary><div class="mb">默认左开右闭 <code class="inline">(0,660]</code>，650 在区间内；若最小值恰好等于第一个边界，会被排除，要加 <code class="inline">include_lowest=True</code> 或把第一个边界调小。</div></details>
+  <details class="mock"><summary>8. 透视表要求“各城市各品类的数量均值，包含总计行和总计列”，关键参数有哪些？</summary><div class="mb"><code class="inline">pd.pivot_table(df, values="数量", index="城市", columns="品类", aggfunc="mean", margins=True, margins_name="总计")</code>。</div></details>
+  <details class="mock"><summary>9. 用 df_sum 画柱状图，为什么不能写 <code class="inline">df.plot.bar()</code>？</summary><div class="mb"><code class="inline">df.plot.bar()</code> 画的是 14 行明细；<code class="inline">df_sum</code> 是已按品类汇总的 Series，直接 <code class="inline">df_sum.plot.bar()</code> 才是每个品类一根柱子。</div></details>
+  <details class="mock"><summary>10. 把 df 保存为 Excel 文件，用哪个方法？</summary><div class="mb"><code class="inline">df.to_excel("结果.xlsx", index=False)</code>。填“方法名”写 <code class="inline">to_excel</code>；<code class="inline">to_csv</code> 是存 CSV。</div></details>
   <div class="bridge"><b>下一站</b> 指标算出来了，但别人看不懂一张表。 → 把结论画出来</div>
 </section>
 
@@ -1353,13 +1627,14 @@ df.to_csv("clean.csv", index=False, encoding="utf-8-sig")</pre>
 plt.rcParams["font.sans-serif"] = ["SimHei"]
 plt.rcParams["axes.unicode_minus"] = False
 
+daily_df = df.set_index("日期")["金额"].resample("D").sum().reset_index()
 fig, ax = plt.subplots(figsize=(8, 4.5), dpi=160)
-ax.bar(daily["日期"].dt.strftime("%m-%d"), daily["金额"], color="#4f7fa8")
+ax.bar(daily_df["日期"].dt.strftime("%m-%d"), daily_df["金额"], color="#4f7fa8")
 ax.set_title("门店日销售额：3 月 3 日最高")
 ax.set_xlabel("日期")
 ax.set_ylabel("销售额（元）")
-for x, y in zip(range(len(daily)), daily["金额"]):
-    ax.text(x, y + 8, f"{y:,.0f}", ha="center", fontsize=9)
+for x, y in zip(range(len(daily_df)), daily_df["金额"]):
+    ax.text(x, y + 12, f"{y:,.0f}", ha="center", fontsize=9)
 fig.tight_layout()
 fig.savefig("图_门店销售额.png", dpi=160)
 plt.show()</pre>
@@ -1381,6 +1656,7 @@ plt.show()</pre>
 
   <h3 id="pl-six">2. 六类图的最小代码</h3>
   <p>考试画图不需要“炫技”，只需要四件事：图选对、数据放对、标题写成结论、轴和单位写清楚。下面六段是每类图的最小可用骨架。</p>
+  <div class="note"><span class="ic">i</span><div><strong>ax 写法与 plt 写法对照：</strong>下面用 <code class="inline">ax.plot / ax.bar / ax.hist / ax.pie</code> 等面向对象写法；考试里写 <code class="inline">plt.plot / plt.bar / plt.hist / plt.pie</code> 同样正确。对应关系：<code class="inline">ax.set_title → plt.title</code>、<code class="inline">ax.set_xlabel → plt.xlabel</code>、<code class="inline">ax.set_ylabel → plt.ylabel</code>、<code class="inline">ax.legend → plt.legend</code>、<code class="inline">fig.savefig → plt.savefig</code>。填空题只写函数名时，按题目给的 <code class="inline">plt</code> 别名作答。</div></div>
   <div class="demo static">
     <div class="demo-head"><span class="demo-title">折线、柱形、条形：最常考的三类</span></div>
     <pre class="code">import matplotlib.pyplot as plt
@@ -1452,7 +1728,30 @@ fig.savefig("box.png", dpi=160)</pre>
     </table>
   </div>
 
-  <h3 id="pl-check">3. 画完先过一遍检查表</h3>
+
+  <h3 id="p-pltfill">3. 考试最爱考的 4 个 plt 填空</h3>
+  <p>填空题只考“函数名”，但写进代码必须知道参数。下面四行覆盖保存、图例、饼图、直方图；对照第 2 小节，把每行放回完整代码里看一遍。</p>
+  <div class="demo static">
+    <div class="demo-head"><span class="demo-title">四个高频填空：savefig / legend / pie / hist</span></div>
+    <pre class="code">plt.savefig("图_品类销售额.png", dpi=160)   # 保存：先保存，后 show
+plt.legend()                              # 图例：先给每条线或每个系列加 label，再调用
+plt.pie(cat.values, labels=cat.index, autopct="%.1f%%")   # 饼图：值 + 标签 + 百分比
+plt.hist(clean["金额"], bins=8)           # 直方图：看一个连续变量的分布
+plt.show()</pre>
+  </div>
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>要做什么</th><th>填空写法</th><th>写完整时还要注意</th></tr></thead>
+      <tbody>
+        <tr><td>保存图片</td><td><code class="inline">plt.savefig("图.png", dpi=160)</code></td><td>放在 <code class="inline">plt.show()</code> 之前；否则可能保存白图</td></tr>
+        <tr><td>添加图例</td><td><code class="inline">plt.legend()</code></td><td>画图时给系列加 <code class="inline">label=</code>，否则图例为空</td></tr>
+        <tr><td>画饼图</td><td><code class="inline">plt.pie(values, labels=labels, autopct="%.1f%%")</code></td><td>先汇总成“部分”；类别太多改柱形图</td></tr>
+        <tr><td>画直方图</td><td><code class="inline">plt.hist(data, bins=8)</code></td><td>看连续变量的分布；bins 是分箱数</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="pl-check">4. 画完先过一遍检查表</h3>
   <div class="tbl-wrap">
     <table class="qtable">
       <thead><tr><th>检查项</th><th>合格标准</th><th>不合格的典型</th></tr></thead>
@@ -1469,7 +1768,7 @@ fig.savefig("box.png", dpi=160)</pre>
     </table>
   </div>
 
-  <h3 id="pl-pit">4. 画图题最常见的八个坑</h3>
+  <h3 id="pl-pit">5. 画图题最常见的八个坑</h3>
   <ul>
     <li><b>先 show 后 save</b>：show 会清空当前 figure，保存得到空白图。顺序固定为 <code class="inline">savefig</code> → <code class="inline">show</code>。</li>
     <li><b>中文变方框</b>：只设 <code class="inline">font.sans-serif</code> 还不够，负号还要 <code class="inline">axes.unicode_minus=False</code>。</li>
@@ -1481,7 +1780,7 @@ fig.savefig("box.png", dpi=160)</pre>
     <li><b>图太大或太小</b>：<code class="inline">figsize=(7,4)</code> 起步，<code class="inline">tight_layout()</code> 防标签被裁。</li>
   </ul>
 
-<h3 id="pl-quiz">5. 当堂小测</h3>
+<h3 id="pl-quiz">6. 当堂小测</h3>
   <details class="mock"><summary>1. 要比较北京、上海、广州三个门店的销售额，选什么图？</summary><div class="mb">柱形图。类别少、比大小，柱形图最直接；类别很多、名字长时再换条形图。</div></details>
   <details class="mock"><summary>2. 画完图保存成 PNG，哪一行不能少？</summary><div class="mb"><code class="inline">fig.savefig("图.png", dpi=160)</code>，并且要放在 <code class="inline">plt.show()</code> 之前。</div></details>
   <details class="mock"><summary>3. 图里中文显示成方框，怎么改？</summary><div class="mb">设置 <code class="inline">plt.rcParams["font.sans-serif"] = ["SimHei"]</code> 与 <code class="inline">plt.rcParams["axes.unicode_minus"] = False</code>。</div></details>
@@ -1534,28 +1833,43 @@ fig.savefig("box.png", dpi=160)</pre>
     </table>
   </div>
 
-  <h3 id="r-code">3. 代码速查：十二条常用语句</h3>
+  <h3 id="r-code">3. 代码速查：考试必会 26 句</h3>
+  <p>把这一张表当“填空题答案库”：盖住右列，看左列说出写法；写不出就回到对应站。标 ★ 的是最常考的填空/选择点。</p>
   <div class="tbl-wrap">
     <table class="qtable">
-      <thead><tr><th>要做什么</th><th>写法</th></tr></thead>
+      <thead><tr><th>要做什么</th><th>写法</th><th>备注 / 易错</th></tr></thead>
       <tbody>
-        <tr><td>求长度</td><td><code class="inline">len(x)</code></td></tr>
-        <tr><td>切片</td><td><code class="inline">s[a:b]</code>，含 a 不含 b</td></tr>
-        <tr><td>生成序列</td><td><code class="inline">range(start, stop, step)</code></td></tr>
-        <tr><td>定义函数</td><td><code class="inline">def f(a, b=1): return a + b</code></td></tr>
-        <tr><td>读文件</td><td><code class="inline">with open(path, "r", encoding="utf-8") as f: f.read()</code></td></tr>
-        <tr><td>数组形状</td><td><code class="inline">a.shape</code> / <code class="inline">a.size</code></td></tr>
-        <tr><td>读表</td><td><code class="inline">pd.read_csv(path)</code></td></tr>
-        <tr><td>删缺失</td><td><code class="inline">df.dropna(subset=["列名"])</code></td></tr>
-        <tr><td>排序</td><td><code class="inline">df.sort_values("金额", ascending=False)</code></td></tr>
-        <tr><td>分组求和</td><td><code class="inline">df.groupby("门店", as_index=False)["金额"].sum()</code></td></tr>
-        <tr><td>分档</td><td><code class="inline">pd.cut(df["金额"], bins=[...], labels=[...])</code></td></tr>
-        <tr><td>透视</td><td><code class="inline">pd.pivot_table(df, values=..., index=..., columns=..., aggfunc="sum")</code></td></tr>
+        <tr><td>读 Excel ★</td><td><code class="inline">pd.read_excel("门店销售.xlsx")</code></td><td>文件在下载区；多工作表加 <code class="inline">sheet_name=</code></td></tr>
+        <tr><td>看形状 / 前几行 ★</td><td><code class="inline">df.shape</code> / <code class="inline">df.head(3)</code></td><td>shape 是（行数, 列数）元组</td></tr>
+        <tr><td>看基本信息 / 各列类型 ★</td><td><code class="inline">df.info()</code> / <code class="inline">df.dtypes</code></td><td>info() 看行数、列名、非空数、类型；dtypes 只列类型</td></tr>
+        <tr><td>查缺失 ★</td><td><code class="inline">df.isnull().sum()</code></td><td>isnull() 返回布尔表，sum() 才得到每列缺失个数</td></tr>
+        <tr><td>原地删缺失 ★</td><td><code class="inline">df.dropna(inplace=True)</code></td><td>inplace=True 返回 None，不要写 <code class="inline">df = df.dropna(inplace=True)</code></td></tr>
+        <tr><td>填缺失</td><td><code class="inline">df.fillna(0)</code> / <code class="inline">df["列"].fillna(df["列"].mean())</code></td><td>默认返回新对象；要改原表加 <code class="inline">inplace=True</code> 或重新赋值</td></tr>
+        <tr><td>筛选行</td><td><code class="inline">df[df["金额"] &gt; 200]</code></td><td>条件写在方括号里；多条件各加括号，用 &amp; / | 连接</td></tr>
+        <tr><td>按标签 / 位置取 ★</td><td><code class="inline">df.loc[2, ["饮品","杯数"]]</code> / <code class="inline">df.iloc[1:3, 1]</code></td><td>loc 认名字、iloc 认序号；iloc 切片左闭右开</td></tr>
+        <tr><td>排序 ★</td><td><code class="inline">df.sort_values("金额", ascending=False)</code></td><td>升序可省略 ascending；没有 reverse=True</td></tr>
+        <tr><td>求最大值</td><td><code class="inline">df["数量"].max()</code></td><td>按列取 Series 再 max；不要写 df.max() 指望只算一列</td></tr>
+        <tr><td>分组求和 / 求均值 ★</td><td><code class="inline">df.groupby("饮品")["金额"].sum()</code> / <code class="inline">.mean()</code></td><td>结果默认是 Series；要普通表加 <code class="inline">as_index=False</code> 或 <code class="inline">.reset_index()</code></td></tr>
+        <tr><td>分档 ★</td><td><code class="inline">pd.cut(df_sum, bins=[...], labels=[...])</code></td><td>默认左开右闭；bins 比 labels 多一个；边界可自定义</td></tr>
+        <tr><td>透视表 ★</td><td><code class="inline">pd.pivot_table(df, values="杯数", index="店员", columns="取餐方式", aggfunc="mean", margins=True, margins_name="总计")</code></td><td>不写 aggfunc 默认均值；margins 加总计行和列</td></tr>
+        <tr><td>保存 Excel ★</td><td><code class="inline">df.to_excel("out.xlsx", index=False)</code></td><td>不写 index=False 会多一列行号；CSV 用 to_csv</td></tr>
+        <tr><td>Series 画柱形 ★</td><td><code class="inline">df_sum.plot.bar(figsize=(7,4), rot=0)</code></td><td>直接画，不用 reset_index；标题/轴/保存接在下面</td></tr>
+        <tr><td>plot 保存 ★</td><td><code class="inline">plt.savefig("图.png", dpi=160)</code></td><td>先 savefig 再 show</td></tr>
+        <tr><td>图例 / 饼图 / 直方图 ★</td><td><code class="inline">plt.legend()</code> / <code class="inline">plt.pie(...)</code> / <code class="inline">plt.hist(...)</code></td><td>饼图先汇总；直方图看连续变量分布</td></tr>
+        <tr><td>长度 / 追加 / 切片</td><td><code class="inline">len(x)</code> / <code class="inline">lst.append(x)</code> / <code class="inline">s[a:b]</code></td><td>切片含 a 不含 b；append 加一个整体，extend 拆开加</td></tr>
+        <tr><td>生成序列</td><td><code class="inline">range(start, stop, step)</code></td><td>不含 stop；range(1,5) 只有 1—4</td></tr>
+        <tr><td>定义函数</td><td><code class="inline">def f(a, b=1): return a + b</code></td><td>要拿结果必须 return；默认参数写在后面</td></tr>
+        <tr><td>读文件</td><td><code class="inline">with open(path, "r", encoding="utf-8") as f: f.read()</code></td><td>with 自动关闭；追加用 "a"，"w" 会清空</td></tr>
+        <tr><td>NumPy 形状 / 元素数</td><td><code class="inline">a.shape</code> / <code class="inline">a.size</code></td><td>二维数组 a[行, 列]；a.shape[1] 是列数</td></tr>
+        <tr><td>NumPy 变形 / 下标 ★</td><td><code class="inline">np.arange(12).reshape(3, 4)</code> / <code class="inline">a[2, 1]</code></td><td>reshape 前后元素总数必须一致</td></tr>
+        <tr><td>按轴汇总</td><td><code class="inline">a.sum(axis=0)</code> / <code class="inline">a.sum(axis=1)</code></td><td>axis=0 按列（跨行），axis=1 按行（跨列）</td></tr>
+        <tr><td>Python 文件扩展名</td><td><code class="inline">.py</code></td><td>不是 .python / .pt</td></tr>
+        <tr><td>文件编码</td><td><code class="inline">encoding="utf-8"</code></td><td>Windows 读中文文本时显式写，避免乱码</td></tr>
       </tbody>
     </table>
   </div>
 
-  <h3 id="r-pit">4. 高频易错 15 条</h3>
+  <h3 id="r-pit">4. 高频易错 18 条</h3>
   <div class="tbl-wrap">
     <table class="qtable">
       <thead><tr><th>#</th><th>易错点</th><th>正确做法</th></tr></thead>
@@ -1573,8 +1887,11 @@ fig.savefig("box.png", dpi=160)</pre>
         <tr><td>11</td><td><code class="inline">isnull()</code> 与 <code class="inline">== 0</code> 混用</td><td>缺失用 <code class="inline">isnull()</code>，零值用 <code class="inline">== 0</code></td></tr>
         <tr><td>12</td><td>多条件不加括号</td><td><code class="inline">(A) &amp; (B)</code>，不要用 <code class="inline">and</code></td></tr>
         <tr><td>13</td><td>排序忘了降序</td><td><code class="inline">ascending=False</code></td></tr>
-        <tr><td>14</td><td><code class="inline">cut</code> 边界归错档</td><td>默认左开右闭，边界值归右边</td></tr>
+        <tr><td>14</td><td><code class="inline">cut</code> 边界归错档</td><td>默认左开右闭，边界值归左边（右端闭合）</td></tr>
         <tr><td>15</td><td>图不写标题、轴、单位</td><td>标题写结论，轴写单位与口径</td></tr>
+        <tr><td>16</td><td><code class="inline">input()</code> 直接当数字算</td><td><code class="inline">input()</code> 永远返回字符串；要算术先 <code class="inline">int()</code> 或 <code class="inline">float()</code></td></tr>
+        <tr><td>17</td><td><code class="inline">df = df.dropna(inplace=True)</code></td><td>inplace=True 返回 None；直接写 <code class="inline">df.dropna(inplace=True)</code>，不要再赋值</td></tr>
+        <tr><td>18</td><td><code class="inline">pivot_table</code> 不写 <code class="inline">aggfunc</code> 却以为在求和</td><td>不写默认求均值；求和写 <code class="inline">aggfunc="sum"</code>，平均写 <code class="inline">"mean"</code></td></tr>
       </tbody>
     </table>
   </div>
@@ -1612,7 +1929,7 @@ print(f"人数 {count}，总分 {total}，平均 {avg:.1f}")</pre>
     <div class="demo-head"><span class="demo-title">模板三：Pandas 清洗 → 分组 → 导出</span></div>
     <pre class="code">import pandas as pd
 
-df = pd.read_csv("门店销售.csv", parse_dates=["日期"])
+df = pd.read_excel("门店销售.xlsx", parse_dates=["日期"])
 clean = df.dropna(subset=["单价"]).copy()
 clean = clean[clean["金额"] &gt; 0]
 
@@ -1635,61 +1952,222 @@ print(result)</pre>
 <section id="mock">
   <div class="sec-head">
     <div class="sec-num">测</div>
-    <div><h2>收口 · 限时自测：15 题，25 分钟</h2><p class="sec-sub">五站走完，用一套新题检验；错哪题，回到哪一站</p></div>
+    <div><h2>收口 · 限时自测：20 题，25 分钟</h2><p class="sec-sub">五站走完，用一套新题检验；错哪题，回到哪一站</p></div>
   </div>
 
-  <p>这 15 题覆盖最基本、最常错的点。做完再逐题展开对答案；错 3 题以上，回到对应小节重看。</p>
+  <p>这 20 题覆盖九章最基本、最常错的点，全部重新编写，不取自任何一套旧卷。先合上答案做，再逐题展开；错 3 题以上，回到对应站重看。题号后的小标签就是对应站。</p>
+  <div class="mock-tools"><button type="button" class="mbtn" id="mockToggle">全部展开答案</button><span class="mock-tip">共 20 题 · 先合上答案做，再逐题展开；错 3 题以上回到对应站。</span></div>
 
-  <details class="mock"><summary>1. <code class="inline">s = "Python"</code>，<code class="inline">s[-3:]</code> 是什么？</summary><div class="mb"><code class="inline">"hon"</code>。负下标从右数，<code class="inline">-3:</code> 取最后三个字符。</div></details>
-  <details class="mock"><summary>2. <code class="inline">list(range(1, 6, 2))</code> 是什么？</summary><div class="mb"><code class="inline">[1, 3, 5]</code>。从 1 开始，步长 2，不含 6。</div></details>
-  <details class="mock"><summary>3. <code class="inline">def f(a, b=2): return a * b</code>，<code class="inline">f(3)</code> 与 <code class="inline">f(3, 4)</code> 分别是多少？</summary><div class="mb">6 与 12。第二个参数不传就用默认值 2。</div></details>
-  <details class="mock"><summary>4. <code class="inline">a = [1, 2]; a.append([3, 4])</code>，<code class="inline">len(a)</code> 是多少？</summary><div class="mb">3。<code class="inline">[3, 4]</code> 作为一个整体被追加；想得到 4 个元素要用 <code class="inline">extend</code>。</div></details>
-  <details class="mock"><summary>5. <code class="inline">d = {"x": 1}</code>，<code class="inline">d.get("y", 0)</code> 是多少？</summary><div class="mb">0。键不存在时返回默认值，不会报错。</div></details>
-  <details class="mock"><summary>6. 文件模式 <code class="inline">"a"</code> 与 <code class="inline">"w"</code> 的区别是什么？</summary><div class="mb"><code class="inline">"a"</code> 在末尾追加，不清空；<code class="inline">"w"</code> 先清空再写。</div></details>
-  <details class="mock"><summary>7. <code class="inline">a = np.arange(6).reshape(2, 3)</code>，<code class="inline">a.shape</code> 与 <code class="inline">a[1, 1]</code> 分别是什么？</summary><div class="mb"><code class="inline">(2, 3)</code> 与 <code class="inline">4</code>。数组为 <code class="inline">[[0,1,2],[3,4,5]]</code>。</div></details>
-  <details class="mock"><summary>8. 门店数据里筛选“门店是北京且金额大于 150”的行，结果有几行？</summary><div class="mb">4 行：250、200、200、200。北京金额为 250、120、200、200、200、110。</div></details>
-  <details class="mock"><summary>9. 按品类汇总金额，水果、零食、饮料分别是多少？</summary><div class="mb">水果 882、零食 688、饮料 650。水果：250 + 130 + 198 + 200 + 104；零食：120 + 108 + 170 + 200 + 90；饮料：200 + 165 + 175 + 110。</div></details>
-  <details class="mock"><summary>10. 画柱状图时，哪三样标注不能少？</summary><div class="mb">标题（写结论）、横轴与纵轴的标签（含单位）、必要的图例或数值标注；保存前再 <code class="inline">tight_layout</code>。</div></details>
-  <details class="mock"><summary>11. 用 <code class="inline">with open(...) as f:</code> 的好处是什么？</summary><div class="mb">离开 with 代码块时自动关闭文件，即使中途抛异常也会关闭；比手动 <code class="inline">f.close()</code> 更稳。</div></details>
-  <details class="mock"><summary>12. <code class="inline">a</code> 是 2×3 的 NumPy 数组，<code class="inline">a.sum(axis=0)</code> 得到什么？</summary><div class="mb">按列求和，得到长度 3 的一维数组；<code class="inline">axis=1</code> 才是按行求和。</div></details>
-  <details class="mock"><summary>13. <code class="inline">pivot_table</code> 里 <code class="inline">index</code>、<code class="inline">columns</code>、<code class="inline">aggfunc</code> 分别管什么？</summary><div class="mb"><code class="inline">index</code> 是行分组，<code class="inline">columns</code> 是列分组，<code class="inline">aggfunc</code> 是聚合方式；不写 aggfunc 默认求均值。</div></details>
-  <details class="mock"><summary>14. <code class="inline">pd.cut(x, bins=[0,150,200,300])</code> 中，金额 200 落在哪一档？</summary><div class="mb">(150, 200]，即“中”档。默认左开右闭，边界值归右边一档。</div></details>
-  <details class="mock"><summary>15. Matplotlib 里 <code class="inline">savefig</code> 与 <code class="inline">show</code> 的先后顺序是什么？</summary><div class="mb">先 <code class="inline">savefig</code> 再 <code class="inline">show</code>；反了容易保存到空白图。</div></details>
-  <div class="bridge"><b>下一站</b> 错题回到对应站，课后按三天计划走。 → 下载与计划</div>
+  <details class="mock" data-point="base"><summary><span class="mock-no">01</span> <code class="inline">s = "DataFrame"</code>，<code class="inline">s[-5:]</code> 是什么？<span class="mock-tag">①上 基础</span></summary><div class="mb"><code class="inline">"Frame"</code>。负下标从右数，<code class="inline">-5:</code> 取最后 5 个字符；<code class="inline">D a t a F r a m e</code> 共 9 个字符。</div></details>
+  <details class="mock" data-point="base"><summary><span class="mock-no">02</span> <code class="inline">list(range(2, 11, 3))</code> 是什么？<span class="mock-tag">①上 基础</span></summary><div class="mb"><code class="inline">[2, 5, 8]</code>。从 2 开始、步长 3，不含终点 11。</div></details>
+  <details class="mock" data-point="func"><summary><span class="mock-no">03</span> <code class="inline">def f(x, y=3): return x * y</code>，<code class="inline">f(4)</code> 与 <code class="inline">f(4, 2)</code> 分别是多少？<span class="mock-tag">①下 函数</span></summary><div class="mb">12 与 8。只传一个实参时 <code class="inline">y</code> 用默认值 3；传两个时默认值被覆盖。</div></details>
+  <details class="mock" data-point="base"><summary><span class="mock-no">04</span> <code class="inline">a = [1, 2]; a.extend([3, 4])</code>，<code class="inline">len(a)</code> 是多少？<span class="mock-tag">①上 基础</span></summary><div class="mb">4。用 <code class="inline">extend</code> 把 <code class="inline">[3, 4]</code> 拆开加入；若是 <code class="inline">append([3, 4])</code> 则是 3。</div></details>
+  <details class="mock" data-point="base"><summary><span class="mock-no">05</span> <code class="inline">d = {"a": 1, "b": 2}</code>，<code class="inline">d.get("c", 0)</code> 是多少？<span class="mock-tag">①上 基础</span></summary><div class="mb">0。键不存在时返回默认值，不报错；若用 <code class="inline">d["c"]</code> 会抛 <code class="inline">KeyError</code>。</div></details>
+  <details class="mock" data-point="data"><summary><span class="mock-no">06</span> 文件模式 <code class="inline">"r"</code>、<code class="inline">"w"</code>、<code class="inline">"a"</code> 各表示什么？<span class="mock-tag">② 容器文件</span></summary><div class="mb"><code class="inline">"r"</code> 只读；<code class="inline">"w"</code> 写入并先清空；<code class="inline">"a"</code> 追加在末尾、不清空。想保留原内容继续写用 <code class="inline">"a"</code>。</div></details>
+  <details class="mock" data-point="data"><summary><span class="mock-no">07</span> <code class="inline">a = np.arange(12).reshape(3, 4)</code>，<code class="inline">a.shape</code> 与 <code class="inline">a[2, 3]</code> 分别是什么？<span class="mock-tag">② 容器文件</span></summary><div class="mb"><code class="inline">(3, 4)</code> 与 <code class="inline">11</code>。3 行 4 列；下标从 0 起，最后一行最后一列是 11。</div></details>
+  <details class="mock" data-point="data"><summary><span class="mock-no">08</span> 对上面的 3×4 数组，<code class="inline">a.sum(axis=0)</code> 得到什么？<span class="mock-tag">② 容器文件</span></summary><div class="mb">按列求和，得到长度 4 的一维数组：<code class="inline">[12, 15, 18, 21]</code>。<code class="inline">axis=1</code> 才是按行求和。</div></details>
+  <details class="mock" data-point="pandas"><summary><span class="mock-no">09</span> 门店数据里筛选“门店是上海且金额大于 150”的行，结果有几行？<span class="mock-tag">③ Pandas</span></summary><div class="mb">1 行：2026-03-03 上海 饮料 165 元。上海另 4 行金额为 130、108、104、90，都没超过 150。</div></details>
+  <details class="mock" data-point="pandas"><summary><span class="mock-no">10</span> <code class="inline">df_sum = df.groupby("品类")["金额"].sum()</code> 的结果是什么类型？<span class="mock-tag">③ Pandas</span></summary><div class="mb">Series，品类做索引，值是每个品类的金额合计；不是 DataFrame。正因如此后面才能直接 <code class="inline">pd.cut(df_sum, ...)</code> 和 <code class="inline">df_sum.plot.bar()</code>。</div></details>
+  <details class="mock" data-point="pandas"><summary><span class="mock-no">11</span> 统计全表“数量”的最大值，怎么写？结果是多少？<span class="mock-tag">③ Pandas</span></summary><div class="mb"><code class="inline">df["数量"].max()</code>，结果是 40。</div></details>
+  <details class="mock" data-point="pandas"><summary><span class="mock-no">12</span> <code class="inline">pd.cut(df_sum, bins=[0, 660, 800, 1000], labels=["低", "中", "高"])</code> 中，650、688、882 分别落在哪一档？<span class="mock-tag">③ Pandas</span></summary><div class="mb">650→低、688→中、882→高。默认左开右闭：<code class="inline">(0,660]</code>、<code class="inline">(660,800]</code>、<code class="inline">(800,1000]</code>；若数值正好等于 660 这类边界，归左边一档（右端闭合）；但最小值若等于第一个边界，要加 <code class="inline">include_lowest=True</code>。</div></details>
+  <details class="mock" data-point="pandas"><summary><span class="mock-no">13</span> <code class="inline">df.dropna(inplace=True)</code> 的返回值是什么？能不能写 <code class="inline">df = df.dropna(inplace=True)</code>？<span class="mock-tag">③ Pandas</span></summary><div class="mb">返回 <code class="inline">None</code>。不能赋值给 <code class="inline">df</code>，否则原表丢失；直接写 <code class="inline">df.dropna(inplace=True)</code> 即可。</div></details>
+  <details class="mock" data-point="pandas"><summary><span class="mock-no">14</span> <code class="inline">df[(df["门店"] == "北京") &amp; (df["金额"] &gt; 150)]</code> 返回几行？<span class="mock-tag">③ Pandas</span></summary><div class="mb">4 行：250、200、200、200。北京共 6 行，金额为 250、120、200、200、200、110；记得每个条件加括号、用 <code class="inline">&amp;</code> 连接。</div></details>
+  <details class="mock" data-point="pandas"><summary><span class="mock-no">15</span> 透视表中“北京—饮料”这一格（数量均值）是多少？<span class="mock-tag">③ Pandas</span></summary><div class="mb">31.0。北京饮料两行数量是 40 和 22，<code class="inline">mean = (40 + 22) / 2 = 31.0</code>；<code class="inline">margins=True</code> 只加总计行/列，不改变这个数。</div></details>
+  <details class="mock" data-point="pandas"><summary><span class="mock-no">16</span> <code class="inline">pd.cut</code> 与 <code class="inline">pd.qcut</code> 的区别是什么？<span class="mock-tag">③ Pandas</span></summary><div class="mb"><code class="inline">cut</code> 按你给定的边界分箱（可等距、可自定义）；<code class="inline">qcut</code> 按分位数分箱，目标是每组样本量近似相等。题目给了明确区间就用 <code class="inline">cut</code>。</div></details>
+  <details class="mock" data-point="plot"><summary><span class="mock-no">17</span> 用 <code class="inline">df_sum.plot.bar()</code> 画图，图上有几根柱子？为什么不能写 <code class="inline">df.plot.bar()</code>？<span class="mock-tag">④ 绘图</span></summary><div class="mb">3 根（水果、零食、饮料，各一根）。<code class="inline">df_sum</code> 是已按品类汇总的 Series；<code class="inline">df.plot.bar()</code> 画的是 14 行明细，每行一根，不是品类汇总图。</div></details>
+  <details class="mock" data-point="plot"><summary><span class="mock-no">18</span> 保存图片与显示图片的先后顺序是什么？为什么？<span class="mock-tag">④ 绘图</span></summary><div class="mb">先 <code class="inline">savefig("图.png", dpi=160)</code>，再 <code class="inline">show()</code>。反过来可能保存到一张白图或空图。</div></details>
+  <details class="mock" data-point="plot"><summary><span class="mock-no">19</span> 饼图要显示“百分比”，<code class="inline">plt.pie</code> 的哪个参数管这个？<span class="mock-tag">④ 绘图</span></summary><div class="mb"><code class="inline">autopct</code>，最常用 <code class="inline">autopct="%.1f%%"</code>。还要给 <code class="inline">labels=</code>，并且画之前先把明细汇总成“部分”。</div></details>
+  <details class="mock" data-point="pandas"><summary><span class="mock-no">20</span> <code class="inline">df.to_excel("out.xlsx", index=False)</code> 里的 <code class="inline">index=False</code> 起什么作用？<span class="mock-tag">③ Pandas</span></summary><div class="mb">不把 DataFrame 的行索引（0、1、2…）写成一列；不写时 Excel 会在最左边多出一列行号。方法名是 <code class="inline">to_excel</code>，不是 <code class="inline">to_csv</code>。</div></details>
+  <div class="bridge"><b>下一站</b> 20 题做完，错题回到对应站；再把 5 道手写编程题写进作业纸。 → 雨课堂作业</div>
 </section>
+
+
+﻿<section id="homework">
+  <div class="sec-head">
+    <div class="sec-num">作</div>
+    <div><h2>课后作业 · 手写编程 5 题（雨课堂提交）</h2><p class="sec-sub">5 题 × 10 分 = 50 分 · 手写拍照上传 · 计入平时成绩</p></div>
+  </div>
+
+  <p>编程题在期末考试里是写在答题纸上的，所以这 5 题也要求<strong>手写</strong>。题目全部重新编写，不取自任何一套旧卷；考点和难度对标期末编程题的常见结构，覆盖循环、函数、字符串与字典、文件读写、Pandas 与绘图五块。写完拍照上传到雨课堂，第 4 节课集中讲评。</p>
+
+  <div class="hw-lead">
+    <div class="hw-box">
+      <h4>怎么交</h4>
+      <ul>
+        <li>发布位置：雨课堂 → 作业 → 本次作业；<strong>截止时间以雨课堂设置为准</strong>（建议 12-21 22:00）。</li>
+        <li>手写在 A4 或作业纸上，一题一页，或按题号顺序连续写；页眉写<strong>班级、姓名、学号</strong>，每页写页码。</li>
+        <li>拍照或扫描后上传：保证题号、代码、缩进都看得清；多页按题号排序；支持 JPG/PNG/PDF，以雨课堂允许的格式为准。</li>
+        <li>只交手写照片/扫描件，不需要交电子运行结果；不需要上机也能完成，但不能只写思路不写代码。</li>
+      </ul>
+    </div>
+    <div class="hw-box">
+      <h4>纪律与讲评</h4>
+      <ul>
+        <li>独立完成，可以查教材和课堂笔记，不要照抄页面代码或同学答案。</li>
+        <li>前 4 题各 1 页以内，第 5 题 1—2 页；写错划掉重写即可，保持卷面可读。</li>
+        <li>第 4 节（最后 45 分钟）先讲评思路与易错点，再发放参考答案；<strong>讲评前不发布答案</strong>。</li>
+        <li>5 题均为基础题，不设偏题怪题；认真按“思路 → 代码 → 检查”三步写，都能拿到大部分分。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="hw-flow">
+    <div><b>STEP 1</b><span>课后先独立手写，限时 60 分钟</span></div>
+    <div><b>STEP 2</b><span>拍照检查清晰度，按题号排序上传雨课堂</span></div>
+    <div><b>STEP 3</b><span>第 4 节讲评：对照思路，自己批改并补漏</span></div>
+  </div>
+
+  <div class="hw-grid">
+    <article class="hw-card">
+      <div class="hw-top"><span class="hw-no">Q1</span><span class="hw-tag">循环 + 列表推导式</span><span class="hw-pts">10 分</span></div>
+      <h4>4 的倍数，又不是 6 的倍数</h4>
+      <p><b>（1）</b>从键盘输入一个正整数 <code class="inline">n</code>（1 ≤ n ≤ 300）。使用 <code class="inline">while</code> 循环，计算 1 到 <code class="inline">n</code>（含 n）中所有能被 4 整除但不能被 6 整除的整数之和<strong>与个数</strong>，并输出。要求先写出循环变量、初值、循环条件、循环体四项（可用注释或文字），再写完整程序。</p>
+      <p><b>（2）</b>设 <code class="inline">nums = list(range(1, 31))</code>，用<strong>一行列表推导式</strong>生成新列表：保留其中能被 3 或 5 整除的数，并打印。</p>
+      <p class="hw-io"><b>输出格式：</b><code class="inline">和=..., 个数=...</code>。自检：输入 <code class="inline">20</code> → <code class="inline">和=48, 个数=4</code>（4、8、16、20）；若范围是 1—10，列表应为 <code class="inline">[3, 5, 6, 9, 10]</code>。</p>
+      <details class="hw-hint"><summary>卡住了？点开看思路（不含答案）</summary><div><ul><li>循环变量从 1 开始，每次加 1；条件是 <code class="inline">i &lt;= n</code>（n 从 input 转成 int）。</li><li>判断“能被 4 整除且不能被 6 整除”用两个条件连接；总和与个数都要在循环前初始化为 0。</li><li>列表推导式先写 <code class="inline">for x in nums</code>，再把“能被 3 或 5 整除”写成条件。</li></ul></div></details>
+      <p class="hw-score"><b>评分点：</b>循环四件套与输入 2 分 · 条件与边界、和与个数 4 分 · 列表推导式 4 分。</p>
+    </article>
+
+    <article class="hw-card">
+      <div class="hw-top"><span class="hw-no">Q2</span><span class="hw-tag">函数 + 输入校验</span><span class="hw-pts">10 分</span></div>
+      <h4>外卖配送费</h4>
+      <p>某外卖店按订单金额 <code class="inline">x</code>（元）收配送费：基础配送费 8 元；<code class="inline">x &lt; 30</code> 时加收 5 元，<code class="inline">30 &lt;= x &lt; 60</code> 时加收 3 元，<code class="inline">x &gt;= 60</code> 时加收 0 元。</p>
+      <p><b>（1）</b>定义函数 <code class="inline">delivery_fee(amount)</code>，参数为订单金额，返回<strong>配送费</strong>（基础 8 元 + 加收部分，数字；例如配送费可以是 8、11 或 13）。</p>
+      <p><b>（2）</b>写主程序：用 <code class="inline">input("订单金额：")</code> 读入并转成 <code class="inline">float</code>；如果输入不是数字或是负数，输出 <code class="inline">输入错误</code>；否则调用 <code class="inline">delivery_fee</code>，输出 <code class="inline">应付：xx.xx 元</code>（应付 = 订单金额 + 配送费，保留两位小数）。</p>
+      <p class="hw-io"><b>示例：</b>输入 <code class="inline">25</code> → <code class="inline">应付：38.00 元</code>；<code class="inline">45</code> → <code class="inline">应付：56.00 元</code>；<code class="inline">80</code> → <code class="inline">应付：88.00 元</code>；输入 <code class="inline">-5</code> 或 <code class="inline">abc</code> → <code class="inline">输入错误</code>。</p>
+      <details class="hw-hint"><summary>卡住了？点开看思路（不含答案）</summary><div><ul><li>三档用 <code class="inline">if / elif / else</code>；想清楚 30 和 60 两个边界各归哪一档。配送费 = 基础 8 + 加收的 5/3/0。</li><li>函数里用 <code class="inline">return</code> 返回<strong>配送费</strong>，不要在函数里 <code class="inline">print</code>；主程序再用“订单金额 + 配送费”算应付。</li><li>主程序用 <code class="inline">try ... except ValueError</code> 接住非数字；负数单独判断。</li></ul></div></details>
+      <p class="hw-score"><b>评分点：</b>函数定义与返回值 3 分 · 三档与 30/60 边界 3 分 · 非数字/负数校验 2 分 · 合计与格式 2 分。</p>
+    </article>
+
+    <article class="hw-card">
+      <div class="hw-top"><span class="hw-no">Q3</span><span class="hw-tag">字符串 + 字典 + 顺序</span><span class="hw-pts">10 分</span></div>
+      <h4>单词出现次数（按首次出现顺序）</h4>
+      <p>输入一行小写英文单词，单词之间用一个或多个空格分开，没有标点。统计每个单词出现的次数，<strong>按单词第一次出现的顺序</strong>输出出现次数 <strong>不少于 2 次</strong>的单词及次数，每行格式为 <code class="inline">单词 次数</code>；如果没有任何单词出现 2 次及以上，输出 <code class="inline">无</code>。</p>
+      <p class="hw-io"><b>示例：</b>输入 <code class="inline">apple banana apple cherry banana apple</code>；输出两行：<code class="inline">apple 3</code>、<code class="inline">banana 2</code>。</p>
+      <details class="hw-hint"><summary>卡住了？点开看思路（不含答案）</summary><div><ul><li>用 <code class="inline">split()</code> 按空白切分，自动处理多个空格。</li><li>字典计数：<code class="inline">counts[w] = counts.get(w, 0) + 1</code>。</li><li>Python 3.7+ 的普通字典保持键的插入顺序；遍历 <code class="inline">counts.items()</code> 就是首次出现顺序。</li></ul></div></details>
+      <p class="hw-score"><b>评分点：</b>切分与计数 4 分 · 首次出现顺序 2 分 · 次数≥2 与“无”的分支 2 分 · 输出格式 2 分。</p>
+    </article>
+
+    <article class="hw-card">
+      <div class="hw-top"><span class="hw-no">Q4</span><span class="hw-tag">文件读取 + 异常处理</span><span class="hw-pts">10 分</span></div>
+      <h4>订单文件清洗与汇总</h4>
+      <p>文件 <code class="inline">orders.txt</code> 每行格式为 <code class="inline">姓名,金额</code>（UTF-8 编码），可能有空行，也可能有坏行（字段个数不对，或金额不是数字）。写程序读取该文件：空行直接跳过；合法行计入有效记录并累加金额；坏行不计入金额，但统计坏行条数。</p>
+      <p>运行后输出一行：<code class="inline">有效=.., 合计=.., 平均=.., 坏行=..</code>（金额与平均保留 2 位小数）；并把同样的统计结果写入 <code class="inline">summary.txt</code>（有效条数、合计、平均、坏行各一行，UTF-8）。平均 = 合计 ÷ 有效条数；文件须与程序放在同一目录。</p>
+      <p class="hw-io"><b>提示：</b>“空行”不算坏行；只有非空但字段数不为 2 或金额无法转 <code class="inline">float</code> 的行才计入坏行。</p>
+      <details class="hw-hint"><summary>卡住了？点开看思路（不含答案）</summary><div><ul><li>逐行读：<code class="inline">strip()</code> 后判断空行 → <code class="inline">continue</code>。</li><li>先按逗号切分并判断字段数，再对金额用 <code class="inline">try ... except ValueError</code>；失败就 <code class="inline">bad += 1</code> 并继续。</li><li>平均值的分母是有效记录数，不是总行数。</li><li>写文件用 <code class="inline">with open("summary.txt", "w", encoding="utf-8") as f:</code>。</li></ul></div></details>
+      <p class="hw-score"><b>评分点：</b>空行与坏行区分 3 分 · 异常捕获 3 分 · 合计/平均与格式 2 分 · 写入 summary.txt 2 分。</p>
+    </article>
+
+    <article class="hw-card hw-wide">
+      <div class="hw-top"><span class="hw-no">Q5</span><span class="hw-tag">Pandas 清洗、分组、分箱、透视 + 绘图</span><span class="hw-pts">10 分</span></div>
+      <h4>校园咖啡店：一张表走完七个动作</h4>
+      <p>读取 <code class="inline">campus_cafe.xlsx</code>（14 行 × 7 列：订单号、日期、饮品、店员、取餐方式、杯数、金额；其中一行金额缺失）。按顺序完成，并打印每一问的结果：</p>
+      <ol class="hw-qs">
+        <li>读表建立 <code class="inline">df</code>，输出 <code class="inline">df.shape</code> 和 <code class="inline">df.head(3)</code>。</li>
+        <li>检查各列缺失值个数；用 <code class="inline">df.dropna(inplace=True)</code> 原地删除缺失行；输出删除后的 <code class="inline">df.shape</code>。</li>
+        <li>筛选店员为 <code class="inline">林晓</code> 的订单，按 <code class="inline">金额</code> 降序取前 3 行，输出 <code class="inline">订单号、饮品、金额</code> 三列。</li>
+        <li>输出 <code class="inline">杯数</code> 的最大值；按 <code class="inline">饮品</code> 汇总 <code class="inline">金额</code>，保存为 <code class="inline">df_sum</code> 并输出（注意它是 Series）。</li>
+        <li>对 <code class="inline">df_sum</code> 用 <code class="inline">pd.cut(df_sum, bins=[0, 90, 110, 250], labels=["低", "中", "高"])</code> 分箱，输出每个合计金额对应的档位（或各档数量）。</li>
+        <li>用 <code class="inline">pivot_table</code> 按 <code class="inline">店员</code>（行）× <code class="inline">取餐方式</code>（列）统计 <code class="inline">杯数</code> 的<strong>均值</strong>，要求带总计行与总计列（<code class="inline">margins=True</code>）并输出。</li>
+        <li>用 <code class="inline">df_sum.plot.bar()</code> 画各饮品销售额柱状图：标题写一句结论，横轴“饮品”、纵轴“销售额（元）”，设置中文字体与负号，保存 <code class="inline">cafe_sum.png</code>（dpi=160），最后 <code class="inline">plt.show()</code>。</li>
+      </ol>
+      <p class="hw-io"><b>提醒：</b>第 1 问清洗前是 <code class="inline">(14, 7)</code>、清洗后是 <code class="inline">(13, 7)</code>；第 4 问的 <code class="inline">df_sum</code> 是 Series，不是 DataFrame；第 5 问直接用 <code class="inline">pd.cut(df_sum, ...)</code>；第 6 问注意 <code class="inline">aggfunc="mean"</code>、<code class="inline">margins=True</code>；第 7 问保存图片放在 <code class="inline">show()</code> 之前。</p>
+      <details class="hw-hint"><summary>卡住了？点开看思路（不含答案）</summary><div><ul><li>第 3 问：<code class="inline">df[df["店员"] == "林晓"].sort_values("金额", ascending=False).head(3)</code>，并列时保持原顺序。</li><li>第 4 问：<code class="inline">df_sum = df.groupby("饮品")["金额"].sum()</code>。</li><li>第 6 问：<code class="inline">pd.pivot_table(df, values="杯数", index="店员", columns="取餐方式", aggfunc="mean", margins=True)</code>。</li></ul></div></details>
+      <p class="hw-score"><b>评分点：</b>读表与 head 1 分 · 缺失与原地清洗 2 分 · 筛选排序 1 分 · 最大值与 groupby 1.5 分 · cut 1.5 分 · 透视表 2 分 · 柱状图与保存 1 分。</p>
+    </article>
+  </div>
+
+  <h3 id="hw-rubric">评分标准（每题 10 分，共 50 分）</h3>
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>维度</th><th>分值</th><th>看什么</th></tr></thead>
+      <tbody>
+        <tr><td><b>思路</b></td><td>2 分</td><td>有变量/步骤说明或注释；循环四件套、分支边界、函数入参与返回值说得清。</td></tr>
+        <tr><td><b>正确</b></td><td>4 分</td><td>语法正确，逻辑与题面一致；边界、空值、异常、并列顺序等特殊情形处理正确。</td></tr>
+        <tr><td><b>规范</b></td><td>2 分</td><td>变量名有意义、缩进清楚；输入输出格式、文件名、小数位与题面一致。</td></tr>
+        <tr><td><b>要求</b></td><td>2 分</td><td>手写清晰、题号完整、页眉信息齐全、照片可读；按题号顺序提交。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="hw-check">提交前 60 秒自查</h3>
+  <ul class="cklist">
+    <li>每页页眉写了班级、姓名、学号与页码；题号与题面一致。</li>
+    <li>Q1：先 <code class="inline">n = int(input(...))</code>；循环变量每次自增；条件是 <code class="inline">i &lt;= n</code>（含 n）；和与个数都输出；列表推导式没有写成 <code class="inline">append</code>。</li>
+    <li>Q2：函数只 <code class="inline">return</code> 配送费、不 <code class="inline">print</code>；30、60 两个边界处理正确；主程序用“订单金额 + 配送费”算应付；非数字和负数都输出“输入错误”。</li>
+    <li>Q3：输出按首次出现顺序；只输出次数 ≥ 2 的词；一个都没有时输出“无”。</li>
+    <li>Q4：字段是“姓名,金额”两个；空行跳过且不计入坏行；平均值除以有效条数；输出与 summary.txt 的四个统计项齐全。</li>
+    <li>Q5：清洗前 <code class="inline">(14, 7)</code>、清洗后 <code class="inline">(13, 7)</code>；<code class="inline">df_sum</code> 是 Series；<code class="inline">pd.cut(df_sum, ...)</code> 直接传 Series；透视表带总计；先 <code class="inline">savefig</code> 再 <code class="inline">show</code>。</li>
+    <li>照片没有反光/裁边；雨课堂显示“已提交”。</li>
+  </ul>
+
+  <h3 id="hw-copy">雨课堂发布文案（教师直接复制）</h3>
+  <div class="copybar"><span class="copy-label">雨课堂 · 作业说明</span><button class="copybtn" type="button" data-copy="hw-publish-text">复制文案</button></div>
+  <pre id="hw-publish-text">【第11次课 · 课后作业】手写编程 5 题（每题 10 分，共 50 分）
+范围：循环与列表推导式、函数与输入校验、字符串/字典、文件读写、Pandas 清洗/分组/分箱/透视与绘图；题目全部重新编写，难度对标期末编程题，计入平时成绩。
+要求：在作业纸上手写，写清题号与思路（可写注释或步骤），每题都要有完整代码；不要求上机运行，但不能只写思路不写代码。
+提交：拍照或扫描，一题一页或按题号顺序；页眉写 班级-姓名-学号，每页写页码；上传到雨课堂本次作业。
+截止：建议 12 月 21 日 22:00（以雨课堂设置为准）。
+说明：第 4 节讲评前不发布参考答案；请先独立完成，讲评时对照思路自行批改。</pre>
+
+  <h3 id="hw-files">作业附件</h3>
+  <div class="tbl-wrap">
+    <table class="qtable">
+      <thead><tr><th>文件（点击下载）</th><th>内容</th><th>怎么用</th><th>大小</th></tr></thead>
+      <tbody>
+        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/编程作业题单.md" download>编程作业题单.md</a></td><td>5 题完整题面、评分点、提交说明</td><td>可打印，也可直接看网页</td><td>7.5 KB</td></tr>
+        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/campus_cafe.xlsx" download>campus_cafe.xlsx</a></td><td>Q5 原始数据，14 行 × 7 列，含 1 行金额缺失</td><td>与 Q5 程序放同一目录</td><td>5.5 KB</td></tr>
+        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/orders.txt" download>orders.txt</a></td><td>Q4 订单文本，含空行与坏行</td><td>与 Q4 程序放同一目录</td><td>0.1 KB</td></tr>
+        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/雨课堂作业发布文案.md" download>雨课堂作业发布文案.md</a></td><td>可直接粘贴到雨课堂的作业说明</td><td>教师发布时复制</td><td>3.0 KB</td></tr>
+        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/手写编程作业.zip" download>手写编程作业.zip</a></td><td>上面 4 个文件的打包</td><td>发给学生或上传雨课堂附件</td><td>11.0 KB</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="warn"><b>答案与讲评</b>：本页和作业附件都<strong>不包含</strong>这 5 题的参考答案；参考答案在教师端的作业讲评材料中，第 4 节课讲评后再发放。提交前请自己按“评分标准”逐项检查。</div>
+  <div class="bridge"><b>下一站</b> 5 题手写完成，回到 <a href="#download">下载区</a> 取附件，再按三天计划收口。 → 下载与计划</div>
+</section>
+
+
 
 <section id="download">
   <div class="sec-head">
     <div class="sec-num">课</div>
-    <div><h2>课后 · 三天计划与下载</h2><p class="sec-sub">一份数据 + 两个脚本 + 一张图 + 一页速查表；按站补弱项</p></div>
+    <div><h2>课后 · 资料下载与三天计划</h2><p class="sec-sub">一条主线 + 两份数据 + 两个脚本 + 一页速查表；按站补弱项，按天收口</p></div>
   </div>
 
-  <p>这一站只解决“课后怎么练”。所有文件都在下方，<strong>建议先下载 <code class="inline">期末复习资料包.zip</code></strong>；解压后先跑脚本，再对照速查表。</p>
+  <p>这一站只解决“课后怎么练”。所有文件都在下方，<strong>建议先下载 <code class="inline">期末复习资料包.zip</code></strong>；解压后按“数据 → 脚本 → 速查表 → 作业题单”的顺序看。作业附件与复习资料放在同一个包里，发学生时只发这个包即可。</p>
 
-  <div class="warn"><b>说明</b>：本页与资料包不提供原题、成套答案或题号对照。数据、脚本、图都是为复习重新编写的；换一份数据还能跑通，才算真的会。</div>
+  <div class="warn"><b>说明</b>：本页与资料包不提供原题、成套答案或题号对照。数据、脚本、图都是为复习重新编写的；<strong>作业参考答案不在资料包内</strong>，第 4 节讲评后再发。</div>
 
   <h3 id="dl-files">1. 文件清单</h3>
   <div class="tbl-wrap">
     <table class="qtable">
       <thead><tr><th>文件名（点击下载）</th><th>内容</th><th>怎么用</th><th>大小</th></tr></thead>
       <tbody>
-        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/期末复习资料包.zip" download>期末复习资料包.zip</a></td><td>下面 5 个文件的打包</td><td>不想逐个下就下这个</td><td>31.0 KB</td></tr>
-        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/门店销售.csv" download>门店销售.csv</a></td><td>15 行 × 6 列，含 1 行缺失单价</td><td>Pandas 练习数据</td><td>0.5 KB</td></tr>
-        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/门店销售_参考代码.py" download>门店销售_参考代码.py</a></td><td>读表、清洗、筛选、分组、分档、透视、画图</td><td><code class="inline">python 门店销售_参考代码.py</code></td><td>2.3 KB</td></tr>
-        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/图_门店销售额.png" download>图_门店销售额.png</a></td><td>第 8 步柱状图成品</td><td>对照自己的图：标题、轴、数值</td><td>33.0 KB</td></tr>
-        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/期末复习速查表.md" download>期末复习速查表.md</a></td><td>六块知识 + 15 条易错</td><td>考前 20 分钟看</td><td>5.0 KB</td></tr>
-        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/复习代码模板.py" download>复习代码模板.py</a></td><td>函数、循环、Pandas、Matplotlib 四个骨架</td><td>改参数就能套</td><td>1.7 KB</td></tr>
+        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/期末复习资料包.zip" download>期末复习资料包.zip</a></td><td>下面 10 个文件的打包（复习 + 作业）</td><td>不想逐个下就下这个</td><td>72.7 KB</td></tr>
+        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/门店销售.xlsx" download>门店销售.xlsx</a></td><td>15 行 × 6 列，含 1 行缺失单价</td><td>Pandas 复习数据（第 3 站）</td><td>5.4 KB</td></tr>
+        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/门店销售_参考代码.py" download>门店销售_参考代码.py</a></td><td>读表、清洗、筛选、分组、分档、透视、画图</td><td><code class="inline">python 门店销售_参考代码.py</code></td><td>3.5 KB</td></tr>
+        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/图_门店销售额.png" download>图_门店销售额.png</a></td><td>日销售额柱状图成品</td><td>对照自己的图：标题、轴、数值</td><td>33.0 KB</td></tr>
+        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/图_品类销售额.png" download>图_品类销售额.png</a></td><td>门店数据的品类汇总柱状图成品</td><td>对照第 3 站示例；Q5 用 <code class="inline">campus_cafe.xlsx</code> 画饮品图</td><td>28.8 KB</td></tr>
+        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/期末复习速查表.md" download>期末复习速查表.md</a></td><td>九章速查 + 18 条易错</td><td>考前 20 分钟看</td><td>9.6 KB</td></tr>
+        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/复习代码模板.py" download>复习代码模板.py</a></td><td>循环、函数、文件、Pandas、绘图五个骨架</td><td>改参数就能套</td><td>4.0 KB</td></tr>
+        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/编程作业题单.md" download>编程作业题单.md</a></td><td>手写编程 5 题完整题面与提交要求</td><td>可打印；发学生</td><td>7.5 KB</td></tr>
+        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/雨课堂作业发布文案.md" download>雨课堂作业发布文案.md</a></td><td>可直接粘贴到雨课堂的说明与公告</td><td>教师发布时复制</td><td>3.0 KB</td></tr>
+        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/campus_cafe.xlsx" download>campus_cafe.xlsx</a></td><td>Q5 原始数据，14 行含 1 行缺失</td><td>作业 Q5 数据</td><td>5.5 KB</td></tr>
+        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/orders.txt" download>orders.txt</a></td><td>Q4 订单文本，含空行与坏行</td><td>作业 Q4 数据</td><td>0.1 KB</td></tr>
+        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/手写编程作业.zip" download>手写编程作业.zip</a></td><td>题单 + 2 份数据 + 发布文案</td><td>只发作业时下这个</td><td>11.0 KB</td></tr>
       </tbody>
     </table>
   </div>
 
-  <div class="note"><b>运行前提</b>：脚本和数据放在同一目录；需要 <code class="inline">pandas</code>、<code class="inline">matplotlib</code>。报 <code class="inline">ModuleNotFoundError</code> 时先 <code class="inline">pip install pandas matplotlib</code>。</div>
+  <div class="note"><b>运行前提</b>：脚本和数据放在同一目录；需要 <code class="inline">pandas</code>、<code class="inline">openpyxl</code>、<code class="inline">matplotlib</code>。报 <code class="inline">ModuleNotFoundError</code> 时先 <code class="inline">pip install pandas openpyxl matplotlib</code>。</div>
 
   <h3 id="dl-plan">2. 三天计划（12/19—12/21）</h3>
   <div class="route">
-    <div class="rc"><em>DAY 1</em><b>基础与控制</b><span>90 分钟：第 1—5 章过一遍，默写函数四件套与 <code class="inline">range</code> 边界，做 6 道小测。</span></div>
-    <div class="rc"><em>DAY 2</em><b>Pandas 一条线</b><span>90 分钟：读表 → 清洗 → 筛选 → 分组 → 分档 → 透视，自己写一遍，不看答案。</span></div>
-    <div class="rc"><em>DAY 3</em><b>绘图 + 自测</b><span>90 分钟：画一张柱状图，做 15 题自测；只看错题和速查表，不再开新题。</span></div>
+    <div class="rc"><em>DAY 1</em><b>基础 + 控制 + 函数</b><span>90 分钟：第 1—5 章过一遍，默写循环四件套、函数四件套与 <code class="inline">range</code> 边界；完成作业 Q1、Q2。</span></div>
+    <div class="rc"><em>DAY 2</em><b>容器 + 文件 + Pandas</b><span>90 分钟：第 4、6、7 章各挑一个示例，第 8 章按“读 → 洗 → 筛 → 算 → 分 → 透”自己写一遍；完成作业 Q4、Q5。</span></div>
+    <div class="rc"><em>DAY 3</em><b>绘图 + 易错 + 自测</b><span>90 分钟：第 9 章画一张图，做 20 题限时自测，只看错题、18 条易错与速查表；完成作业 Q3 并检查照片提交。</span></div>
   </div>
 
   <h3 id="dl-eve">3. 考前一晚：90 分钟清单</h3>
@@ -1697,16 +2175,18 @@ print(result)</pre>
     <table class="qtable">
       <thead><tr><th>时长</th><th>做什么</th><th>完成标志</th></tr></thead>
       <tbody>
-        <tr><td>20 分钟</td><td>看概念对照表与 15 条易错</td><td>能说出 10 组区别，标出自己常错的 3 条</td></tr>
-        <tr><td>30 分钟</td><td>默写函数、循环、Pandas 流水线、画图四步</td><td>四段骨架都能不看提示写出来</td></tr>
-        <tr><td>20 分钟</td><td>重做 15 题自测里的错题</td><td>同类型题能独立写出答案</td></tr>
-        <tr><td>20 分钟</td><td>看速查表，检查边界、缩进、单位</td><td>列出第二天进考场前要看的 3 个提醒</td></tr>
+        <tr><td>20 分钟</td><td>看概念对照表与 18 条易错</td><td>能说出 10 组以上区别，标出自己常错的 3 条</td></tr>
+        <tr><td>30 分钟</td><td>默写循环、函数、文件、Pandas 流水线、画图四步</td><td>五段骨架都能不看提示写出来</td></tr>
+        <tr><td>25 分钟</td><td>重做 20 题自测里的错题</td><td>同类型题能独立写出答案</td></tr>
+        <tr><td>15 分钟</td><td>看速查表，检查边界、缩进、单位、作业照片</td><td>列出第二天进考场前要看的 3 个提醒；雨课堂显示“已提交”</td></tr>
       </tbody>
     </table>
   </div>
 
-  <div class="key"><b>最后一句话</b>：复习的目标不是“这套题我会”，而是“换一份数据、换一个问法，我仍然知道先读表、再清洗、再算、最后画”。</div>
+  <div class="key"><b>最后一句话</b>：复习的目标不是“这套题我会”，而是“换一份数据、换一个问法，我仍然知道先读表、再清洗、再算、最后画”。手写作业也是同一件事：把思路写出来，代码才不会停在“看懂”。</div>
+  <div class="bridge"><b>收口</b> 四节课的内容到这里结束；考试时间、考场安排以学校通知为准。祝大家把会做的题都拿到分。 → <a href="#guide">回到导览</a></div>
 </section>
+
 
 <style>
 .route.five{grid-template-columns:repeat(5,1fr);}
@@ -1807,6 +2287,7 @@ body.font-serif .lesson-plan .t{font-family:"Times New Roman","宋体",SimSun,se
 
 
 
+
 <script>
 document.documentElement.setAttribute('data-js', 'ok');
 
@@ -1847,6 +2328,54 @@ window.addEventListener('scroll', function () {
   top.classList.toggle('show', window.scrollY > 400);
 });
 top.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
+
+/* 作业文案复制 */
+function fallbackCopy(text) {
+  var ta = document.createElement('textarea');
+  ta.value = text; ta.setAttribute('readonly', '');
+  ta.style.position = 'fixed'; ta.style.left = '-9999px'; ta.style.top = '0';
+  document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, text.length);
+  var ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  document.body.removeChild(ta);
+  return ok;
+}
+function copyText(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(text).then(function () { return true; }).catch(function () { return fallbackCopy(text); });
+  }
+  return Promise.resolve(fallbackCopy(text));
+}
+/* 自测：全部展开 / 全部收起 */
+var mockToggle = document.getElementById('mockToggle');
+var mockList = Array.prototype.slice.call(document.querySelectorAll('#mock details.mock'));
+function syncMockBtn() {
+  if (!mockToggle || !mockList.length) return;
+  var allOpen = mockList.every(function (d) { return d.open; });
+  mockToggle.textContent = allOpen ? '全部收起答案' : '全部展开答案';
+}
+if (mockToggle && mockList.length) {
+  mockToggle.addEventListener('click', function () {
+    var anyClosed = mockList.some(function (d) { return !d.open; });
+    mockList.forEach(function (d) { d.open = anyClosed; });
+    setTimeout(syncMockBtn, 0);
+  });
+  mockList.forEach(function (d) { d.addEventListener('toggle', syncMockBtn); });
+  syncMockBtn();
+}
+
+document.querySelectorAll('.copybtn').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    var target = document.getElementById(btn.getAttribute('data-copy'));
+    if (!target) return;
+    var text = target.innerText || target.textContent || '';
+    copyText(text).then(function (ok) {
+      btn.textContent = ok ? '已复制 ✓' : '复制失败，请手动选择';
+      btn.classList.toggle('done', ok);
+      setTimeout(function () { btn.textContent = '复制文案'; btn.classList.remove('done'); }, 1800);
+    });
+  });
+});
 </script>
 
 <script src="assets/python-bigdata-2026/reader/reader.js?v=20261211" defer></script>
