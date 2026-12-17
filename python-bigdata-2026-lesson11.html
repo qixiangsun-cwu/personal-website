@@ -505,7 +505,7 @@ footer a:hover{text-decoration:underline;}
     <a href="#plot" data-sec="plot">④ 绘图</a>
     <a href="#review" data-sec="review">⑤ 易错</a>
     <a href="#mock" data-sec="mock">限时自测</a>
-    <a href="#homework" data-sec="homework">雨课堂作业</a>
+    <a href="#homework" data-sec="homework">手写作业</a>
     <a href="#download" data-sec="download">下载</a>
   </div>
 </nav>
@@ -541,9 +541,6 @@ footer a:hover{text-decoration:underline;}
 .rubric{width:100%;border-collapse:collapse;font-size:14px;}
 .rubric th,.rubric td{border:1px solid var(--line);padding:8px 10px;text-align:left;line-height:1.65;}
 .rubric th{background:#f4f7fb;color:var(--blue-deep);}
-.copybar{display:flex;justify-content:flex-end;margin:-6px 0 8px;}
-.copybtn{font-family:inherit;font-size:13px;cursor:pointer;border:1px solid var(--blue);border-radius:8px;padding:5px 12px;background:#fff;color:var(--blue-deep);font-weight:700;}
-.copybtn:hover{background:var(--blue-soft);}
 .cklist{list-style:none;margin:8px 0 0;padding:0;font-size:14.5px;line-height:1.9;}
 .cklist li::before{content:"☐ ";color:var(--blue);font-weight:700;}
 .timeline{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0;}
@@ -576,7 +573,6 @@ footer a:hover{text-decoration:underline;}
 .hw-card .hw-hint summary{cursor:pointer;color:#36506f;font-weight:600;padding:0;font-size:13px;}
 .hw-card .hw-hint>div{padding:6px 0 2px;}
 .hw-card .hw-hint ul{margin:0;padding-left:18px;line-height:1.8;}
-.copybar{align-items:center;gap:10px;}
 .copy-label{font-size:12.5px;color:var(--ink-faint);letter-spacing:.3px;margin-right:auto;}
 @media(max-width:900px){.hw-flow{grid-template-columns:1fr;}}
 @media(max-width:760px){.hw-card.hw-wide{grid-column:auto;}}
@@ -587,14 +583,14 @@ footer a:hover{text-decoration:underline;}
 .mbtn:hover{background:var(--blue-soft);}
 .mock-tip{font-size:12.5px;color:var(--ink-faint);}
 
-/* 作业区防溢出与发布文案样式 */
-#hw-publish-text{white-space:pre-wrap;overflow-wrap:anywhere;background:#f7f6f2;border:1px solid var(--line-soft);border-radius:10px;padding:14px 16px;font-family:Consolas,"Courier New",monospace;font-size:13.5px;line-height:1.8;color:#3c4656;margin:0 0 14px;}
+/* 作业区防溢出样式 */
 .hw-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
 .hw-card{min-width:0;}
 .hw-card code.inline{overflow-wrap:anywhere;}
 .hw-lead .hw-box,.hw-flow>div{min-width:0;overflow-wrap:anywhere;}
 .hw-qs>li{overflow-wrap:anywhere;}
 .hw-qs code.inline{white-space:normal;overflow-wrap:anywhere;}
+#download .qtable td:last-child,#homework .tbl-wrap td:last-child{white-space:nowrap;}
 /* hw mobile stack */
 @media(max-width:760px){.hw-grid{grid-template-columns:1fr;}}
 </style>
@@ -609,12 +605,12 @@ footer a:hover{text-decoration:underline;}
 
   <p class="mobile-tip">手机端：代码块和宽表格都可以左右滑动；右下角 <b>Aa</b> 可切换讲义 / 提纲 / 投影和字体。</p>
 
-  <div class="warn"><b>关于复习材料</b>：本页不提供试卷原题、成套答案或题号对照；例题、自测和雨课堂作业均按考点重新编写。复习目标是换一道题仍然知道从哪下手。作业题的手写答案请独立完成，不要照抄页面代码。</div>
+  <div class="warn"><b>关于复习材料</b>：本页不提供试卷原题、成套答案或题号对照；例题、自测和手写作业均按考点重新编写。复习目标是换一道题仍然知道从哪下手。作业题的手写答案请独立完成，不要照抄页面代码。</div>
 
   <div class="exam-strip">
     <div class="es"><div class="et">复习范围</div><b>第 1—9 章</b><span>基础语法、控制结构、容器、函数、文件、NumPy、Pandas、Matplotlib</span></div>
     <div class="es"><div class="et">四节安排</div><b>4 × 45 分钟</b><span>每节：讲 15—20 分钟 + 练 20 分钟 + 当堂过关 5—10 分钟</span></div>
-    <div class="es"><div class="et">过关方式</div><b>讲完就写</b><span>每节有 2—4 道当堂小测；第 4 节 20 题限时自测 + 雨课堂作业</span></div>
+    <div class="es"><div class="et">过关方式</div><b>讲完就写</b><span>每节有 2—4 道当堂小测；第 4 节 20 题限时自测 + 手写作业</span></div>
     <div class="es"><div class="et">考试时间</div><b>2026-12-22</b><span>闭卷；答题结果写在答题纸上</span></div>
   </div>
 
@@ -623,7 +619,7 @@ footer a:hover{text-decoration:underline;}
     <div class="lp"><div class="t">第 1 节 · 0—45 min</div><b>基础语法 + 控制 + 函数</b><span>第 1—5 章：输入输出与类型、字符串/列表/字典、if/elif/else、while/for、函数参数与 return。当堂写 2 段代码。</span></div>
     <div class="lp"><div class="t">第 2 节 · 45—90 min</div><b>容器、文件、NumPy + 编程模板</b><span>第 2、4、6、7 章：append/extend、open/with、shape/size/下标；手写 while 按步长累加、阶梯计费函数和输入校验。</span></div>
     <div class="lp"><div class="t">第 3 节 · 90—135 min</div><b>Pandas 一条线</b><span>第 8 章：读 Excel → 体检 → 清洗 → 筛选/排序 → 最值 → groupby → cut → pivot → plot.bar，10 个小步骤逐个过关。</span></div>
-    <div class="lp"><div class="t">第 4 节 · 135—180 min</div><b>Matplotlib + 易错 + 自测</b><span>第 9 章：选图、四步、plt 直写、中文与保存；20 题限时自测；发布雨课堂手写编程作业并说明提交要求。</span></div>
+    <div class="lp"><div class="t">第 4 节 · 135—180 min</div><b>Matplotlib + 易错 + 自测</b><span>第 9 章：选图、四步、plt 直写、中文与保存；20 题限时自测；当堂布置手写编程作业并说明提交要求。</span></div>
   </div>
 
   <h3 id="g-goal">每节下课的过关标准</h3>
@@ -1978,25 +1974,25 @@ print(result)</pre>
   <details class="mock" data-point="plot"><summary><span class="mock-no">18</span> 保存图片与显示图片的先后顺序是什么？为什么？<span class="mock-tag">④ 绘图</span></summary><div class="mb">先 <code class="inline">savefig("图.png", dpi=160)</code>，再 <code class="inline">show()</code>。反过来可能保存到一张白图或空图。</div></details>
   <details class="mock" data-point="plot"><summary><span class="mock-no">19</span> 饼图要显示“百分比”，<code class="inline">plt.pie</code> 的哪个参数管这个？<span class="mock-tag">④ 绘图</span></summary><div class="mb"><code class="inline">autopct</code>，最常用 <code class="inline">autopct="%.1f%%"</code>。还要给 <code class="inline">labels=</code>，并且画之前先把明细汇总成“部分”。</div></details>
   <details class="mock" data-point="pandas"><summary><span class="mock-no">20</span> <code class="inline">df.to_excel("out.xlsx", index=False)</code> 里的 <code class="inline">index=False</code> 起什么作用？<span class="mock-tag">③ Pandas</span></summary><div class="mb">不把 DataFrame 的行索引（0、1、2…）写成一列；不写时 Excel 会在最左边多出一列行号。方法名是 <code class="inline">to_excel</code>，不是 <code class="inline">to_csv</code>。</div></details>
-  <div class="bridge"><b>下一站</b> 20 题做完，错题回到对应站；再把 5 道手写编程题写进作业纸。 → 雨课堂作业</div>
+  <div class="bridge"><b>下一站</b> 20 题做完，错题回到对应站；再把 5 道手写编程题写进作业纸。 → 手写作业</div>
 </section>
 
 
-﻿<section id="homework">
+﻿﻿<section id="homework">
   <div class="sec-head">
     <div class="sec-num">作</div>
-    <div><h2>课后作业 · 手写编程 5 题（雨课堂提交）</h2><p class="sec-sub">5 题 × 10 分 = 50 分 · 手写拍照上传 · 计入平时成绩</p></div>
+    <div><h2>课后作业 · 手写编程 5 题</h2><p class="sec-sub">5 题 × 10 分 = 50 分 · 本次课当堂布置 · 手写拍照提交 · 计入平时成绩</p></div>
   </div>
 
-  <p>编程题在期末考试里是写在答题纸上的，所以这 5 题也要求<strong>手写</strong>。题目全部重新编写，不取自任何一套旧卷；考点和难度对标期末编程题的常见结构，覆盖循环、函数、字符串与字典、文件读写、Pandas 与绘图五块。写完拍照上传到雨课堂，第 4 节课集中讲评。</p>
+  <p>编程题在期末考试里是写在答题纸上的，所以这 5 题也要求<strong>手写</strong>。题目全部重新编写，不取自任何一套旧卷；考点和难度对标期末编程题的常见结构，覆盖循环、函数、字符串与字典、文件读写、Pandas 与绘图五块。本次课当堂布置，课后独立手写，按任课教师通知提交；第 4 节课集中讲评。</p>
 
   <div class="hw-lead">
     <div class="hw-box">
       <h4>怎么交</h4>
       <ul>
-        <li>发布位置：雨课堂 → 作业 → 本次作业；<strong>截止时间以雨课堂设置为准</strong>（建议 12-21 22:00）。</li>
+        <li><strong>提交方式：</strong>手写后拍照或扫描，按任课教师通知提交；<strong>截止时间以任课教师通知为准</strong>。</li>
         <li>手写在 A4 或作业纸上，一题一页，或按题号顺序连续写；页眉写<strong>班级、姓名、学号</strong>，每页写页码。</li>
-        <li>拍照或扫描后上传：保证题号、代码、缩进都看得清；多页按题号排序；支持 JPG/PNG/PDF，以雨课堂允许的格式为准。</li>
+        <li>拍照或扫描后提交：保证题号、代码、缩进都看得清；多页按题号排序；照片或 PDF 均可，以任课教师通知为准。</li>
         <li>只交手写照片/扫描件，不需要交电子运行结果；不需要上机也能完成，但不能只写思路不写代码。</li>
       </ul>
     </div>
@@ -2013,7 +2009,7 @@ print(result)</pre>
 
   <div class="hw-flow">
     <div><b>STEP 1</b><span>课后先独立手写，限时 60 分钟</span></div>
-    <div><b>STEP 2</b><span>拍照检查清晰度，按题号排序上传雨课堂</span></div>
+    <div><b>STEP 2</b><span>拍照检查清晰度，按题号排序，按老师通知提交</span></div>
     <div><b>STEP 3</b><span>第 4 节讲评：对照思路，自己批改并补漏</span></div>
   </div>
 
@@ -2098,28 +2094,17 @@ print(result)</pre>
     <li>Q3：输出按首次出现顺序；只输出次数 ≥ 2 的词；一个都没有时输出“无”。</li>
     <li>Q4：字段是“姓名,金额”两个；空行跳过且不计入坏行；平均值除以有效条数；输出与 summary.txt 的四个统计项齐全。</li>
     <li>Q5：清洗前 <code class="inline">(14, 7)</code>、清洗后 <code class="inline">(13, 7)</code>；<code class="inline">df_sum</code> 是 Series；<code class="inline">pd.cut(df_sum, ...)</code> 直接传 Series；透视表带总计；先 <code class="inline">savefig</code> 再 <code class="inline">show</code>。</li>
-    <li>照片没有反光/裁边；雨课堂显示“已提交”。</li>
+    <li>照片没有反光/裁边；已按任课教师要求提交。</li>
   </ul>
-
-  <h3 id="hw-copy">雨课堂发布文案（教师直接复制）</h3>
-  <div class="copybar"><span class="copy-label">雨课堂 · 作业说明</span><button class="copybtn" type="button" data-copy="hw-publish-text">复制文案</button></div>
-  <pre id="hw-publish-text">【第11次课 · 课后作业】手写编程 5 题（每题 10 分，共 50 分）
-范围：循环与列表推导式、函数与输入校验、字符串/字典、文件读写、Pandas 清洗/分组/分箱/透视与绘图；题目全部重新编写，难度对标期末编程题，计入平时成绩。
-要求：在作业纸上手写，写清题号与思路（可写注释或步骤），每题都要有完整代码；不要求上机运行，但不能只写思路不写代码。
-提交：拍照或扫描，一题一页或按题号顺序；页眉写 班级-姓名-学号，每页写页码；上传到雨课堂本次作业。
-截止：建议 12 月 21 日 22:00（以雨课堂设置为准）。
-说明：第 4 节讲评前不发布参考答案；请先独立完成，讲评时对照思路自行批改。</pre>
-
-  <h3 id="hw-files">作业附件</h3>
+<h3 id="hw-files">作业附件</h3>
   <div class="tbl-wrap">
     <table class="qtable">
       <thead><tr><th>文件（点击下载）</th><th>内容</th><th>怎么用</th><th>大小</th></tr></thead>
       <tbody>
         <tr><td><a href="assets/python-bigdata-2026/lesson11_review/编程作业题单.md" download>编程作业题单.md</a></td><td>5 题完整题面、评分点、提交说明</td><td>可打印，也可直接看网页</td><td>7.5 KB</td></tr>
-        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/campus_cafe.xlsx" download>campus_cafe.xlsx</a></td><td>Q5 原始数据，14 行 × 7 列，含 1 行金额缺失</td><td>与 Q5 程序放同一目录</td><td>5.5 KB</td></tr>
+        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/campus_cafe.xlsx" download>campus_cafe.xlsx</a></td><td>Q5 原始数据，14 行含缺失</td><td>与 Q5 程序放同一目录</td><td>5.5 KB</td></tr>
         <tr><td><a href="assets/python-bigdata-2026/lesson11_review/orders.txt" download>orders.txt</a></td><td>Q4 订单文本，含空行与坏行</td><td>与 Q4 程序放同一目录</td><td>0.1 KB</td></tr>
-        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/雨课堂作业发布文案.md" download>雨课堂作业发布文案.md</a></td><td>可直接粘贴到雨课堂的作业说明</td><td>教师发布时复制</td><td>3.0 KB</td></tr>
-        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/手写编程作业.zip" download>手写编程作业.zip</a></td><td>上面 4 个文件的打包</td><td>发给学生或上传雨课堂附件</td><td>11.0 KB</td></tr>
+                <tr><td><a href="assets/python-bigdata-2026/lesson11_review/手写编程作业.zip" download>手写编程作业.zip</a></td><td>上面 3 个文件的打包（题单 + 2 份数据）</td><td>只发作业时下这个</td><td>9.2 KB</td></tr>
       </tbody>
     </table>
   </div>
@@ -2145,7 +2130,7 @@ print(result)</pre>
     <table class="qtable">
       <thead><tr><th>文件名（点击下载）</th><th>内容</th><th>怎么用</th><th>大小</th></tr></thead>
       <tbody>
-        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/期末复习资料包.zip" download>期末复习资料包.zip</a></td><td>下面 10 个文件的打包（复习 + 作业）</td><td>不想逐个下就下这个</td><td>72.7 KB</td></tr>
+        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/期末复习资料包.zip" download>期末复习资料包.zip</a></td><td>下面 9 个文件的打包（复习 + 作业）</td><td>不想逐个下就下这个</td><td>70.9 KB</td></tr>
         <tr><td><a href="assets/python-bigdata-2026/lesson11_review/门店销售.xlsx" download>门店销售.xlsx</a></td><td>15 行 × 6 列，含 1 行缺失单价</td><td>Pandas 复习数据（第 3 站）</td><td>5.4 KB</td></tr>
         <tr><td><a href="assets/python-bigdata-2026/lesson11_review/门店销售_参考代码.py" download>门店销售_参考代码.py</a></td><td>读表、清洗、筛选、分组、分档、透视、画图</td><td><code class="inline">python 门店销售_参考代码.py</code></td><td>3.5 KB</td></tr>
         <tr><td><a href="assets/python-bigdata-2026/lesson11_review/图_门店销售额.png" download>图_门店销售额.png</a></td><td>日销售额柱状图成品</td><td>对照自己的图：标题、轴、数值</td><td>33.0 KB</td></tr>
@@ -2153,10 +2138,9 @@ print(result)</pre>
         <tr><td><a href="assets/python-bigdata-2026/lesson11_review/期末复习速查表.md" download>期末复习速查表.md</a></td><td>九章速查 + 18 条易错</td><td>考前 20 分钟看</td><td>9.6 KB</td></tr>
         <tr><td><a href="assets/python-bigdata-2026/lesson11_review/复习代码模板.py" download>复习代码模板.py</a></td><td>循环、函数、文件、Pandas、绘图五个骨架</td><td>改参数就能套</td><td>4.0 KB</td></tr>
         <tr><td><a href="assets/python-bigdata-2026/lesson11_review/编程作业题单.md" download>编程作业题单.md</a></td><td>手写编程 5 题完整题面与提交要求</td><td>可打印；发学生</td><td>7.5 KB</td></tr>
-        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/雨课堂作业发布文案.md" download>雨课堂作业发布文案.md</a></td><td>可直接粘贴到雨课堂的说明与公告</td><td>教师发布时复制</td><td>3.0 KB</td></tr>
-        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/campus_cafe.xlsx" download>campus_cafe.xlsx</a></td><td>Q5 原始数据，14 行含 1 行缺失</td><td>作业 Q5 数据</td><td>5.5 KB</td></tr>
+                <tr><td><a href="assets/python-bigdata-2026/lesson11_review/campus_cafe.xlsx" download>campus_cafe.xlsx</a></td><td>Q5 原始数据，14 行 × 7 列，含 1 行金额缺失</td><td>作业 Q5 数据</td><td>5.5 KB</td></tr>
         <tr><td><a href="assets/python-bigdata-2026/lesson11_review/orders.txt" download>orders.txt</a></td><td>Q4 订单文本，含空行与坏行</td><td>作业 Q4 数据</td><td>0.1 KB</td></tr>
-        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/手写编程作业.zip" download>手写编程作业.zip</a></td><td>题单 + 2 份数据 + 发布文案</td><td>只发作业时下这个</td><td>11.0 KB</td></tr>
+        <tr><td><a href="assets/python-bigdata-2026/lesson11_review/手写编程作业.zip" download>手写编程作业.zip</a></td><td>上面 3 个文件的打包（题单 + 2 份数据）</td><td>只发作业时下这个</td><td>9.2 KB</td></tr>
       </tbody>
     </table>
   </div>
@@ -2178,7 +2162,7 @@ print(result)</pre>
         <tr><td>20 分钟</td><td>看概念对照表与 18 条易错</td><td>能说出 10 组以上区别，标出自己常错的 3 条</td></tr>
         <tr><td>30 分钟</td><td>默写循环、函数、文件、Pandas 流水线、画图四步</td><td>五段骨架都能不看提示写出来</td></tr>
         <tr><td>25 分钟</td><td>重做 20 题自测里的错题</td><td>同类型题能独立写出答案</td></tr>
-        <tr><td>15 分钟</td><td>看速查表，检查边界、缩进、单位、作业照片</td><td>列出第二天进考场前要看的 3 个提醒；雨课堂显示“已提交”</td></tr>
+        <tr><td>15 分钟</td><td>看速查表，检查边界、缩进、单位、作业照片</td><td>列出第二天进考场前要看的 3 个提醒；已按任课教师要求提交作业</td></tr>
       </tbody>
     </table>
   </div>
@@ -2329,23 +2313,6 @@ window.addEventListener('scroll', function () {
 });
 top.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
 
-/* 作业文案复制 */
-function fallbackCopy(text) {
-  var ta = document.createElement('textarea');
-  ta.value = text; ta.setAttribute('readonly', '');
-  ta.style.position = 'fixed'; ta.style.left = '-9999px'; ta.style.top = '0';
-  document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, text.length);
-  var ok = false;
-  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
-  document.body.removeChild(ta);
-  return ok;
-}
-function copyText(text) {
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    return navigator.clipboard.writeText(text).then(function () { return true; }).catch(function () { return fallbackCopy(text); });
-  }
-  return Promise.resolve(fallbackCopy(text));
-}
 /* 自测：全部展开 / 全部收起 */
 var mockToggle = document.getElementById('mockToggle');
 var mockList = Array.prototype.slice.call(document.querySelectorAll('#mock details.mock'));
@@ -2364,18 +2331,6 @@ if (mockToggle && mockList.length) {
   syncMockBtn();
 }
 
-document.querySelectorAll('.copybtn').forEach(function (btn) {
-  btn.addEventListener('click', function () {
-    var target = document.getElementById(btn.getAttribute('data-copy'));
-    if (!target) return;
-    var text = target.innerText || target.textContent || '';
-    copyText(text).then(function (ok) {
-      btn.textContent = ok ? '已复制 ✓' : '复制失败，请手动选择';
-      btn.classList.toggle('done', ok);
-      setTimeout(function () { btn.textContent = '复制文案'; btn.classList.remove('done'); }, 1800);
-    });
-  });
-});
 </script>
 
 <script src="assets/python-bigdata-2026/reader/reader.js?v=20261211" defer></script>
