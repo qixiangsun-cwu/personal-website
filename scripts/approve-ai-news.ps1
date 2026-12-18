@@ -10,7 +10,8 @@
 # ============================================================
 param(
     [switch]$Headless,
-    [switch]$DryRun
+    [switch]$DryRun,
+    [switch]$AutoApprove
 )
 
 $ErrorActionPreference = 'Stop'

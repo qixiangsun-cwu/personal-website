@@ -14,7 +14,26 @@
   不强行直译；
 - 论文标题按含义译成中文，可在必要时保留英文关键词。
 
-## 每日审批流程
+## 每日审批流程（自动化 + 手动双通道）
+
+### 自动化通道（默认）
+
+由两个 Windows 计划任务每日自动运行，无需人工干预：
+
+- `PersonalWebsite_AI_News_Daily` —— 每天 08:00 运行
+  `scripts\update-ai-news.ps1 -Headless`，抓取 RSS 并生成 `ai-news.pending.json`；
+  脚本内已加入 feed 抓取重试（`-MaxRetry` 默认 2 次，`-RetryIntervalSec` 默认 5 秒）
+  与 infoq 占位过滤。
+- `PersonalWebsite_AI_News_AutoPublish` —— 每天 09:30 运行
+  `scripts\approve-ai-news.ps1 -Headless -AutoApprove`，把待审稿直接发布为
+  `ai-news.json` 并推送到 GitHub；若无待审稿则无操作。
+
+两个任务均开启 `RunOnlyIfNetworkAvailable`（网络不可用时不空跑）与
+`RestartInterval=PT5M` / `RestartCount=3`（网络抖动时自动重试）。
+
+### 手动通道（备选，优先于自动化）
+
+如需人工审核（剔除同题、调整翻译等），在自动化发布前完成：
 
 0. （推荐）摄取「腾讯研究院AI速递」当期：先用 websearch 搜索
    「腾讯研究院AI速递 yyyyMMdd」找到最新一期微信文章链接，然后运行
@@ -37,6 +56,9 @@
 4. 在对话框里列出中文待审条目，等用户确认；
 5. 用户回复「批准」后运行 `scripts\approve-ai-news.ps1 -Headless` 发布并推送；
    用户指定剔除某几条时，先从待审稿中删除再发布。
+
+> 注：手动执行步骤 5 后会立即发布并清空 `ai-news.pending.json`，当天 09:30 的
+> 自动化任务则因无待审稿而无操作，不产生重复发布。
 
 ## 视觉与前端约定
 
