@@ -2040,7 +2040,7 @@ df.to_csv("clean.csv", index=False, encoding="utf-8-sig")</pre>
 <details class="mock"><summary>5. 统计所有记录“数量”的最大值，怎么写？</summary><div class="mb"><code class="inline">df["数量"].max()</code>，结果为 40。</div></details>
 <details class="mock"><summary>6. 按“品类”分组统计总金额，保存为 df_sum；为什么不能加 <code class="inline">as_index=False</code>？</summary><div class="mb"><code class="inline">df_sum = df.groupby("品类")["金额"].sum()</code>，得到 Series（水果 882、零食 688、饮料 650）。下一题 <code class="inline">pd.cut(df_sum)</code> 和 <code class="inline">df_sum.plot.bar()</code> 都需要 Series；加 <code class="inline">as_index=False</code> 会变成 DataFrame。</div></details>
 <details class="mock"><summary>7. <code class="inline">pd.cut(df_sum, bins=[0,660,800,1000], labels=["低","中","高"])</code> 后，为什么最小值 650 能进“低”档？如果最小值刚好是 0 呢？</summary><div class="mb">默认左开右闭 <code class="inline">(0,660]</code>，650 在区间内；若最小值恰好等于第一个边界，会被排除，要加 <code class="inline">include_lowest=True</code> 或把第一个边界调小。</div></details>
-<details class="mock"><summary>8. 透视表要求“各城市各品类的数量均值，包含总计行和总计列”，关键参数有哪些？</summary><div class="mb"><code class="inline">pd.pivot_table(df, values="数量", index="城市", columns="品类", aggfunc="mean", margins=True, margins_name="总计")</code>。</div></details>
+<details class="mock"><summary>8. 透视表要求“各门店各品类的销售额合计，包含总计行和总计列”，关键参数有哪些？</summary><div class="mb"><code class="inline">pd.pivot_table(df, values="金额", index="门店", columns="品类", aggfunc="sum", margins=True, margins_name="总计")</code>。</div></details>
 <details class="mock"><summary>9. 用 df_sum 画柱状图，为什么不能写 <code class="inline">df.plot.bar()</code>？</summary><div class="mb"><code class="inline">df.plot.bar()</code> 画的是 14 行明细；<code class="inline">df_sum</code> 是已按品类汇总的 Series，直接 <code class="inline">df_sum.plot.bar()</code> 才是每个品类一根柱子。</div></details>
 <details class="mock"><summary>10. 把 df 保存为 Excel 文件，用哪个方法？</summary><div class="mb"><code class="inline">df.to_excel("结果.xlsx", index=False)</code>。填“方法名”写 <code class="inline">to_excel</code>；<code class="inline">to_csv</code> 是存 CSV。</div></details>
 <div class="bridge"><b>下一站</b> 指标算出来了，但别人看不懂一张表。 → 把结论画出来</div>
@@ -2429,7 +2429,7 @@ print(result)</pre>
 <tr><td><a download="" href="assets/python-bigdata-2026/lesson11_review/图_门店销售额.png">图_门店销售额.png</a></td><td>日销售额柱状图成品</td><td>对照自己的图：标题、轴、数值</td><td>33.0 KB</td></tr>
 <tr><td><a download="" href="assets/python-bigdata-2026/lesson11_review/图_品类销售额.png">图_品类销售额.png</a></td><td>门店数据的品类汇总柱状图成品</td><td>对照第 3 站示例；课堂练习 5 用 <code class="inline">campus_cafe.xlsx</code> 画饮品图</td><td>28.8 KB</td></tr>
 <tr><td><a download="" href="assets/python-bigdata-2026/lesson11_review/期末复习速查表.md">期末复习速查表.md</a></td><td>九章速查 + 20 条易错</td><td>考前 20 分钟看</td><td>10.4 KB</td></tr>
-<tr><td><a download="" href="assets/python-bigdata-2026/lesson11_review/复习代码模板.py">复习代码模板.py</a></td><td>循环、函数、文件、Pandas、绘图五个骨架</td><td>改参数就能套</td><td>4.5 KB</td></tr>
+<tr><td><a download="" href="assets/python-bigdata-2026/lesson11_review/复习代码模板.py">复习代码模板.py</a></td><td>循环、函数、文件、Pandas、绘图五个骨架</td><td>改参数就能套</td><td>4.6 KB</td></tr>
 <tr><td><a download="" href="assets/python-bigdata-2026/lesson11_review/课堂练习_手写编程5题.md">课堂练习_手写编程5题.md</a></td><td>5 题完整题面、得分点与课堂练习说明</td><td>可打印；也可直接看网页</td><td>7.6 KB</td></tr>
 <tr><td><a download="" href="assets/python-bigdata-2026/lesson11_review/campus_cafe.xlsx">campus_cafe.xlsx</a></td><td>课堂练习 5 数据，14 行 × 7 列，含 1 行金额缺失</td><td>与练习 5 程序放同一目录</td><td>5.5 KB</td></tr>
 <tr><td><a download="" href="assets/python-bigdata-2026/lesson11_review/orders.txt">orders.txt</a></td><td>课堂练习 4 数据，含空行与坏行</td><td>与练习 4 程序放同一目录</td><td>0.1 KB</td></tr>
