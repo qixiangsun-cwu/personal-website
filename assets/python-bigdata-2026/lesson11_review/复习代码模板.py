@@ -45,6 +45,18 @@ def ask_amount():
     return amount
 
 
+# 2b) 整单折扣：先按总量定档，再乘整单原价（不要只给超出部分打折）
+def discount_price(price, qty):
+    """打印店：<=50 张原价；51~100 张 95 折；>100 张 9 折。"""
+    if qty <= 50:
+        rate = 1.0
+    elif qty <= 100:
+        rate = 0.95
+    else:
+        rate = 0.9
+    return price * qty * rate
+
+
 # 3) 文件：读 orders.txt（姓名,金额），跳过空行与坏行，写 summary.txt
 def read_orders(path="orders.txt"):
     valid, invalid = [], 0
@@ -98,7 +110,7 @@ def pandas_template(path="门店销售.xlsx"):
     df.dropna(inplace=True)
     print(df.shape, df["金额"].sum())
     print(df[df["门店"] == "北京"])
-    print(df.sort_values("金额", ascending=False).head(3))
+    print(df.sort_values("金额", ascending=False, kind="stable").head(3))
     print(df["数量"].max())
     df_sum = df.groupby("品类")["金额"].sum()
     print(df_sum)
@@ -125,3 +137,5 @@ if __name__ == "__main__":
           "total =", sum(v for _, v in valid), "avg =", sum(v for _, v in valid) / len(valid))
     for amount in (25, 45, 80):
         print("外送费", amount, "->", delivery_fee(amount))
+    for price, qty in ((4, 50), (4, 60), (4, 120)):
+        print("整单折扣", price, qty, "->", discount_price(price, qty))

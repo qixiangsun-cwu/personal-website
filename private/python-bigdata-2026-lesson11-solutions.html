@@ -723,7 +723,7 @@ df.dropna(inplace=<span class="tok-kw">True</span>)          <span class="tok-cm
 <span class="tok-cm"># ③ 筛选 + 排序：林晓的订单，按金额降序取前三行</span>
 lin_top3 = (
     df[df[<span class="tok-str">&quot;店员&quot;</span>] == <span class="tok-str">&quot;林晓&quot;</span>]
-    .sort_values(<span class="tok-str">&quot;金额&quot;</span>, ascending=<span class="tok-kw">False</span>)
+    .sort_values(<span class="tok-str">&quot;金额&quot;</span>, ascending=<span class="tok-kw">False</span>, kind=<span class="tok-str">&quot;stable&quot;</span>)
     .head(<span class="tok-num">3</span>)
 )
 <span class="tok-fn">print</span>(<span class="tok-str">&quot;③ 林晓金额前三：&quot;</span>)
@@ -735,7 +735,7 @@ df_sum = df.groupby(<span class="tok-str">&quot;饮品&quot;</span>)[<span class
 <span class="tok-fn">print</span>(<span class="tok-str">&quot;④ 各饮品销售额（Series）：&quot;</span>)
 <span class="tok-fn">print</span>(df_sum)
 
-<span class="tok-cm"># ⑤ 等距分箱：pd.cut 的第一个参数传 df_sum（Series），不是 df</span>
+<span class="tok-cm"># ⑤ 自定义分档：pd.cut 的第一个参数传 df_sum（Series），不是 df；bins 不是等距的</span>
 level = pd.cut(df_sum, bins=[<span class="tok-num">0</span>, <span class="tok-num">90</span>, <span class="tok-num">110</span>, <span class="tok-num">250</span>], labels=[<span class="tok-str">&quot;低&quot;</span>, <span class="tok-str">&quot;中&quot;</span>, <span class="tok-str">&quot;高&quot;</span>])
 <span class="tok-fn">print</span>(<span class="tok-str">&quot;⑤ 各档数量：&quot;</span>)
 <span class="tok-fn">print</span>(level.value_counts().sort_index())
