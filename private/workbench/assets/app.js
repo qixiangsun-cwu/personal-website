@@ -334,9 +334,11 @@ const ARCHIVE_COLS = [
   { label: "桌签", desc: "接送机、入住、落地表与桌签名单" },
   { label: "电子档案", desc: "财务卷归档清单与电子归档材料" },
 ];
+const ARCHIVE_ALIAS = { "交通、住宿材料": "交通住宿材料" };
 function archiveLabel(note) {
   const s = String(note || "");
-  return s.startsWith(ARCHIVE_PREFIX) ? s.slice(ARCHIVE_PREFIX.length).trim() : "";
+  const raw = s.startsWith(ARCHIVE_PREFIX) ? s.slice(ARCHIVE_PREFIX.length).trim() : "";
+  return ARCHIVE_ALIAS[raw] || raw;
 }
 async function archiveFiles(code) {
   const files = await api(`/api/projects/${code}/files/all`);
