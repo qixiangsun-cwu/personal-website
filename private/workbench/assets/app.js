@@ -276,6 +276,9 @@ function renderSidebar(active = "") {
       { href: "#/library", icon: "book", text: "模板与合同" },
       { href: "#/base", icon: "grid", text: "年度基础信息" },
     ] },
+    { label: "年终汇总", items: [
+      { href: "#/archive", icon: "archive", text: "档案签收归档" },
+    ] },
   ];
   const on = (h) => (h === "#/flow" ? (active.startsWith("#/flow") || active.startsWith("#/guide") || active.startsWith("#/manual")) : active === h);
   $("#nav").innerHTML = groups.map((g) => `<div class="nav-label">${g.label}</div>` + g.items.map((n) =>
@@ -302,6 +305,7 @@ async function route() {
   const parts = h.split("/").filter(Boolean);
   if (parts[0] === "class" && parts[1]) return openClass(parts[1], parts[2] || "overview");
   if (parts[0] === "projects") { renderSidebar("#/projects"); return viewProjects(); }
+  if (parts[0] === "archive") { renderSidebar("#/archive"); return parts[1] ? viewArchiveClass(parts[1]) : viewArchive(); }
   if (parts[0] === "flow") { renderSidebar("#/flow"); return viewFlow(parts[1]); }
   if (parts[0] === "ledger") { renderSidebar("#/ledger"); return viewLedger(parts[1] ? decodeURIComponent(parts[1]) : ""); }
   if (parts[0] === "library") { renderSidebar("#/library"); return viewLibrary(); }
@@ -314,6 +318,119 @@ async function route() {
   if (parts[0] === "policy") { POLICY_DRAFT = []; renderSidebar("#/standards"); return viewPolicy(); }
   renderSidebar("#/home");
   return viewHome();
+}
+
+/* ---------------- 年终汇总（档案签收 · 仅 4 个班级） ---------------- */
+const ARCHIVE_CODES = ["YY26-06", "YY26-16", "YY26-32", "YY26-39"];
+const ARCHIVE_PREFIX = "【年终汇总】";
+const ARCHIVE_COLS = [
+  { label: "结算材料", desc: "收支情况表、拨款申请、食宿明细、结算明细等决算套表" },
+  { label: "事务所核定表", desc: "费用核定表（报送前核定环节填写）" },
+  { label: "课酬发放表", desc: "课时费发放信息与签收" },
+  { label: "翻译发放表", desc: "翻译费发放信息与签收" },
+  { label: "景点门票", desc: "文化体验、参观门票发票" },
+  { label: "交通住宿材料", desc: "住宿、用车、租车、城际交通、中转行程等票据与合同" },
+  { label: "小礼品品样", desc: "小礼品采购合同、发票与分摊说明" },
+  { label: "桌签", desc: "接送机、入住、落地表与桌签名单" },
+  { label: "电子档案", desc: "财务卷归档清单与电子归档材料" },
+];
+function archiveLabel(note) {
+  const s = String(note || "");
+  return s.startsWith(ARCHIVE_PREFIX) ? s.slice(ARCHIVE_PREFIX.length).trim() : "";
+}
+async function archiveFiles(code) {
+  const files = await api(`/api/projects/${code}/files/all`);
+  return (files || []).filter((f) => String(f.note || "").startsWith(ARCHIVE_PREFIX));
+}
+function groupArchive(files) {
+  const by = {};
+  for (const f of files) {
+    const k = archiveLabel(f.note) || "其他归档材料";
+    (by[k] ||= []).push(f);
+  }
+  return by;
+}
+
+async function viewArchive() {
+  setCrumb("财务工作台 / <b>年终汇总</b>");
+  $("#view").innerHTML = `<div class="skeleton" style="height:160px"></div>`;
+  const projects = await api("/api/projects");
+  const list = projects.filter((p) => ARCHIVE_CODES.includes(p.code));
+  const cards = await Promise.all(list.map(async (p) => {
+    const files = await archiveFiles(p.code);
+    const by = groupArchive(files);
+    const submitted = ARCHIVE_COLS.filter((c) => (by[c.label] || []).length > 0).length;
+    const pct = ARCHIVE_COLS.length ? Math.round(submitted / ARCHIVE_COLS.length * 100) : 0;
+    return { p, files, by, submitted, pct };
+  }));
+  $("#view").innerHTML = `
+    <div class="page-head">
+      <div><h2>年终汇总材料 · 档案签收</h2>
+        <p>仅含 YY26-06 / YY26-16 / YY26-32 / YY26-39 四个班级，按《年短期援外项目档案签收表》栏目顺序归档</p></div>
+    </div>
+    <div class="grid g-2-1 archive-grid">${cards.map(({ p, files, by, submitted, pct }) => `
+      <div class="card archive-card">
+        <div class="archive-top">
+          <div style="min-width:0">
+            <div class="mat-code">${p.code.replace("YY26-", "")}</div>
+            <h3 style="font-size:14px;margin:6px 0 0;line-height:1.4">${esc(p.name)}</h3>
+          </div>
+          ${ring(pct, 64, "栏目")}
+        </div>
+        <p class="muted" style="font-size:12px;margin:10px 0">${p.start_date || "—"} ~ ${p.end_date || "—"} ｜ 归档文件 <b>${files.length}</b> 个</p>
+        <div class="cat-chips">${ARCHIVE_COLS.map((c) =>
+          `<span class="chip ${(by[c.label] || []).length ? "on" : "off"}">${esc(c.label)} · ${(by[c.label] || []).length}</span>`).join("")}
+        </div>
+        <a class="btn btn-sm btn-primary" href="#/archive/${p.code}" style="margin-top:12px">查看归档 →</a>
+      </div>`).join("")}</div>`;
+}
+
+async function viewArchiveClass(code) {
+  setCrumb(`年终汇总 / <b>${esc(code)}</b>`);
+  $("#view").innerHTML = `<div class="skeleton" style="height:200px"></div>`;
+  const p = (await api("/api/projects")).find((x) => x.code === code) || { code, name: code, start_date: "", end_date: "" };
+  const files = await archiveFiles(code);
+  const by = groupArchive(files);
+  const order = ARCHIVE_COLS.map((c) => c.label).concat(["其他归档材料"]);
+  const cols = order.filter((k) => (by[k] || []).length).map((label) => ({ label, files: by[label] }));
+  const submitted = ARCHIVE_COLS.filter((c) => (by[c.label] || []).length > 0).length;
+  $("#view").innerHTML = `
+    <div class="page-head">
+      <div><h2>${esc(p.name)}</h2>
+        <p>${p.code} ｜ 办班日期 ${p.start_date || "—"} ~ ${p.end_date || "—"} ｜ 已归集栏目 ${submitted}/${ARCHIVE_COLS.length} ｜ 归档文件 ${files.length} 个</p></div>
+      <div class="right"><a class="btn btn-sm" href="#/archive">← 返回年终汇总</a></div>
+    </div>
+    <div class="card" style="margin-bottom:20px">
+      <div class="arch-sign">
+        <span>移交人签字：<u>　　　　　　　　</u></span>
+        <span>接收人签字：<u>　　　　　　　　</u></span>
+        <span>移交日期：<u>　　　　　　　　</u></span>
+      </div>
+    </div>
+    <div class="grid g-2-1">${cols.map((c, i) => {
+      const def = ARCHIVE_COLS.find((x) => x.label === c.label);
+      return `
+      <div class="card arch-cat">
+        <div class="card-head">
+          <div class="arch-cat-no">${i + 1}</div>
+          <div style="min-width:0">
+            <h3>${esc(c.label)}</h3>
+            ${def ? `<span class="sub">${esc(def.desc)}</span>` : ""}
+          </div>
+          <div class="right"><span class="muted" style="font-size:12px">${c.files.length} 个</span></div>
+        </div>
+        <div class="card-body">
+          ${c.files.map((f) => `
+            <div class="file-item">
+              <span class="file-ext">${esc(fileExt(f.filename))}</span>
+              <div class="file-name"><b>${esc(f.filename)}</b>
+                <span>${fileSize(f.size)} · ${(f.created_at || "").slice(0, 16).replace("T", " ")}</span></div>
+              <button class="btn btn-xs file-view" data-open="${f.id}" data-name="${esc(f.filename)}" data-mime="${esc(f.mime)}">查看</button>
+            </div>`).join("")}
+        </div>
+      </div>`;
+    }).join("")}</div>`;
+  $$("[data-open]", $("#view")).forEach((x) => x.addEventListener("click", () => previewAttachment(x.dataset.open, x.dataset.name, x.dataset.mime)));
 }
 
 /* ---------------- 首页 ---------------- */
