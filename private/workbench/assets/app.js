@@ -370,20 +370,24 @@ async function viewArchive() {
       <div><h2>年终汇总材料 · 档案签收</h2>
         <p>仅含 YY26-06 / YY26-16 / YY26-32 / YY26-39 四个班级，按《年短期援外项目档案签收表》栏目顺序归档</p></div>
     </div>
-    <div class="grid g-2-1 archive-grid">${cards.map(({ p, files, by, submitted, pct }) => `
-      <div class="card archive-card">
-        <div class="archive-top">
-          <div style="min-width:0">
-            <div class="mat-code">${p.code.replace("YY26-", "")}</div>
-            <h3 style="font-size:14px;margin:6px 0 0;line-height:1.4">${esc(p.name)}</h3>
+    <div class="grid archive-grid">${cards.map(({ p, files, by, pct }) => `
+      <div class="acard">
+        <div class="acard-head">
+          <div class="acard-id">
+            <span class="acard-code">${p.code.replace("YY26-", "")}</span>
+            <div class="acard-title">
+              <h3>${esc(p.name)}</h3>
+              <p class="acard-meta">${p.start_date || "—"} ~ ${p.end_date || "—"}　·　归档 <b>${files.length}</b> 个</p>
+            </div>
           </div>
-          ${ring(pct, 64, "栏目")}
+          ${ring(pct, 56, "栏目")}
         </div>
-        <p class="muted" style="font-size:12px;margin:10px 0">${p.start_date || "—"} ~ ${p.end_date || "—"} ｜ 归档文件 <b>${files.length}</b> 个</p>
-        <div class="cat-chips">${ARCHIVE_COLS.map((c) =>
-          `<span class="chip ${(by[c.label] || []).length ? "on" : "off"}">${esc(c.label)} · ${(by[c.label] || []).length}</span>`).join("")}
+        <div class="acard-cols">${ARCHIVE_COLS.map((c) => {
+          const n = (by[c.label] || []).length;
+          return `<span class="acol ${n ? "on" : "off"}"><span class="acol-name">${esc(c.label)}</span><span class="acol-n">${n}</span></span>`;
+        }).join("")}
         </div>
-        <a class="btn btn-sm btn-primary" href="#/archive/${p.code}" style="margin-top:12px">查看归档 →</a>
+        <a class="acard-cta" href="#/archive/${p.code}">查看归档 <span>→</span></a>
       </div>`).join("")}</div>`;
 }
 
@@ -402,24 +406,24 @@ async function viewArchiveClass(code) {
         <p>${p.code} ｜ 办班日期 ${p.start_date || "—"} ~ ${p.end_date || "—"} ｜ 已归集栏目 ${submitted}/${ARCHIVE_COLS.length} ｜ 归档文件 ${files.length} 个</p></div>
       <div class="right"><a class="btn btn-sm" href="#/archive">← 返回年终汇总</a></div>
     </div>
-    <div class="card" style="margin-bottom:20px">
+    <div class="card arch-sign-card">
       <div class="arch-sign">
-        <span>移交人签字：<u>　　　　　　　　</u></span>
-        <span>接收人签字：<u>　　　　　　　　</u></span>
-        <span>移交日期：<u>　　　　　　　　</u></span>
+        <span class="arch-sign-item">移交人签字：<u>　　　　　　　　</u></span>
+        <span class="arch-sign-item">接收人签字：<u>　　　　　　　　</u></span>
+        <span class="arch-sign-item">移交日期：<u>　　　　　　　　</u></span>
       </div>
     </div>
-    <div class="grid g-2-1">${cols.map((c, i) => {
+    <div class="grid archive-cols">${cols.map((c, i) => {
       const def = ARCHIVE_COLS.find((x) => x.label === c.label);
       return `
       <div class="card arch-cat">
         <div class="card-head">
           <div class="arch-cat-no">${i + 1}</div>
-          <div style="min-width:0">
+          <div class="arch-cat-title">
             <h3>${esc(c.label)}</h3>
             ${def ? `<span class="sub">${esc(def.desc)}</span>` : ""}
           </div>
-          <div class="right"><span class="muted" style="font-size:12px">${c.files.length} 个</span></div>
+          <div class="right"><span class="arch-cat-n">${c.files.length} 个</span></div>
         </div>
         <div class="card-body">
           ${c.files.map((f) => `
