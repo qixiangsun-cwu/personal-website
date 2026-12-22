@@ -257,8 +257,18 @@ function withDefs(m) {
     condition: d.condition || '',
     points: d.points || '',
     deliverable: d.deliverable || '',
+    role: d.role || '财务',
     files: 0,
   };
+}
+
+/* 节点无历史行时，按需补建一条“未开始”默认行（招生/带班新节点） */
+async function ensureMaterial(db, code, defCode) {
+  const existing = await db.prepare('SELECT * FROM wb_materials WHERE project_code = ? AND def_code = ?').bind(code, defCode).first();
+  if (existing) return existing;
+  await db.prepare(`INSERT OR IGNORE INTO wb_materials(project_code,def_code,status,owner,amount,note,updated_at)
+    VALUES(?,?,?,?,?,?,?)`).bind(code, defCode, '未开始', '', null, '', new Date().toISOString()).run();
+  return await db.prepare('SELECT * FROM wb_materials WHERE project_code = ? AND def_code = ?').bind(code, defCode).first();
 }
 
 const NOTE_COLS = ['participants', 'staff', 'days', 'training_fee', 'meal', 'lodging', 'intercity_student',
@@ -603,6 +613,13 @@ async function handle(request, env, path) {
     return fail('不支持的接口', 404);
   }
 
+  if (seg[0] === 'materials' && seg.length === 1 && method === 'POST') {
+    const body = await request.json().catch(() => null);
+    if (!body || !body.project_code || !body.def_code) return fail('缺少项目或材料节点');
+    if (!DEF_MAP[body.def_code]) return fail('未知材料节点');
+    const row = await ensureMaterial(db, body.project_code, body.def_code);
+    return json({ id: row.id });
+  }
   if (seg[0] === 'materials' && seg.length === 2 && method === 'PATCH') {
     const id = Number(seg[1]);
     const body = await request.json().catch(() => null);
@@ -678,6 +695,12 @@ async function getProject(db, code) {
   if (!p) return null;
   const mats = (await db.prepare('SELECT * FROM wb_materials WHERE project_code = ?').bind(code).all()).results || [];
   const matList = mats.filter((m) => DEF_MAP[m.def_code]).map(withDefs);
+  const haveDefs = new Set(matList.map((m) => m.def_code));
+  for (const d of META.defs) {
+    if (!haveDefs.has(d.code)) {
+      matList.push(withDefs({ id: null, project_code: code, def_code: d.code, status: '未开始', owner: '', amount: null, note: '' }));
+    }
+  }
   const files = await listFiles(db, code);
   const fcount = {};
   for (const f of files) fcount[f.def_code] = (fcount[f.def_code] || 0) + 1;

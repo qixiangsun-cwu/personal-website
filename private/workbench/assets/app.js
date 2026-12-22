@@ -1,7 +1,26 @@
-/* 财务老师端 */
+/* 援外工作台：招生 / 带班 / 财务 三角色 */
 let META = null;
 let POLICY = null;
 const state = { projects: [], current: null, tab: "overview", filter: { q: "", status: "" }, revealPassport: false };
+
+const ROLE_META = {
+  "招生": { label: "招生老师", cls: "role-badge role-recruit", desc: "名单 / 护照 / 行程单" },
+  "带班": { label: "带班老师", cls: "role-badge role-lead", desc: "日程 / 翻译 / 影像票据" },
+  "财务": { label: "财务老师", cls: "role-badge role-fin", desc: "预算 / 费用 / 结算归档" },
+};
+const ROLE_ORDER = ["招生", "带班", "财务"];
+const roleBadge = (r) => { const m = ROLE_META[r] || ROLE_META["财务"]; return `<span class="${m.cls}">${m.label}</span>`; };
+const rolePass = (p) => ROLE_ORDER.map((role) => {
+  const nodes = p.materials.filter((m) => (m.role || "财务") === role && m.required);
+  const done = nodes.filter((m) => m.status === "已通过").length;
+  const busy = nodes.filter((m) => ["已提交", "填报中", "需补正"].includes(m.status)).length;
+  const pct = nodes.length ? Math.round((done / nodes.length) * 100) : 100;
+  return { role, total: nodes.length, done, busy, pct, meta: ROLE_META[role] || ROLE_META["财务"] };
+});
+const stageKeyByRole = (p, role) => {
+  const node = p.materials.find((m) => (m.role || "财务") === role);
+  return node ? node.stage : "budget";
+};
 
 const FIN_GROUPS = [
   {
@@ -118,6 +137,7 @@ const PAL_PAGES = [
   { kind: "页面", title: "劳务费税费测算（个税预扣）", href: "#/tax" },
   { kind: "页面", title: "费用标准 · 住宿查询 · 测算器", href: "#/standards" },
   { kind: "页面", title: "模板与合同", href: "#/library" },
+  { kind: "页面", title: "指南库（FAQ / 话术 / 师资 / 年度合同）", href: "#/guidebook" },
   { kind: "页面", title: "年度基础信息", href: "#/base" },
 ];
 
@@ -274,6 +294,7 @@ function renderSidebar(active = "") {
     { label: "标准与资料", items: [
       { href: "#/standards", icon: "check", text: "费用标准" },
       { href: "#/library", icon: "book", text: "模板与合同" },
+      { href: "#/guidebook", icon: "book", text: "指南库" },
       { href: "#/base", icon: "grid", text: "年度基础信息" },
     ] },
     { label: "年终汇总", items: [
@@ -309,6 +330,7 @@ async function route() {
   if (parts[0] === "flow") { renderSidebar("#/flow"); return viewFlow(parts[1]); }
   if (parts[0] === "ledger") { renderSidebar("#/ledger"); return viewLedger(parts[1] ? decodeURIComponent(parts[1]) : ""); }
   if (parts[0] === "library") { renderSidebar("#/library"); return viewLibrary(); }
+  if (parts[0] === "guidebook") { renderSidebar("#/guidebook"); return viewGuidebook(); }
   if (parts[0] === "base") { renderSidebar("#/base"); return viewBase(); }
   if (parts[0] === "manual") { renderSidebar("#/flow"); return viewFlow(MANUAL_STAGE_MAP[parts[1]] || parts[1]); }
   if (parts[0] === "budget") { renderSidebar("#/budget"); return viewBudget(); }
@@ -354,7 +376,7 @@ function groupArchive(files) {
 }
 
 async function viewArchive() {
-  setCrumb("财务工作台 / <b>年终汇总</b>");
+  setCrumb("援外工作台 / <b>年终汇总</b>");
   $("#view").innerHTML = `<div class="skeleton" style="height:160px"></div>`;
   const projects = await api("/api/projects");
   const list = projects.filter((p) => ARCHIVE_CODES.includes(p.code));
@@ -481,7 +503,7 @@ function tlNav(nodes, activeKey) {
 /* 阶段进度条（比通用条形图更直白：左侧名称、中间进度、右侧计数） */
 
 async function viewHome() {
-  setCrumb("财务工作台 / <b>总览</b>");
+  setCrumb("援外工作台 / <b>总览</b>");
   $("#view").innerHTML = `
     <div class="hero"><div class="hero-txt">
       <div class="skeleton" style="height:12px;width:160px"></div>
@@ -518,8 +540,8 @@ async function viewHome() {
     <div class="hero">
       <div class="hero-txt">
         <div class="eyebrow">2026 年度 · 商务部短期援外培训</div>
-        <h2>财务工作台</h2>
-        <p>预算、采购、开班准备、办班记账、结班结算——五个阶段一条主线；每一笔支出先看口径，再动手。班级进度与材料缺口实时同步。</p>
+        <h2>援外工作台</h2>
+        <p>招生、带班、财务三角色协同：名单护照行程、日程翻译影像、预算费用结算，按五阶段一条主线推进；每一笔支出先看口径，再动手。班级进度与材料缺口实时同步。</p>
         <div class="hero-meta">
           <div><span>项目总期</span><b>${stats.project_total} 期</b></div>
           <div><span>本月开班</span><b>${monthCount} 期</b></div>
@@ -661,13 +683,13 @@ const stageName = (k) => (META?.stages.find((s) => s.key === k)?.name) || k;
 
 /* ---------------- 班级列表 ---------------- */
 async function viewProjects() {
-  setCrumb("财务工作台 / <b>全部班级</b>");
+  setCrumb("援外工作台 / <b>全部班级</b>");
   const list = await api("/api/projects");
   state.projects = list;
   const statuses = ["", "待启动", "预算中", "办班中", "结算中", "待结算", "待报送", "已归档"];
   $("#view").innerHTML = `
     <div class="page-head">
-      <div><h2>全部班级</h2><p>2026 年短期援外项目共 ${list.length} 期，点击进入班级财务工作台</p></div>
+      <div><h2>全部班级</h2><p>2026 年短期援外项目共 ${list.length} 期，点击进入班级办理页</p></div>
       <div class="right"><input id="q" class="field" placeholder="搜索班级名称 / 编号" style="width:240px;padding:8px 12px;border:1px solid var(--line);border-radius:9px">
         <button class="btn" onclick="WBX.batchAll()">${icon("down")}批量导出</button></div>
     </div>
@@ -703,7 +725,7 @@ async function viewProjects() {
 
 /* ---------------- 班级工作台 ---------------- */
 async function openClass(code, tab) {
-  setCrumb(`财务工作台 / <a href="#/projects" class="link">全部班级</a> / <b>${code}</b>`);
+  setCrumb(`援外工作台 / <a href="#/projects" class="link">全部班级</a> / <b>${code}</b>`);
   const p = await api(`/api/projects/${code}`);
   state.current = p;
   state.tab = tab;
@@ -758,7 +780,24 @@ async function openClass(code, tab) {
 function renderOverview(p) {
   const todo = p.materials.filter((m) => m.required && ["未开始", "需补正"].includes(m.status));
   const stage = META.stages.find((s) => s.key === p.stages.find((x) => x.progress < 100)?.key) || META.stages[0];
+  const pass = rolePass(p);
   $("#panel").innerHTML = `
+    <div class="card mb16">
+      <div class="card-head"><h3>三角色通关总览</h3><span class="sub">绿＝已通过　灰＝待办　蓝黄＝办理中；点击角色进入对应阶段</span></div>
+      <div class="card-body">
+        <div class="role-pass-row">
+          ${pass.map((r) => `
+            <a class="role-pass ${r.pct === 100 ? "is-done" : ""}" href="#/class/${p.code}/${stageKeyByRole(p, r.role)}">
+              ${ring(r.pct, 64, r.done + "/" + r.total)}
+              <div class="rp-txt">
+                <div class="rp-head">${roleBadge(r.role)}<b>${r.pct}%</b></div>
+                <div class="muted rp-desc">${r.meta.desc}</div>
+                <div class="rp-state">${r.busy ? `<span class="badge b-amber">${r.busy} 办理中</span>` : ""}${!r.busy && r.pct < 100 ? `<span class="badge b-gray">待办 ${r.total - r.done}</span>` : ""}${r.pct === 100 ? `<span class="badge b-green">已通关</span>` : ""}</div>
+              </div>
+            </a>`).join("")}
+        </div>
+      </div>
+    </div>
     <div class="grid g-2-1" style="align-items:start">
       <div class="card">
         <div class="card-head"><h3>本期待办</h3><span class="sub">${todo.length} 项必备材料待处理</span>
@@ -909,11 +948,12 @@ function renderStage(p, stageKey) {
 }
 
 function matCard(m) {
-  return `<div class="mat" data-id="${m.id}">
+  return `<div class="mat" data-id="${m.id ?? ""}" data-def="${m.def_code}">
     <div class="mat-head" data-toggle>
       <div class="mat-code">${m.def_code}</div>
       <div style="min-width:0">
         <div class="mat-title">${esc(m.name)}
+          ${roleBadge(m.role)}
           ${m.required ? `<span class="badge b-gold">必备</span>` : `<span class="badge b-gray">条件</span>`}</div>
         <div class="mat-sub">${esc(m.condition)}　${m.owner ? "｜责任人：" + esc(m.owner) : ""}</div>
       </div>
@@ -959,16 +999,25 @@ function matCard(m) {
 
 function bindMaterials(p) {
   $$(".mat").forEach((card) => {
-    const id = card.dataset.id;
+    const ensureRow = async () => {
+      if (card.dataset.id) return card.dataset.id;
+      const created = await api("/api/materials", { method: "POST", body: JSON.stringify({ project_code: p.code, def_code: card.dataset.def }) });
+      card.dataset.id = created.id;
+      return created.id;
+    };
     const head = $("[data-toggle]", card);
     head.addEventListener("click", async () => {
       card.classList.toggle("open");
       const box = $("[data-files]", card);
-      if (box && card.classList.contains("open")) loadFiles(id, box, card);
+      if (box && card.classList.contains("open")) {
+        const id = await ensureRow().catch(() => null);
+        if (id) loadFiles(id, box, card);
+      }
     });
     $("[data-save]", card).addEventListener("click", async () => {
       const payload = {};
       $$("[data-f]", card).forEach((el) => { payload[el.dataset.f] = el.value; });
+      const id = await ensureRow();
       await api(`/api/materials/${id}`, { method: "PATCH", body: JSON.stringify(payload) });
       toast("已保存", "ok");
       const p2 = await api(`/api/projects/${p.code}`);
@@ -983,6 +1032,7 @@ function bindMaterials(p) {
       let saved = 0;
       up.closest(".attach-up").classList.add("is-busy");
       try {
+        const id = await ensureRow();
         for (const f of picked) {
           if (f.size > 8 * 1024 * 1024) { toast(`「${f.name}」超过 8MB，未上传`, "err"); continue; }
           const fd = new FormData(); fd.append("file", f);
@@ -1433,7 +1483,7 @@ function viewGuide(key) {
   const s = META.stages[idx];
   const g = META.guide[active];
   const defs = META.defs.filter((d) => d.stage === active);
-  setCrumb("财务工作台 / <b>五阶段指引</b>");
+  setCrumb("援外工作台 / <b>五阶段指引</b>");
   const nodes = META.stages.map((x, i) => ({
     key: x.key, no: String(i + 1).padStart(2, "0"), title: x.name, window: x.window,
     href: `#/guide/${x.key}`,
@@ -1480,7 +1530,7 @@ function viewGuide(key) {
 }
 
 function viewStandards() {
-  setCrumb("财务工作台 / <b>报销口径</b>");
+  setCrumb("援外工作台 / <b>报销口径</b>");
   const list = policyList();
   const groups = [...new Set(list.map((s) => s.group))];
   const src = POLICY?.source === "custom" ? `现行口径 · 最近维护 ${policyUpdated()}` : "默认口径 · 财行〔2021〕16号及学校规定";
@@ -1714,7 +1764,7 @@ function taxSelect(v, text, cur) {
 }
 
 function viewTax() {
-  setCrumb("财务工作台 / <b>劳务费税费测算</b>");
+  setCrumb("援外工作台 / <b>劳务费税费测算</b>");
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem("wb_tax") || "{}") || {}; } catch (e) { saved = {}; }
   const p = { ...TAX_DEFAULT, ...saved };
@@ -1948,7 +1998,7 @@ function collectPolicyDraft() {
 }
 
 function viewPolicy() {
-  setCrumb("财务工作台 / <b>维护报销口径</b>");
+  setCrumb("援外工作台 / <b>维护报销口径</b>");
   if (POLICY_DRAFT.length === 0) {
     POLICY_DRAFT = policyList().map((s) => ({ group: s.group, item: s.item, standard: s.standard, note: s.note || "" }));
   }
@@ -2038,7 +2088,7 @@ function viewManual(tab) {
   const procs = M.process;
   const isProc = !tab || procs.some((p) => p.key === tab);
   const active = procs.some((p) => p.key === tab) ? tab : procs[0].key;
-  setCrumb("财务工作台 / <b>全流程时间轴</b>");
+  setCrumb("援外工作台 / <b>全流程时间轴</b>");
   const nodes = procs.map((p, i) => ({
     key: p.key, no: String(i + 1).padStart(2, "0"), title: p.name, window: p.time, href: `#/manual/${p.key}`,
   }));
@@ -2268,7 +2318,7 @@ const BUDGET_FIELDS = [
 ];
 
 function viewBudget() {
-  setCrumb("财务工作台 / <b>预算测算</b>");
+  setCrumb("援外工作台 / <b>预算测算</b>");
   $("#view").innerHTML = `
     <div class="page-head">
       <div><h2>培训预算测算</h2><p>按 2026 年标准测算，生成分组预算表；可导出 Excel 或写入班级预算</p></div>
@@ -2483,6 +2533,7 @@ function howBlock(code) {
       ${(t.bad || []).length ? `<div class="hv"><dt>常见退回</dt><dd><ul class="hv-bad">${t.bad.map((b) => `<li>${esc(b)}</li>`).join("")}</ul></dd></div>` : ""}
       ${t.demo ? `<div class="hv"><dt>填写示例</dt><dd class="hv-demo">${esc(t.demo)}</dd></div>` : ""}
       ${t.sys ? `<div class="hv"><dt>系统入口</dt><dd>${esc(t.sys)}</dd></div>` : ""}
+      ${t.prompt ? `<div class="hv"><dt>AI 操作提示词<button class="btn btn-xs btn-soft" data-copy-prompt>复制</button></dt><dd class="hv-prompt">${esc(t.prompt)}</dd></div>` : ""}
     </div>`;
 }
 function defCard(d) {
@@ -2527,11 +2578,18 @@ function bindHow() {
       b.textContent = el.hidden ? "填写说明" : "收起说明";
     });
   });
+  $$("[data-copy-prompt]").forEach((b) => {
+    b.addEventListener("click", async () => {
+      const txt = b.closest(".hv")?.querySelector(".hv-prompt")?.textContent || "";
+      try { await navigator.clipboard.writeText(txt); toast("提示词已复制", "ok"); }
+      catch (e) { toast("复制失败，请手动选择复制", "err"); }
+    });
+  });
 }
 /* 导出《填报手册》Markdown，便于发给同事或打印 */
 function exportHowDoc() {
   const L = [];
-  L.push("# 援外培训财务工作台 · 填报手册", "", "中华女子学院 · " + new Date().toISOString().slice(0, 10), "");
+  L.push("# 援外工作台 · 填报手册", "", "中华女子学院 · " + new Date().toISOString().slice(0, 10), "");
   L.push("> 按五个阶段排列，每份材料给出：填什么、数据来源、口径与算法、签字盖章、常见退回、填写示例。", "");
   (META.flow || []).forEach((s, i) => {
     const st = stageTplInfo(s.key);
@@ -2568,7 +2626,7 @@ function exportHowDoc() {
 function viewFlow(key) {
   const stages = META.flow || [];
   const active = stages.some((s) => s.key === key) ? key : stages[0]?.key;
-  setCrumb("财务工作台 / <b>全流程</b>");
+  setCrumb("援外工作台 / <b>全流程</b>");
   $("#view").innerHTML = `
     <div class="page-head">
       <div><div class="eyebrow">Financial Process</div>
@@ -2723,7 +2781,7 @@ const ledgerTotal = (code) => (LEDGER.cats || []).reduce((s, c) => s + (Number(L
 const ledgerFilled = (code) => ledgerTotal(code) >= 50000 || (LEDGER.cats || []).filter((c) => Number(LEDGER.data[code]?.[c]) > 0).length >= 8;
 
 async function viewLedger(code) {
-  setCrumb("财务工作台 / <b>报销台账</b>");
+  setCrumb("援外工作台 / <b>报销台账</b>");
   $("#view").innerHTML = `<div class="empty"><div class="skeleton" style="height:90px"></div></div>`;
   if (!state.projects.length) state.projects = await api("/api/projects").catch(() => []);
   await loadLedger();
@@ -3019,6 +3077,7 @@ const LIB_SECTIONS = [
       ["class", "单班合同与模板", "逐班签订：酒店会议、参观考察、用车、翻译、摄像、个人劳务"],
     ] },
   { key: "form", name: "结算套表（空白模板）", desc: "附件1/3/13/17/18/19 空白模板，格式与原表一致，直接填写", subs: [["form", "", ""]] },
+  { key: "role", name: "招生 / 带班表单（空白）", desc: "名单、护照、行程单、审批、翻译日程、带班信息、影像票据归集", subs: [["role", "", ""]] },
   { key: "sample", name: "已填样例（可对照）", desc: "YY26-32 非遗班的真实填写结果，金额与算式可照着推", subs: [["sample", "", ""]] },
   { key: "tpl", name: "表单与申请", desc: "签合同、用章、领发票、写说明要用的表", subs: [["tpl", "表单", ""]] },
   { key: "std", name: "费用标准与制度依据", desc: "财行〔2021〕16 号配套口径、住宿限额、税率、结算材料完备性", subs: [["std", "", ""]] },
@@ -3028,7 +3087,7 @@ const LIB_SECTIONS = [
 ];
 
 async function viewLibrary() {
-  setCrumb("财务工作台 / <b>模板与合同</b>");
+  setCrumb("援外工作台 / <b>模板与合同</b>");
   $("#view").innerHTML = `<div class="empty"><div class="skeleton" style="height:90px"></div></div>`;
   if (!LIB_MANIFEST) {
     const res = await api("/api/lib/manifest.json").catch(() => null);
@@ -3071,9 +3130,69 @@ async function viewLibrary() {
       邮件收到的<b>审核结果</b>与本表一并于报送前盖章归档，扫描件上传到对应班级的「报送与归档」阶段。</div>`;
 }
 
+/* ---------------- 指南库：FAQ / 话术 / 师资 / 年度合同 ---------------- */
+function viewGuidebook() {
+  setCrumb("援外工作台 / <b>指南库</b>");
+  const g = ((window.WB_TPL || {}).guide) || { faq: [], scripts: [], teachers: { fields: [], intro: "", rates: "" }, annualContracts: [], annualNote: "" };
+  $("#view").innerHTML = `
+    <div class="page-head">
+      <div><div class="eyebrow">Guidebook</div>
+        <h2>指南库</h2>
+        <p>常见问题、对外沟通话术、师资共享字段与年度合同清单；先查口径再办班，减少退回与返工。</p></div>
+    </div>
+    <div class="grid g-2-1">
+      <div>
+        <div class="card">
+          <div class="card-head"><h3>常见问题（FAQ）</h3><span class="sub">${g.faq.length} 条</span></div>
+          <div class="card-body">
+            ${g.faq.map((f, i) => `<div class="faq-row">
+              <b class="faq-q">${i + 1}. ${esc(f.q)}</b>
+              <div class="faq-a">${esc(f.a)}</div></div>`).join("")}
+          </div>
+        </div>
+        <div class="card mt16">
+          <div class="card-head"><h3>对外沟通话术</h3><span class="sub">可复制后按本期情况微调</span></div>
+          <div class="card-body">
+            ${g.scripts.map((s) => `<div class="script-row">
+              <div class="flex" style="justify-content:space-between;gap:8px;align-items:center">
+                <b>${esc(s.who)}</b>
+                <button class="btn btn-xs btn-soft" data-copy-script>复制</button>
+              </div>
+              <div class="script-txt">${esc(s.text)}</div></div>`).join("")}
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="card">
+          <div class="card-head"><h3>师资共享库</h3></div>
+          <div class="card-body">
+            <p class="muted" style="margin-top:0">${esc(g.teachers.intro || "")}</p>
+            <div class="chip-row">${(g.teachers.fields || []).map((f) => `<span class="chip">${esc(f)}</span>`).join("")}</div>
+            <div class="divider"></div>
+            <div class="point"><b>课时费标准：</b>${esc(g.teachers.rates || "")}</div>
+          </div>
+        </div>
+        <div class="card mt16">
+          <div class="card-head"><h3>年度合同板块</h3><span class="sub">全年统一签订，不进单班流程</span></div>
+          <div class="card-body">
+            <ul class="annual-list">${g.annualContracts.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>
+            <div class="point">${esc(g.annualNote || "")}</div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  $$("[data-copy-script]").forEach((b) => {
+    b.addEventListener("click", async () => {
+      const txt = b.closest(".script-row")?.querySelector(".script-txt")?.textContent || "";
+      try { await navigator.clipboard.writeText(txt); toast("话术已复制", "ok"); }
+      catch (e) { toast("复制失败，请手动选择复制", "err"); }
+    });
+  });
+}
+
 /* ---------------- 年度基础信息 ---------------- */
 async function viewBase() {
-  setCrumb("财务工作台 / <b>年度基础信息</b>");
+  setCrumb("援外工作台 / <b>年度基础信息</b>");
   if (!state.projects.length) state.projects = await api("/api/projects").catch(() => []);
   const saved = await api("/api/base").catch(() => []);
   const map = Object.fromEntries((saved || []).map((r) => [r.project_code, r]));
