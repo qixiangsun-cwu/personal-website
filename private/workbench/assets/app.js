@@ -370,7 +370,7 @@ async function viewArchive() {
       <div><h2>年终汇总材料 · 档案签收</h2>
         <p>仅含 YY26-06 / YY26-16 / YY26-32 / YY26-39 四个班级，按《年短期援外项目档案签收表》栏目顺序归档</p></div>
     </div>
-    <div class="grid archive-grid">${cards.map(({ p, files, by, pct }) => `
+    <div class="grid archive-grid">${cards.map(({ p, files, by, submitted, pct }) => `
       <div class="acard">
         <div class="acard-head">
           <div class="acard-id">
@@ -380,7 +380,11 @@ async function viewArchive() {
               <p class="acard-meta">${p.start_date || "—"} ~ ${p.end_date || "—"}　·　归档 <b>${files.length}</b> 个</p>
             </div>
           </div>
-          ${ring(pct, 56, "栏目")}
+          <div class="acard-stat">
+            <div class="acard-pct">${pct}<i>%</i></div>
+            <div class="acard-stat-meta">栏目归集 ${submitted}/${ARCHIVE_COLS.length}</div>
+            <div class="acard-bar"><i class="${pct >= 100 ? "full" : pct >= 60 ? "mid" : "low"}" style="width:${pct}%"></i></div>
+          </div>
         </div>
         <div class="acard-cols">${ARCHIVE_COLS.map((c) => {
           const n = (by[c.label] || []).length;
