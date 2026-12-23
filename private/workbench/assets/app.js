@@ -217,6 +217,7 @@ function initSearch() {
 
 async function boot() {
   initDensity();
+  initFont();
   initSearch();
   setTopDate();
   try {
@@ -244,6 +245,23 @@ function initDensity() {
     const next = document.body.dataset.density !== "compact";
     set(next);
     try { localStorage.setItem("wb_density", next ? "1" : "0"); } catch (e) {}
+  });
+}
+
+/* 字体切换：宋体（衬线）/ 黑体（非衬线），记住选择 */
+function initFont() {
+  const btn = document.getElementById("fontBtn");
+  const set = (serif) => {
+    document.body.dataset.font = serif ? "serif" : "sans";
+    if (btn) { btn.setAttribute("aria-pressed", serif ? "true" : "false"); btn.textContent = serif ? "宋体" : "黑体"; }
+  };
+  let saved = "sans";
+  try { saved = localStorage.getItem("wb_font") || "sans"; } catch (e) {}
+  set(saved === "serif");
+  if (btn) btn.addEventListener("click", () => {
+    const next = document.body.dataset.font !== "serif";
+    set(next);
+    try { localStorage.setItem("wb_font", next ? "serif" : "sans"); } catch (e) {}
   });
 }
 
