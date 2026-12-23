@@ -3318,7 +3318,8 @@ function viewGuidebook() {
       </div>
       <div>
         <div class="card">
-          <div class="card-head"><h3>师资共享库</h3></div>
+          <div class="card-head"><h3>师资共享库</h3>
+            <div class="right"><a class="btn btn-sm" href="#/teachers">${icon("people")}进入师资库</a></div></div>
           <div class="card-body">
             <p class="muted" style="margin-top:0">${esc(g.teachers.intro || "")}</p>
             <div class="chip-row">${(g.teachers.fields || []).map((f) => `<span class="chip">${esc(f)}</span>`).join("")}</div>
