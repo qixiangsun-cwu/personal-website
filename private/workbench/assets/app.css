@@ -1130,3 +1130,59 @@ table.tbl .num { font-variant-numeric: tabular-nums; text-align: right; }
 .chip { background:#eef1f5; color:var(--ink-2); border-radius:999px; padding:3px 10px; font-size:11.5px; }
 .annual-list { margin:0 0 10px; padding-left:18px; }
 .annual-list li { font-size:12.5px; color:var(--ink-2); line-height:1.8; }
+
+/* ============ v3 打磨：证据清单 / 分档表 / 卡片与导航细化 ============ */
+:root {
+  --line: #e9e3d7;
+  --shadow: 0 1px 2px rgba(16,27,43,.05), 0 12px 32px -20px rgba(16,27,43,.22);
+}
+
+/* 侧边栏：浅纸面底色，选中项更清晰 */
+.sidebar { background: #fbf9f5; }
+.nav a { border: 1px solid transparent; }
+.nav a:hover { background: #fff; border-color: var(--line-2); }
+.nav a.active { background: #fff; border-color: var(--line-2); }
+.side-foot { color: var(--ink-3); }
+
+/* 卡片：统一圆角与轻微悬浮 */
+.card { border-radius: var(--r); }
+.card-head h3 { letter-spacing: 0; }
+.card-body p.muted:first-child { margin-top: 0; }
+
+/* 表格：表头更克制、行内留白均衡 */
+table.tbl th { font-size: 10.5px; letter-spacing: .08em; }
+table.tbl td { padding: 11px 14px; }
+table.tbl tbody tr:hover { background: #faf7f0; }
+table.tbl td b, table.tbl th b { font-weight: 600; }
+
+/* 分档表卡片 */
+.meta-tbl-card { margin-bottom: 14px; }
+
+/* 结算证据清单 */
+.ev-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; }
+.ev-item { border: 1px solid var(--line-2); border-radius: 12px; padding: 14px 16px; background: #fdfcf9; }
+.ev-head { display: flex; align-items: center; gap: 9px; margin-bottom: 8px; }
+.ev-head b { font-size: 12.5px; }
+.ev-att { flex: 0 0 auto; display: inline-grid; place-items: center; min-width: 52px; padding: 3px 8px; border-radius: 8px; background: var(--brass-soft); color: #8f6c33; font-size: 11px; font-weight: 700; }
+.ev-item ul { margin: 0; padding-left: 16px; }
+.ev-item li { font-size: 12.5px; color: var(--ink-2); line-height: 1.7; margin-bottom: 5px; }
+.ev-item li::marker { color: var(--brass); }
+@media (max-width: 900px) { .ev-grid { grid-template-columns: 1fr; } }
+
+/* 通关灯：圆环数字更清晰 */
+.role-pass .ring .txt { font-size: 15px; }
+.role-pass .rp-head b { font-variant-numeric: tabular-nums; }
+
+/* 指南库清单行距 */
+.faq-a, .script-txt, .annual-list li { line-height: 1.72; }
+
+/* 空状态与提示块 */
+.point { border-left: 3px solid var(--brass); }
+
+/* 按钮主色 hover 微调 */
+.btn-primary { box-shadow: 0 6px 16px -10px rgba(16,27,43,.5); }
+
+@media (max-width: 760px) {
+  .content { padding: 22px 18px 64px; }
+  .page-head h2 { font-size: 22px; }
+}

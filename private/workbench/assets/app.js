@@ -1561,8 +1561,39 @@ function viewStandards() {
           <td><b>${esc(s.item)}</b></td><td>${esc(s.standard)}</td><td class="muted">${esc(s.note)}</td></tr>`).join("")}
         </tbody></table></div></div>`).join("")}
     ${lodgingBlock()}
+    ${metaTables()}
+    ${evidenceBlock()}
     ${calcBlock()}`;
   bindStandards();
+}
+
+/* 财行〔2021〕16号分档表 */
+function metaTables() {
+  const t = META?.tables;
+  if (!t) return "";
+  const card = (tb) => `<div class="card meta-tbl-card">
+    <div class="card-head"><h3>${esc(tb.title)}</h3></div>
+    <div class="card-body" style="padding:0"><table class="tbl">
+      <thead><tr>${tb.cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead>
+      <tbody>${tb.rows.map((r) => `<tr>${r.map((c, i) => `<td${i === 0 ? '><b>' : ">"}${esc(c)}${i === 0 ? "</b>" : ""}</td>`).join("")}</tr>`).join("")}</tbody>
+    </table></div></div>`;
+  return [t.trainingFee, t.lodgingRatio].filter(Boolean).map(card).join("");
+}
+
+/* 结算材料证据要求（按附件） */
+function evidenceBlock() {
+  const ev = META?.evidence || [];
+  if (!ev.length) return "";
+  return `<div class="card" style="margin-bottom:14px">
+    <div class="card-head"><h3>结算材料证据要求（按附件）</h3><span class="sub">缺件或口径不符将被退回补正</span></div>
+    <div class="card-body">
+      <div class="ev-grid">
+        ${ev.map((e) => `<div class="ev-item">
+          <div class="ev-head"><span class="ev-att">${esc(e.att)}</span><b>${esc(e.title)}</b></div>
+          <ul>${e.items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+        </div>`).join("")}
+      </div>
+    </div></div>`;
 }
 
 /* ---------------- 住宿费标准查询 ---------------- */

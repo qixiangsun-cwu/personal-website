@@ -406,6 +406,7 @@ async function handle(request, env, path) {
       stages: META.stages, defs: META.defs, standards: META.standards, guide: META.guide,
       manual: META.manual, today: today(), statuses: META.statuses,
       flow: META.flow, flowNote: META.flowNote, claimCats: META.claimCats, claimStatus: META.claimStatus,
+      tables: META.tables || null, evidence: META.evidence || [],
     });
   }
 
