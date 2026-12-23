@@ -808,7 +808,7 @@ function renderOverview(p) {
         <div class="role-pass-row">
           ${pass.map((r) => `
             <a class="role-pass ${r.pct === 100 ? "is-done" : ""}" href="#/class/${p.code}/${stageKeyByRole(p, r.role)}">
-              <div class="rp-ring">${ring(r.pct, 60, r.done + "/" + r.total)}</div>
+              <div class="rp-ring">${ring(r.pct, 72, r.done + "/" + r.total)}</div>
               <div class="rp-txt">
                 <div class="rp-name">${roleBadge(r.role)}</div>
                 <div class="rp-desc">${r.meta.desc}</div>
