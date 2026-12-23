@@ -790,10 +790,10 @@ function renderOverview(p) {
         <div class="role-pass-row">
           ${pass.map((r) => `
             <a class="role-pass ${r.pct === 100 ? "is-done" : ""}" href="#/class/${p.code}/${stageKeyByRole(p, r.role)}">
-              ${ring(r.pct, 64, r.done + "/" + r.total)}
+              <div class="rp-ring">${ring(r.pct, 60, r.done + "/" + r.total)}</div>
               <div class="rp-txt">
-                <div class="rp-head">${roleBadge(r.role)}<b>${r.pct}%</b></div>
-                <div class="muted rp-desc">${r.meta.desc}</div>
+                <div class="rp-name">${roleBadge(r.role)}</div>
+                <div class="rp-desc">${r.meta.desc}</div>
                 <div class="rp-state">${r.busy ? `<span class="badge b-amber">${r.busy} 办理中</span>` : ""}${!r.busy && r.pct < 100 ? `<span class="badge b-gray">待办 ${r.total - r.done}</span>` : ""}${r.pct === 100 ? `<span class="badge b-green">已通关</span>` : ""}</div>
               </div>
             </a>`).join("")}
