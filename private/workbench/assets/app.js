@@ -1553,16 +1553,18 @@ function viewStandards() {
     <div class="point" style="margin:0 0 14px">
       <b>修改边界</b>　口径修改会立即同步到本页与首页速查，并作为新建结算时管理费、税费的默认费率；<b>已保存的班次结算金额不会被追溯改写</b>，需要调整请到对应班级的结算表内修改。
     </div>
+    <div class="standards-wrap">
     ${groups.map((g) => `<div class="card" style="margin-bottom:14px">
       <div class="card-head"><h3>${esc(g)}</h3><span class="sub">${list.filter((s) => s.group === g).length} 项</span></div>
       <div class="card-body" style="padding:0"><table class="tbl">
         <thead><tr><th style="width:170px">项目</th><th style="width:40%">标准</th><th>说明</th></tr></thead>
         <tbody>${list.filter((s) => s.group === g).map((s) => `<tr>
-          <td><b>${esc(s.item)}</b></td><td>${esc(s.standard)}</td><td class="muted">${esc(s.note)}</td></tr>`).join("")}
+          <td><b>${esc(s.item)}</b></td><td class="std-val">${esc(s.standard)}</td><td class="muted">${esc(s.note)}</td></tr>`).join("")}
         </tbody></table></div></div>`).join("")}
     ${lodgingBlock()}
     ${metaTables()}
     ${evidenceBlock()}
+    </div>
     ${calcBlock()}`;
   bindStandards();
 }
