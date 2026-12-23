@@ -876,9 +876,9 @@ function renderOverview(p) {
         <button class="btn btn-sm btn-soft" id="itEdit">${icon("people")}行程单清单</button>
         <button class="btn btn-sm btn-soft" id="trPeek">${state.revealPassport ? "隐藏护照号" : "显示护照号"}</button>
       </div></div>
-      ${tc.issues.length ? `<div class="card-body" style="padding:0 16px"><div class="point" style="margin:12px 0 0;background:#fdf3f2;border-color:#e8c7c3">
+      ${tc.issues.length ? `<div class="card-body" style="padding:12px 24px 0"><div class="point" style="margin:0;background:#fdf3f2;border-color:#e8c7c3">
         <b>校验提示</b>　${tc.issues.map(esc).join("；")}</div></div>` : ""}
-      ${tc.people.length ? `<div class="card-body" style="padding:0 16px"><div class="people-check" style="margin:12px 0 0">
+      ${tc.people.length ? `<div class="card-body" style="padding:12px 24px 0"><div class="people-check" style="margin:0">
         <b>人员比对</b>　${tc.people.map((x) => `<span class="badge ${x.cls}">${esc(x.text)}</span>`).join("")}</div></div>` : ""}
       ${!p.trainees.length ? `<div class="card-body"><div class="empty">尚未导入学员名单。
         <div class="mt12"><button class="btn btn-sm btn-soft" id="trEdit2">导入或录入名单</button></div></div></div>` : ""}
@@ -2766,7 +2766,7 @@ function flowNodeBlock(p, stageKey) {
   return `<div class="card" style="margin-bottom:14px">
     <div class="card-head"><h3>本阶段时间节点</h3>
       <span class="sub">开班 ${p.start_date} · 结班 ${p.end_date} · 按节点自动推算</span></div>
-    <div class="card-body" style="padding:8px 20px 14px">
+    <div class="card-body" style="padding:12px 24px 16px">
       <div class="fnodes">
         ${st.nodes.map((n) => {
           const date = nodeDate(n, p.start_date, p.end_date);
