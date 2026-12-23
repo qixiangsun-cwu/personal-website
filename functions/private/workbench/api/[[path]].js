@@ -148,6 +148,15 @@ const SCHEMA = [
      project_code TEXT PRIMARY KEY, mofcom_no TEXT DEFAULT '', training_no TEXT DEFAULT '',
      budget_code TEXT DEFAULT '', task_no TEXT DEFAULT '', contract_no TEXT DEFAULT '',
      updated_at TEXT)`,
+  `CREATE TABLE IF NOT EXISTS wb_teachers (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, title TEXT, lang TEXT, phone TEXT,
+     id_card TEXT, bank_card TEXT, bank TEXT, hours REAL DEFAULT 0, rate REAL, note TEXT DEFAULT '',
+     updated_at TEXT)`,
+  `CREATE TABLE IF NOT EXISTS wb_itinerary (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, project_code TEXT, seq INTEGER,
+     surname TEXT, given_name TEXT, passport TEXT, flight TEXT, arrival TEXT,
+     transit_hours REAL DEFAULT 0, note TEXT DEFAULT '',
+     UNIQUE(project_code, passport))`,
 ];
 
 /* 兼容旧库：后加的列用 ALTER 兜底，失败即视为已存在 */
@@ -499,6 +508,76 @@ async function handle(request, env, path) {
     return fail('不支持的接口', 404);
   }
 
+  /* 师资共享库：列表 / 新建 / 更新 / 删除 */
+  if (seg[0] === 'teachers') {
+    if (method === 'GET') {
+      const rows = (await db.prepare('SELECT * FROM wb_teachers ORDER BY id').all()).results || [];
+      const teachers = rows.map((r) => ({ ...r, rate: r.rate || teacherRate(r.title, r.lang) }));
+      let hours = 0; let total = 0; const byTitle = {};
+      for (const t of teachers) {
+        const h = num(t.hours); const r = num(t.rate);
+        hours += h; const pay = round2(h * r); total += pay;
+        const k = t.title || '未填';
+        if (!byTitle[k]) byTitle[k] = { hours: 0, pay: 0 };
+        byTitle[k].hours += h; byTitle[k].pay += pay;
+      }
+      const summary = {
+        count: teachers.length,
+        hours: round2(hours),
+        total: round2(total),
+        byTitle: Object.entries(byTitle).map(([title, v]) => ({ title, hours: round2(v.hours), pay: round2(v.pay) })),
+      };
+      return json({ teachers, summary });
+    }
+    if (seg.length === 2 && (method === 'PATCH' || method === 'DELETE')) {
+      const id = Number(seg[1]);
+      if (method === 'DELETE') {
+        await db.prepare('DELETE FROM wb_teachers WHERE id = ?').bind(id).run();
+        return json({ ok: true });
+      }
+      const b = await request.json().catch(() => null) || {};
+      const rec = normalizeTeacher(b);
+      await db.prepare(`UPDATE wb_teachers SET name=?,title=?,lang=?,phone=?,id_card=?,bank_card=?,bank=?,hours=?,rate=?,note=?,updated_at=? WHERE id=?`)
+        .bind(...Object.values(rec), today(), id).run();
+      return json({ ok: true });
+    }
+    if (method === 'POST') {
+      const b = await request.json().catch(() => null) || {};
+      const id = Number(b.id) || null;
+      const rec = normalizeTeacher(b);
+      if (!rec.name) return fail('请填写教师姓名');
+      if (id) {
+        const ex = await db.prepare('SELECT id FROM wb_teachers WHERE id = ?').bind(id).first();
+        if (!ex) return fail('记录不存在', 404);
+        await db.prepare(`UPDATE wb_teachers SET name=?,title=?,lang=?,phone=?,id_card=?,bank_card=?,bank=?,hours=?,rate=?,note=?,updated_at=? WHERE id=?`)
+          .bind(...Object.values(rec), today(), id).run();
+        return json({ ok: true, id });
+      }
+      const ins = await db.prepare(`INSERT INTO wb_teachers(name,title,lang,phone,id_card,bank_card,bank,hours,rate,note,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)`)
+        .bind(...Object.values(rec), today()).run();
+      return json({ ok: true, id: ins.meta.last_row_id }, 201);
+    }
+    return fail('不支持的接口', 404);
+  }
+
+  /* 行程单人员清单（与名单比对用） */
+  if (seg[0] === 'itinerary' && seg.length === 2) {
+    const code = decodeURIComponent(seg[1]);
+    if (method === 'GET') {
+      const rows = (await db.prepare('SELECT * FROM wb_itinerary WHERE project_code = ? ORDER BY seq').bind(code).all()).results || [];
+      return json(rows);
+    }
+    if (method === 'POST') {
+      const body = await request.json().catch(() => null);
+      const list = body && Array.isArray(body.rows) ? body.rows : null;
+      if (!list) return fail('请提交 rows 数组');
+      if (list.length > 300) return fail('单期不超过 300 人');
+      await saveItinerary(db, code, list);
+      return json({ ok: true, count: list.length });
+    }
+    return fail('不支持的接口', 404);
+  }
+
   /* 资料库下载：走鉴权代理，避免模板与合同被直链抓取 */
   if (seg[0] === 'lib' && seg.length >= 2 && method === 'GET') {
     const rel = decodeURIComponent(seg.slice(1).join('/'));
@@ -722,6 +801,7 @@ async function getProject(db, code) {
   const fin = await db.prepare('SELECT * FROM wb_finance WHERE project_code = ?').bind(code).first();
   const budget = (await db.prepare('SELECT * FROM wb_budget WHERE project_code = ? ORDER BY id').bind(code).all()).results || [];
   const trainees = (await db.prepare('SELECT * FROM wb_trainees WHERE project_code = ? ORDER BY seq').bind(code).all()).results || [];
+  const itinerary = (await db.prepare('SELECT * FROM wb_itinerary WHERE project_code = ? ORDER BY seq').bind(code).all()).results || [];
   const logs = (await db.prepare('SELECT * FROM wb_logs WHERE project_code = ? ORDER BY id DESC LIMIT 20').bind(code).all()).results || [];
   const invoice = await db.prepare('SELECT * FROM wb_invoice WHERE project_code = ?').bind(code).first();
   const claimMeta = await db.prepare('SELECT * FROM wb_claim_meta WHERE project_code = ?').bind(code).first();
@@ -735,7 +815,7 @@ async function getProject(db, code) {
     total: required.length,
     done: required.filter((m) => m.status === '已通过').length,
     todo: required.filter((m) => m.status === '未开始' || m.status === '需补正').length,
-    finance: fin || null, budget, trainees, logs, files, invoice: invoice || null,
+    finance: fin || null, budget, trainees, itinerary, logs, files, invoice: invoice || null,
     base: base || null,
     claim: { meta: claimMeta || null, rows: claimRows },
     insured_ppl: trainees.filter((t) => t.insured === 1 || t.insured === '1' || t.insured === null).length,
@@ -818,6 +898,51 @@ async function saveTrainees(db, code, list) {
   await db.prepare('INSERT INTO wb_logs(project_code,actor,action,detail,created_at) VALUES(?,?,?,?,?)')
     .bind(code, '财务老师', '学员名单保存', `${rows.length} 人 · 投保 ${insured} 人`, now).run();
   return { ok: true, count: rows.length, insured, rows: rows.map((t) => ({ ...t, project_code: code })) };
+}
+
+/* ---------------- 师资共享库 ---------------- */
+function teacherRate(title, lang) {
+  const t = String(title || "");
+  const l = String(lang || "");
+  if (/院士|知名专家/.test(t)) return 1500;
+  if (/正高|教授/.test(t)) return 1000;
+  if (/副高|副教授/.test(t)) return /英/.test(l) ? 1000 : 500;
+  return 500;
+}
+
+function normalizeTeacher(b) {
+  const name = String(b.name || "").slice(0, 40);
+  const title = String(b.title || "").slice(0, 20);
+  const lang = String(b.lang || "").slice(0, 20);
+  const phone = String(b.phone || "").slice(0, 30);
+  const idCard = String(b.id_card || "").slice(0, 40);
+  const bankCard = String(b.bank_card || "").slice(0, 40);
+  const bank = String(b.bank || "").slice(0, 40);
+  const hours = Math.max(0, round2(num(b.hours)));
+  let rate = num(b.rate);
+  if (!rate) rate = teacherRate(title, lang);
+  const note = String(b.note || "").slice(0, 120);
+  return { name, title, lang, phone, id_card: idCard, bank_card: bankCard, bank, hours, rate: round2(rate), note };
+}
+
+async function saveItinerary(db, code, list) {
+  const rows = list.map((t, i) => ({
+    seq: Number(t.seq) || i + 1,
+    surname: String(t.surname || "").slice(0, 40),
+    given_name: String(t.given_name || "").slice(0, 40),
+    passport: String(t.passport || "").slice(0, 40),
+    flight: String(t.flight || "").slice(0, 60),
+    arrival: String(t.arrival || "").slice(0, 10),
+    transit_hours: round2(num(t.transit_hours)),
+    note: String(t.note || "").slice(0, 120),
+  })).filter((t) => t.surname || t.given_name);
+  await db.prepare('DELETE FROM wb_itinerary WHERE project_code = ?').bind(code).run();
+  for (const t of rows) {
+    await db.prepare(`INSERT INTO wb_itinerary(project_code,seq,surname,given_name,passport,flight,arrival,transit_hours,note)
+      VALUES(?,?,?,?,?,?,?,?,?)`)
+      .bind(code, t.seq, t.surname, t.given_name, t.passport, t.flight, t.arrival, t.transit_hours, t.note).run();
+  }
+  return rows.length;
 }
 
 async function loadPolicy(db) {

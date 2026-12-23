@@ -91,5 +91,6 @@ const ICON = {
   edit: '<path d="M4 20h4.2L19 9.2 14.8 5 4 15.8z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="m13.5 6.3 4.2 4.2" stroke="currentColor" stroke-width="1.6"/><path d="M4 20h16" stroke="currentColor" stroke-width="1.4"/>',
   tax: '<rect x="4.5" y="2.8" width="15" height="18.4" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6.6h8v3.2H8z" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8.4 13.4h.01M12 13.4h.01M15.6 13.4h.01M8.4 17h.01M12 17h.01M15.6 17h.01" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
   archive: '<path d="M4 8h16v11H4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M4 8l2-4h12l2 4M9 12h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/>',
+  people: '<circle cx="9" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.5 19.5c.8-3 3-4.5 5.5-4.5s4.7 1.5 5.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M16 5.2a3.2 3.2 0 0 1 0 5.6M17.8 15.4c.6.7 1 1.5 1.2 2.6" fill="none" stroke="currentColor" stroke-width="1.6"/>',
 };
 const icon = (k, cls = "ico") => `<svg class="${cls}" viewBox="0 0 24 24" width="18" height="18">${ICON[k] || ""}</svg>`;

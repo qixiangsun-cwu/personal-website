@@ -290,6 +290,7 @@ function renderSidebar(active = "") {
       { href: "#/ledger", icon: "money", text: "报销台账" },
       { href: "#/budget", icon: "chart", text: "预算测算" },
       { href: "#/tax", icon: "tax", text: "劳务税费" },
+      { href: "#/teachers", icon: "people", text: "师资库" },
     ] },
     { label: "标准与资料", items: [
       { href: "#/standards", icon: "check", text: "费用标准" },
@@ -331,6 +332,7 @@ async function route() {
   if (parts[0] === "ledger") { renderSidebar("#/ledger"); return viewLedger(parts[1] ? decodeURIComponent(parts[1]) : ""); }
   if (parts[0] === "library") { renderSidebar("#/library"); return viewLibrary(); }
   if (parts[0] === "guidebook") { renderSidebar("#/guidebook"); return viewGuidebook(); }
+  if (parts[0] === "teachers") { renderSidebar("#/teachers"); return viewTeachers(); }
   if (parts[0] === "base") { renderSidebar("#/base"); return viewBase(); }
   if (parts[0] === "manual") { renderSidebar("#/flow"); return viewFlow(MANUAL_STAGE_MAP[parts[1]] || parts[1]); }
   if (parts[0] === "budget") { renderSidebar("#/budget"); return viewBudget(); }
@@ -866,15 +868,18 @@ function renderOverview(p) {
       ${p.budget.map((b) => `<tr><td>${esc(b.grp)} · ${esc(b.item)}</td><td class="num">${money(b.amount)}</td><td class="muted">${esc(b.note)}</td></tr>`).join("")}
       <tr><td><b>预算合计</b></td><td class="num"><b>${money(p.budget.reduce((s, b) => s + (b.amount || 0), 0))}</b></td><td></td></tr>
       </tbody></table></div></div></div>` : ""}
-    ${(() => { const tc = traineeChecks(p); return `
-    <div class="card mt16"><div class="card-head"><h3>学员名单与保险</h3>
-      <span class="sub">${p.trainees.length} 人 · 投保 ${tc.insured} 人 · 应列保险费 ¥ ${money(tc.expect)}</span>
+    ${(() => { const tc = traineeChecks(p); const itin = p.itinerary || []; return `
+    <div class="card mt16"><div class="card-head"><h3>学员名单 / 行程单与保险</h3>
+      <span class="sub">名单 ${p.trainees.length} 人 · 行程单 ${itin.length} 人 · 投保 ${tc.insured} 人 · 应列保险费 ¥ ${money(tc.expect)}</span>
       <div class="right">
         <button class="btn btn-sm" id="trEdit">${icon("edit")}编辑名单</button>
+        <button class="btn btn-sm btn-soft" id="itEdit">${icon("people")}行程单清单</button>
         <button class="btn btn-sm btn-soft" id="trPeek">${state.revealPassport ? "隐藏护照号" : "显示护照号"}</button>
       </div></div>
       ${tc.issues.length ? `<div class="card-body" style="padding:0 16px"><div class="point" style="margin:12px 0 0;background:#fdf3f2;border-color:#e8c7c3">
         <b>校验提示</b>　${tc.issues.map(esc).join("；")}</div></div>` : ""}
+      ${tc.people.length ? `<div class="card-body" style="padding:0 16px"><div class="people-check" style="margin:12px 0 0">
+        <b>人员比对</b>　${tc.people.map((x) => `<span class="badge ${x.cls}">${esc(x.text)}</span>`).join("")}</div></div>` : ""}
       ${!p.trainees.length ? `<div class="card-body"><div class="empty">尚未导入学员名单。
         <div class="mt12"><button class="btn btn-sm btn-soft" id="trEdit2">导入或录入名单</button></div></div></div>` : ""}
       <div class="card-body" style="padding:0;max-height:380px;overflow:auto"><div class="tbl-wrap"><table class="tbl">
@@ -893,6 +898,8 @@ function renderOverview(p) {
   if (trBtn) trBtn.addEventListener("click", () => traineeSheet(p));
   const peek = $("#trPeek");
   if (peek) peek.addEventListener("click", () => { state.revealPassport = !state.revealPassport; renderOverview(p); });
+  const itBtn = $("#itEdit");
+  if (itBtn) itBtn.addEventListener("click", () => itinerarySheet(p));
 }
 
 /* ---------------- 阶段材料 ---------------- */
@@ -3163,6 +3170,120 @@ async function viewLibrary() {
       邮件收到的<b>审核结果</b>与本表一并于报送前盖章归档，扫描件上传到对应班级的「报送与归档」阶段。</div>`;
 }
 
+/* ---------------- 师资共享库 ---------------- */
+const TITLE_OPTS = ["院士 / 知名专家", "正高", "副高", "中级及以下"];
+const LANG_OPTS = ["中文", "英文", "其他"];
+function maskId(s) {
+  const t = String(s || "");
+  if (!t) return "—";
+  if (state.revealPassport) return t;
+  return t.length <= 4 ? "****" : t.slice(0, 2) + "****" + t.slice(-4);
+}
+function teacherDefRate(title, lang) {
+  if (/院士|知名专家/.test(title)) return 1500;
+  if (/正高/.test(title)) return 1000;
+  if (/副高/.test(title)) return /英/.test(lang) ? 1000 : 500;
+  return 500;
+}
+
+async function viewTeachers() {
+  setCrumb("援外工作台 / <b>师资库</b>");
+  let data = { teachers: [], summary: { count: 0, hours: 0, total: 0, byTitle: [] } };
+  try { data = await api("/api/teachers"); } catch (e) { toast(e.message, "err"); }
+  const { teachers, summary } = data;
+  const n0 = (v) => { const x = parseFloat(v); return isNaN(x) ? 0 : x; };
+  const kpi = [
+    { label: "教师人数", v: summary.count },
+    { label: "累计学时", v: money0(summary.hours) },
+    { label: "应发课时费", v: "¥ " + money(summary.total) },
+  ];
+  $("#view").innerHTML = `
+    <div class="page-head">
+      <div><div class="eyebrow">Teacher Pool</div><h2>师资共享库</h2>
+      <p>按人建档、全年累计课时；标准按职称 / 语种自动带出，应发 = 累计学时 × 标准。结班后在此汇总课时费发放。</p></div>
+      <div class="right"><button class="btn btn-gold" id="tAdd">${icon("edit")}新增教师</button></div>
+    </div>
+    <div class="grid g3 mt16">${kpi.map((k) => `<div class="kpi"><div class="label">${k.label}</div><div class="value">${k.v}</div></div>`).join("")}</div>
+    ${summary.byTitle.length ? `<div class="card mt16"><div class="card-head"><h3>按职称小计</h3></div><div class="card-body" style="padding:0"><table class="tbl">
+      <thead><tr><th>职称</th><th class="num">累计学时</th><th class="num">应发课时费（元）</th></tr></thead>
+      <tbody>${summary.byTitle.map((b) => `<tr><td><b>${esc(b.title)}</b></td><td class="num">${money0(b.hours)}</td><td class="num">${money(b.pay)}</td></tr>`).join("")}</tbody></table></div></div>` : ""}
+    <div class="card mt16">
+      <div class="card-head"><h3>教师名册</h3><span class="sub">${teachers.length} 人</span></div>
+      <div class="card-body" style="padding:0"><div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>姓名</th><th>职称</th><th>语种</th><th>联系电话</th><th>证件号</th><th>银行卡号</th><th>开户行</th><th class="num">学时</th><th class="num">标准</th><th class="num">应发</th><th>备注</th><th></th></tr></thead>
+        <tbody>${teachers.map((t) => `<tr>
+          <td><b>${esc(t.name)}</b></td><td>${esc(t.title)}</td><td class="muted">${esc(t.lang)}</td>
+          <td class="mono">${esc(t.phone)}</td><td class="mono" style="font-size:11.5px">${maskId(t.id_card)}</td>
+          <td class="mono" style="font-size:11.5px">${maskId(t.bank_card)}</td><td class="muted">${esc(t.bank)}</td>
+          <td class="num">${money0(t.hours)}</td><td class="num">${money0(t.rate)}</td>
+          <td class="num"><b>${money(round2(n0(t.hours) * n0(t.rate)))}</b></td><td class="muted">${esc(t.note)}</td>
+          <td class="nowrap"><button class="btn btn-xs" data-te="${t.id}">编辑</button> <button class="btn btn-xs btn-soft" data-td="${t.id}">删除</button></td>
+        </tr>`).join("")}</tbody>
+      </table></div></div>
+    </div>`;
+  $("#tAdd").addEventListener("click", () => teacherSheet());
+  $$("[data-te]").forEach((b) => b.addEventListener("click", () => teacherSheet(teachers.find((x) => x.id === Number(b.dataset.te)))));
+  $$("[data-td]").forEach((b) => b.addEventListener("click", async () => {
+    if (!confirm("确定删除该教师记录？")) return;
+    await api(`/api/teachers/${b.dataset.td}`, { method: "DELETE" });
+    toast("已删除", "ok"); viewTeachers();
+  }));
+}
+
+function teacherSheet(rec) {
+  const r = rec || {};
+  const body = `
+    <div class="teacher-form">
+      <div class="tf-row">
+        <label>姓名<input id="tfName" value="${esc(r.name || "")}"></label>
+        <label>职称<select id="tfTitle">${TITLE_OPTS.map((o) => `<option ${r.title === o ? "selected" : ""}>${o}</option>`).join("")}</select></label>
+        <label>授课语种<select id="tfLang">${LANG_OPTS.map((o) => `<option ${r.lang === o ? "selected" : ""}>${o}</option>`).join("")}</select></label>
+      </div>
+      <div class="tf-row">
+        <label>联系电话<input id="tfPhone" value="${esc(r.phone || "")}"></label>
+        <label>身份证号<input id="tfIdCard" value="${esc(r.id_card || "")}"></label>
+        <label>银行卡号<input id="tfBankCard" value="${esc(r.bank_card || "")}"></label>
+      </div>
+      <div class="tf-row">
+        <label>开户行<input id="tfBank" value="${esc(r.bank || "")}"></label>
+        <label>累计学时<input id="tfHours" type="number" min="0" step="0.5" value="${r.hours ?? 0}"></label>
+        <label>课时费标准（元/学时）<input id="tfRate" type="number" min="0" value="${r.rate || ""}"></label>
+      </div>
+      <label>备注<textarea id="tfNote" rows="2">${esc(r.note || "")}</textarea></label>
+      <div class="point" style="margin-top:10px">标准默认：院士 / 知名专家 1500、正高 1000、副高（英文）1000 / 副高（中文）500、中级及以下 500；可按实际调整。</div>
+      <div class="flex mt12" style="justify-content:flex-end"><button class="btn btn-gold" id="tfSave">保存</button></div>
+    </div>`;
+  const el = openSheet(rec ? "编辑教师" : "新增教师", body, 760);
+  const autoRate = () => {
+    const t = el.querySelector("#tfTitle").value;
+    const l = el.querySelector("#tfLang").value;
+    el.querySelector("#tfRate").value = teacherDefRate(t, l);
+  };
+  el.querySelector("#tfTitle").addEventListener("change", autoRate);
+  el.querySelector("#tfLang").addEventListener("change", autoRate);
+  if (!r.rate) autoRate();
+  el.querySelector("#tfSave").addEventListener("click", async () => {
+    const payload = {
+      id: r.id || null,
+      name: el.querySelector("#tfName").value.trim(),
+      title: el.querySelector("#tfTitle").value,
+      lang: el.querySelector("#tfLang").value,
+      phone: el.querySelector("#tfPhone").value.trim(),
+      id_card: el.querySelector("#tfIdCard").value.trim(),
+      bank_card: el.querySelector("#tfBankCard").value.trim(),
+      bank: el.querySelector("#tfBank").value.trim(),
+      hours: Number(el.querySelector("#tfHours").value) || 0,
+      rate: Number(el.querySelector("#tfRate").value) || 0,
+      note: el.querySelector("#tfNote").value.trim(),
+    };
+    if (!payload.name) return toast("请填写姓名", "err");
+    try {
+      await api("/api/teachers", { method: "POST", body: JSON.stringify(payload) });
+      el.remove(); toast("已保存", "ok"); viewTeachers();
+    } catch (e) { toast(e.message, "err"); }
+  });
+}
+
 /* ---------------- 指南库：FAQ / 话术 / 师资 / 年度合同 ---------------- */
 function viewGuidebook() {
   setCrumb("援外工作台 / <b>指南库</b>");
@@ -3296,13 +3417,39 @@ function maskPassport(s) {
   return t.slice(0, 2) + "****" + t.slice(-3);
 }
 
+function normId(s) { return String(s || "").trim().toUpperCase().replace(/\s+/g, ""); }
+function fullName(t) { return String((t.surname || "") + " " + (t.given_name || "")).trim(); }
+
+/* 名单 ↔ 行程单人员匹配：先按护照号，再按姓名；返回仅在名单、仅在行程单与冲突项 */
+function matchPeople(roster, itin) {
+  const r = roster.map((t) => ({ t, pp: normId(t.passport), nm: fullName(t) }));
+  const i = itin.map((t) => ({ t, pp: normId(t.passport), nm: fullName(t) }));
+  const inR = new Set(), inI = new Set(), conflicts = [];
+  for (const a of r) {
+    if (!a.pp) continue;
+    const b = i.find((x) => x.pp === a.pp);
+    if (b) { inR.add(a); inI.add(b); if (a.nm && b.nm && a.nm !== b.nm) conflicts.push({ type: "姓名不一致", a: a.nm, b: b.nm, pp: a.pp }); }
+  }
+  for (const a of r) {
+    if (inR.has(a)) continue;
+    const b = i.find((x) => x.nm && x.nm === a.nm && !inI.has(x));
+    if (b) { inR.add(a); inI.add(b); if (a.pp && b.pp && a.pp !== b.pp) conflicts.push({ type: "护照不一致", a: a.nm, b: b.nm, pp: a.pp }); }
+  }
+  const onlyR = r.filter((x) => !inR.has(x)).map((x) => x.t);
+  const onlyI = i.filter((x) => !inI.has(x)).map((x) => x.t);
+  return { onlyR, onlyI, conflicts };
+}
+
 function traineeChecks(p) {
   const list = p.trainees || [];
+  const itin = p.itinerary || [];
   const insured = list.filter((t) => t.insured !== 0).length;
   const listDays = list.reduce((s, t) => Math.max(s, Number(t.days) || 0), 0);
   const fee = Number(p.finance?.insurance) || 0;
   const expect = insured * 150;
   const issues = [];
+  const people = [];
+  const nm = (t) => fullName(t) || "（未填姓名）";
   if (list.length && p.actual_ppl && list.length !== Number(p.actual_ppl)) {
     issues.push(`名单 ${list.length} 人与实到 ${p.actual_ppl} 人不一致，保险按名单人数购买`);
   }
@@ -3310,7 +3457,31 @@ function traineeChecks(p) {
     issues.push(`结算表保险费 ${money(fee)} 元，与 ${insured} 人 × 150 元（${money(expect)}）不符`);
   }
   if (listDays && p.days && listDays > Number(p.days)) issues.push(`学员最长在华 ${listDays} 天，超过本期 ${p.days} 天，住宿费需按实际天数复核`);
-  return { insured, expect, fee, issues };
+
+  if (itin.length) {
+    const m = matchPeople(list, itin);
+    const cap = (arr) => arr.length <= 6 ? arr.map(nm).join("、") : arr.slice(0, 6).map(nm).join("、") + ` 等 ${arr.length} 人`;
+    if (m.onlyR.length) people.push({ cls: "b-red", text: `名单有、行程单无：${cap(m.onlyR)}` });
+    if (m.onlyI.length) people.push({ cls: "b-amber", text: `行程单有、名单无：${cap(m.onlyI)}` });
+    m.conflicts.forEach((c) => people.push({ cls: "b-red", text: `${c.type}：${c.a} ↔ ${c.b}（${c.pp}）` }));
+    list.forEach((t) => {
+      const key = normId(t.passport) || fullName(t);
+      const itx = itin.find((x) => (normId(x.passport) || fullName(x)) === key);
+      if (Number(t.transit) > 0 && !itx) people.push({ cls: "b-amber", text: `中转费 ${nm(t)} 已发，但行程单无记录` });
+      if (itx && Number(itx.transit_hours) > 6 && Number(t.transit) === 0) people.push({ cls: "b-amber", text: `行程单 ${nm(t)} 中转 ${Number(itx.transit_hours)}h，未发中转费` });
+    });
+  }
+
+  const seen = {};
+  list.forEach((t) => {
+    const name = nm(t); const pp = normId(t.passport);
+    if (!pp) people.push({ cls: "b-amber", text: `护照缺失：${name}` });
+    else if (seen[pp]) people.push({ cls: "b-red", text: `护照重复：${name}（${pp}）` });
+    seen[pp] = true;
+    if (!Number(t.days)) people.push({ cls: "b-amber", text: `零用天数缺失：${name}` });
+    if (t.insured === 0) people.push({ cls: "b-gray", text: `未投保：${name}` });
+  });
+  return { insured, expect, fee, issues, people };
 }
 
 function traineeSheet(p) {
@@ -3385,6 +3556,61 @@ function travRow(t) {
     ${cell("departure", t.departure, "date", "width:118px")}
     ${cell("days", t.days, "number", "width:52px")}
     <td style="text-align:center"><input class="tr-in" data-k="insured" type="checkbox" ${t.insured === 0 || t.insured === "0" ? "" : "checked"}></td>
+    <td><button class="x-btn" data-del title="删除">×</button></td>
+  </tr>`;
+}
+
+function itinerarySheet(p) {
+  const rows = (p.itinerary || []).map((t) => ({ ...t }));
+  while (rows.length < 1) rows.push({ seq: 1, surname: "", given_name: "", passport: "", flight: "", arrival: p.start_date, transit_hours: "", note: "" });
+  const el = openSheet(`${p.code} · 行程单清单`, `
+    <div class="point" style="margin:0 0 12px"><b>联动规则</b>　行程单人员与学员名单按护照号（缺失时按姓名）自动比对；中转时长 &gt;6 小时才计发境外中转费。保存后回班级页查看「人员比对」结果。</div>
+    <div class="tbl-wrap" style="max-height:52vh;overflow:auto"><table class="tbl trav-tbl">
+      <thead><tr><th style="width:38px">#</th><th>姓</th><th>名</th><th>护照号</th><th>抵华航班 / 行程单号</th><th>抵华日期</th><th>中转时长(h)</th><th>备注</th><th></th></tr></thead>
+      <tbody id="itBody">${rows.map(itinRow).join("")}</tbody>
+    </table></div>
+    <div class="flex mt12" style="gap:8px">
+      <button class="btn btn-sm" id="itAdd">＋ 增加一行</button>
+      <span class="muted" style="font-size:11.5px;margin-left:auto" id="itStat">共 ${rows.length} 人</span>
+      <button class="btn btn-gold btn-sm" id="itSave">保存行程单</button>
+    </div>`, 980);
+  const body = el.querySelector("#itBody");
+  const renumber = () => $$("#itBody tr").forEach((tr, i) => { tr.querySelector(".tr-seq").textContent = i + 1; });
+  renumber();
+  el.querySelector("#itAdd").addEventListener("click", () => {
+    body.insertAdjacentHTML("beforeend", itinRow({ seq: body.children.length + 1, arrival: p.start_date }));
+    renumber(); el.querySelector("#itStat").textContent = `共 ${body.children.length} 人`;
+  });
+  body.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-del]");
+    if (!b) return;
+    b.closest("tr").remove(); renumber(); el.querySelector("#itStat").textContent = `共 ${body.children.length} 人`;
+  });
+  el.querySelector("#itSave").addEventListener("click", async () => {
+    const list = $$("#itBody tr").map((tr, i) => {
+      const o = { seq: i + 1 };
+      tr.querySelectorAll(".tr-in").forEach((inp) => { o[inp.dataset.k] = inp.value.trim(); });
+      return o;
+    }).filter((t) => t.surname || t.given_name);
+    if (!list.length) return toast("至少填一位行程人员", "err");
+    try {
+      const res = await api(`/api/itinerary/${p.code}`, { method: "POST", body: JSON.stringify({ rows: list }) });
+      el.remove(); toast(`已保存 ${res.count} 人行程单`, "ok"); openClass(p.code, "overview");
+    } catch (e) { toast(e.message, "err"); }
+  });
+}
+
+function itinRow(t) {
+  const cell = (k, v, type = "text", w = "") => `<td><input class="tr-in" data-k="${k}" type="${type}" value="${esc(v ?? "")}" style="${w}"></td>`;
+  return `<tr>
+    <td class="tr-seq muted">${t.seq || ""}</td>
+    ${cell("surname", t.surname)}
+    ${cell("given_name", t.given_name)}
+    ${cell("passport", t.passport, "text", "width:110px")}
+    ${cell("flight", t.flight, "text", "width:150px")}
+    ${cell("arrival", t.arrival, "date", "width:118px")}
+    ${cell("transit_hours", t.transit_hours, "number", "width:76px")}
+    ${cell("note", t.note, "text", "width:120px")}
     <td><button class="x-btn" data-del title="删除">×</button></td>
   </tr>`;
 }
