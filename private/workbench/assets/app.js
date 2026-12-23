@@ -3200,8 +3200,13 @@ async function viewTeachers() {
   $("#view").innerHTML = `
     <div class="page-head">
       <div><div class="eyebrow">Teacher Pool</div><h2>师资共享库</h2>
-      <p>按人建档、全年累计课时；标准按职称 / 语种自动带出，应发 = 累计学时 × 标准。结班后在此汇总课时费发放。</p></div>
-      <div class="right"><button class="btn btn-gold" id="tAdd">${icon("edit")}新增教师</button></div>
+      <p>按人建档、全年累计课时；标准按职称 / 语种自动带出，应发 = 累计学时 × 标准。结班后在此汇总课时费发放。可下载模板批量导入，按姓名 + 证件号自动去重更新。</p></div>
+      <div class="right">
+        <button class="btn btn-soft" id="tplDl">${icon("down")}模板下载</button>
+        <button class="btn btn-soft" id="tplImp">${icon("upload")}信息导入</button>
+        <input type="file" id="tplFile" accept=".csv,.xlsx,.xls" hidden>
+        <button class="btn btn-gold" id="tAdd">${icon("edit")}新增教师</button>
+      </div>
     </div>
     <div class="grid g3 mt16">${kpi.map((k) => `<div class="kpi"><div class="label">${k.label}</div><div class="value">${k.v}</div></div>`).join("")}</div>
     ${summary.byTitle.length ? `<div class="card mt16"><div class="card-head"><h3>按职称小计</h3></div><div class="card-body" style="padding:0"><table class="tbl">
@@ -3210,10 +3215,15 @@ async function viewTeachers() {
     <div class="card mt16">
       <div class="card-head"><h3>教师名册</h3><span class="sub">${teachers.length} 人</span></div>
       <div class="card-body" style="padding:0"><div class="tbl-wrap"><table class="tbl">
-        <thead><tr><th>姓名</th><th>职称</th><th>语种</th><th>联系电话</th><th>证件号</th><th>银行卡号</th><th>开户行</th><th class="num">学时</th><th class="num">标准</th><th class="num">应发</th><th>备注</th><th></th></tr></thead>
+        <thead><tr><th>姓名</th><th>职称</th><th>语种</th><th>证件类型</th><th>证件号</th><th>手机号</th><th>地区</th><th>工作单位</th><th>职业</th><th>银行卡号</th><th>开户行</th><th class="num">学时</th><th class="num">标准</th><th class="num">应发</th><th>备注</th><th></th></tr></thead>
         <tbody>${teachers.map((t) => `<tr>
           <td><b>${esc(t.name)}</b></td><td>${esc(t.title)}</td><td class="muted">${esc(t.lang)}</td>
-          <td class="mono">${esc(t.phone)}</td><td class="mono" style="font-size:11.5px">${maskId(t.id_card)}</td>
+          <td class="muted">${esc(t.id_type || "—")}</td>
+          <td class="mono" style="font-size:11.5px">${maskId(t.id_card)}</td>
+          <td class="mono">${esc(t.phone || "—")}</td>
+          <td class="muted">${esc(t.region || "—")}</td>
+          <td class="muted">${esc(t.org || "—")}</td>
+          <td class="muted">${esc(t.profession || "—")}</td>
           <td class="mono" style="font-size:11.5px">${maskId(t.bank_card)}</td><td class="muted">${esc(t.bank)}</td>
           <td class="num">${money0(t.hours)}</td><td class="num">${money0(t.rate)}</td>
           <td class="num"><b>${money(round2(n0(t.hours) * n0(t.rate)))}</b></td><td class="muted">${esc(t.note)}</td>
@@ -3222,6 +3232,14 @@ async function viewTeachers() {
       </table></div></div>
     </div>`;
   $("#tAdd").addEventListener("click", () => teacherSheet());
+  $("#tplDl").addEventListener("click", downloadTeacherTemplate);
+  $("#tplImp").addEventListener("click", () => $("#tplFile").click());
+  $("#tplFile").addEventListener("change", async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    await importTeachersFile(file);
+  });
   $$("[data-te]").forEach((b) => b.addEventListener("click", () => teacherSheet(teachers.find((x) => x.id === Number(b.dataset.te)))));
   $$("[data-td]").forEach((b) => b.addEventListener("click", async () => {
     if (!confirm("确定删除该教师记录？")) return;
@@ -3230,8 +3248,120 @@ async function viewTeachers() {
   }));
 }
 
+/* 师资库：模板下载 / 文件导入 */
+const TEACHER_TPL_COLS = ["姓名", "职称", "语种", "证件类型", "证件号", "手机号", "地区", "工作单位", "职业", "银行卡号", "开户行", "学时", "标准", "备注"];
+const TEACHER_HEADERS = [
+  ["name", ["姓名", "开户姓名", "教师姓名"]],
+  ["title", ["职称", "职称/职务", "职务"]],
+  ["lang", ["语种", "授课语种", "工作语言"]],
+  ["id_type", ["证件类型", "证件类别"]],
+  ["id_card", ["证件号", "身份证号", "证件号码"]],
+  ["phone", ["手机号", "联系电话", "电话"]],
+  ["region", ["地区", "城市", "地区/城市"]],
+  ["org", ["工作单位", "单位", "所在单位"]],
+  ["profession", ["职业", "人员类型", "类别"]],
+  ["bank_card", ["银行卡号", "银行帐号", "银行账号", "账号"]],
+  ["bank", ["开户行", "开户银行", "开户网点"]],
+  ["hours", ["学时", "累计学时", "课时"]],
+  ["rate", ["标准", "课时费标准", "课酬标准", "元/学时"]],
+  ["note", ["备注", "备注说明"]],
+];
+
+function csvCell(v) {
+  const s = String(v ?? "");
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+function parseCsv(text) {
+  const rows = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+      else cell += c;
+    } else if (c === '"') q = true;
+    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; }
+    else if (c === "\r") { /* skip */ }
+    else cell += c;
+  }
+  if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter((r) => r.some((x) => String(x).trim() !== ""));
+}
+
+async function loadSheetJS() {
+  if (window.XLSX) return window.XLSX;
+  const srcs = [
+    "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js",
+    "https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js",
+  ];
+  for (const src of srcs) {
+    try {
+      await new Promise((res, rej) => {
+        const s = document.createElement("script");
+        s.src = src; s.onload = res; s.onerror = () => rej(new Error("加载失败"));
+        document.head.appendChild(s);
+      });
+      if (window.XLSX) return window.XLSX;
+    } catch (e) { /* 尝试下一个 CDN */ }
+  }
+  throw new Error("表格解析组件加载失败，请检查网络后重试");
+}
+
+function mapTeacherRow(header, cells) {
+  const idx = {};
+  TEACHER_HEADERS.forEach(([key, aliases]) => {
+    const h = header.find((x) => aliases.includes(String(x).trim()));
+    if (h !== undefined) idx[key] = header.indexOf(h);
+  });
+  const get = (k) => (idx[k] !== undefined ? String(cells[idx[k]] ?? "").trim() : "");
+  return {
+    name: get("name"), title: get("title"), lang: get("lang"), id_type: get("id_type"),
+    id_card: get("id_card"), phone: get("phone"), region: get("region"), org: get("org"),
+    profession: get("profession"), bank_card: get("bank_card"), bank: get("bank"),
+    hours: get("hours"), rate: get("rate"), note: get("note"),
+  };
+}
+
+async function downloadTeacherTemplate() {
+  const example = ["张三", "副高", "英文", "居民身份证", "110101199001011234", "13800000000", "北京市", "中华女子学院", "外聘", "6212260000000000000", "中国工商银行北京支行", "8", "", "示例行，导入前可删除"];
+  const csv = [TEACHER_TPL_COLS, example].map((r) => r.map(csvCell).join(",")).join("\r\n");
+  const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "师资库导入模板.csv";
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(a.href);
+  toast("模板已下载，按表头填写后导入", "ok");
+}
+
+async function importTeachersFile(file) {
+  try {
+    let rows = [];
+    if (/\.xlsx?$/i.test(file.name)) {
+      const XLSX = await loadSheetJS();
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: "array" });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: "" });
+    } else {
+      const text = await file.text();
+      rows = parseCsv(text.replace(/^﻿/, ""));
+    }
+    if (rows.length < 2) return toast("文件里没有数据行，请按模板填写", "err");
+    const header = rows[0].map((x) => String(x ?? "").trim());
+    const records = rows.slice(1).map((cells) => mapTeacherRow(header, cells));
+    const res = await api("/api/teachers/import", { method: "POST", body: JSON.stringify({ rows: records }) });
+    const msg = `成功导入 ${res.imported} 条` + (res.skipped ? `，跳过 ${res.skipped} 条` : "");
+    if (res.errors && res.errors.length) toast(`${msg}；${res.errors.slice(0, 3).join("；")}`, "err");
+    else toast(msg, "ok");
+    viewTeachers();
+  } catch (e) { toast(e.message || "导入失败", "err"); }
+}
+
 function teacherSheet(rec) {
   const r = rec || {};
+  const ID_TYPE_OPTS = ["居民身份证", "护照", "港澳通行证", "台胞证", "其他"];
+  const PROF_OPTS = ["校内", "外聘", "外来", "退休", "其他"];
   const body = `
     <div class="teacher-form">
       <div class="tf-row">
@@ -3240,17 +3370,23 @@ function teacherSheet(rec) {
         <label>授课语种<select id="tfLang">${LANG_OPTS.map((o) => `<option ${r.lang === o ? "selected" : ""}>${o}</option>`).join("")}</select></label>
       </div>
       <div class="tf-row">
-        <label>联系电话<input id="tfPhone" value="${esc(r.phone || "")}"></label>
-        <label>身份证号<input id="tfIdCard" value="${esc(r.id_card || "")}"></label>
-        <label>银行卡号<input id="tfBankCard" value="${esc(r.bank_card || "")}"></label>
+        <label>证件类型<select id="tfIdType">${ID_TYPE_OPTS.map((o) => `<option ${r.id_type === o ? "selected" : ""}>${o}</option>`).join("")}</select></label>
+        <label>证件号 / 身份证号<input id="tfIdCard" value="${esc(r.id_card || "")}"></label>
+        <label>手机号码<input id="tfPhone" value="${esc(r.phone || "")}"></label>
       </div>
       <div class="tf-row">
+        <label>地区<input id="tfRegion" value="${esc(r.region || "")}" placeholder="如 北京市 / 南宁市"></label>
+        <label>工作单位<input id="tfOrg" value="${esc(r.org || "")}"></label>
+        <label>职业 / 人员类型<select id="tfProfession">${PROF_OPTS.map((o) => `<option ${r.profession === o ? "selected" : ""}>${o}</option>`).join("")}</select></label>
+      </div>
+      <div class="tf-row tf-4">
+        <label>银行卡号<input id="tfBankCard" value="${esc(r.bank_card || "")}"></label>
         <label>开户行<input id="tfBank" value="${esc(r.bank || "")}"></label>
         <label>累计学时<input id="tfHours" type="number" min="0" step="0.5" value="${r.hours ?? 0}"></label>
         <label>课时费标准（元/学时）<input id="tfRate" type="number" min="0" value="${r.rate || ""}"></label>
       </div>
       <label>备注<textarea id="tfNote" rows="2">${esc(r.note || "")}</textarea></label>
-      <div class="point" style="margin-top:10px">标准默认：院士 / 知名专家 1500、正高 1000、副高（英文）1000 / 副高（中文）500、中级及以下 500；可按实际调整。</div>
+      <div class="point" style="margin-top:10px">标准默认：院士 / 知名专家 1500、正高 1000、副高（英文）1000 / 副高（中文）500、中级及以下 500；可按实际调整。证件号与手机号用于购票、保险与劳务发放核对。</div>
       <div class="flex mt12" style="justify-content:flex-end"><button class="btn btn-gold" id="tfSave">保存</button></div>
     </div>`;
   const el = openSheet(rec ? "编辑教师" : "新增教师", body, 760);
@@ -3268,8 +3404,12 @@ function teacherSheet(rec) {
       name: el.querySelector("#tfName").value.trim(),
       title: el.querySelector("#tfTitle").value,
       lang: el.querySelector("#tfLang").value,
-      phone: el.querySelector("#tfPhone").value.trim(),
+      id_type: el.querySelector("#tfIdType").value,
       id_card: el.querySelector("#tfIdCard").value.trim(),
+      phone: el.querySelector("#tfPhone").value.trim(),
+      region: el.querySelector("#tfRegion").value.trim(),
+      org: el.querySelector("#tfOrg").value.trim(),
+      profession: el.querySelector("#tfProfession").value,
       bank_card: el.querySelector("#tfBankCard").value.trim(),
       bank: el.querySelector("#tfBank").value.trim(),
       hours: Number(el.querySelector("#tfHours").value) || 0,

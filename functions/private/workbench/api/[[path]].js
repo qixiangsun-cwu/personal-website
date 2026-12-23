@@ -150,7 +150,8 @@ const SCHEMA = [
      updated_at TEXT)`,
   `CREATE TABLE IF NOT EXISTS wb_teachers (
      id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, title TEXT, lang TEXT, phone TEXT,
-     id_card TEXT, bank_card TEXT, bank TEXT, hours REAL DEFAULT 0, rate REAL, note TEXT DEFAULT '',
+     id_type TEXT DEFAULT '', id_card TEXT, region TEXT DEFAULT '', org TEXT DEFAULT '', profession TEXT DEFAULT '',
+     bank_card TEXT, bank TEXT, hours REAL DEFAULT 0, rate REAL, note TEXT DEFAULT '',
      updated_at TEXT)`,
   `CREATE TABLE IF NOT EXISTS wb_itinerary (
      id INTEGER PRIMARY KEY AUTOINCREMENT, project_code TEXT, seq INTEGER,
@@ -167,6 +168,10 @@ const ALTERS = [
   'ALTER TABLE wb_trainees ADD COLUMN transit REAL DEFAULT 0',
   'ALTER TABLE wb_trainees ADD COLUMN note TEXT DEFAULT \'\'',
   'ALTER TABLE wb_claim_meta ADD COLUMN agent TEXT DEFAULT \'\'',
+  'ALTER TABLE wb_teachers ADD COLUMN id_type TEXT DEFAULT \'\'',
+  'ALTER TABLE wb_teachers ADD COLUMN region TEXT DEFAULT \'\'',
+  'ALTER TABLE wb_teachers ADD COLUMN org TEXT DEFAULT \'\'',
+  'ALTER TABLE wb_teachers ADD COLUMN profession TEXT DEFAULT \'\'',
 ];
 
 let readyPromise = null;
@@ -529,6 +534,28 @@ async function handle(request, env, path) {
       };
       return json({ teachers, summary });
     }
+    if (seg[1] === 'import' && method === 'POST') {
+      const body = await request.json().catch(() => null) || {};
+      const list = Array.isArray(body.rows) ? body.rows : [];
+      if (!list.length) return fail('没有可导入的行');
+      if (list.length > 500) return fail('单次导入不超过 500 条');
+      let imported = 0; let skipped = 0; const errors = [];
+      const upd = `UPDATE wb_teachers SET name=?,title=?,lang=?,phone=?,id_type=?,id_card=?,region=?,org=?,profession=?,bank_card=?,bank=?,hours=?,rate=?,note=?,updated_at=? WHERE id=?`;
+      const ins = `INSERT INTO wb_teachers(name,title,lang,phone,id_type,id_card,region,org,profession,bank_card,bank,hours,rate,note,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`;
+      for (let i = 0; i < list.length; i++) {
+        const rec = normalizeTeacher(list[i] || {});
+        if (!rec.name) { skipped++; errors.push(`第 ${i + 1} 行：缺少姓名`); continue; }
+        const match = await db.prepare('SELECT id FROM wb_teachers WHERE (name=? AND id_card=?) OR (name=? AND phone=?) LIMIT 1')
+          .bind(rec.name, rec.id_card, rec.name, rec.phone).first();
+        if (match) {
+          await db.prepare(upd).bind(...Object.values(rec), today(), match.id).run();
+        } else {
+          await db.prepare(ins).bind(...Object.values(rec), today()).run();
+        }
+        imported++;
+      }
+      return json({ ok: true, imported, skipped, errors });
+    }
     if (seg.length === 2 && (method === 'PATCH' || method === 'DELETE')) {
       const id = Number(seg[1]);
       if (method === 'DELETE') {
@@ -537,7 +564,7 @@ async function handle(request, env, path) {
       }
       const b = await request.json().catch(() => null) || {};
       const rec = normalizeTeacher(b);
-      await db.prepare(`UPDATE wb_teachers SET name=?,title=?,lang=?,phone=?,id_card=?,bank_card=?,bank=?,hours=?,rate=?,note=?,updated_at=? WHERE id=?`)
+      await db.prepare(`UPDATE wb_teachers SET name=?,title=?,lang=?,phone=?,id_type=?,id_card=?,region=?,org=?,profession=?,bank_card=?,bank=?,hours=?,rate=?,note=?,updated_at=? WHERE id=?`)
         .bind(...Object.values(rec), today(), id).run();
       return json({ ok: true });
     }
@@ -549,11 +576,11 @@ async function handle(request, env, path) {
       if (id) {
         const ex = await db.prepare('SELECT id FROM wb_teachers WHERE id = ?').bind(id).first();
         if (!ex) return fail('记录不存在', 404);
-        await db.prepare(`UPDATE wb_teachers SET name=?,title=?,lang=?,phone=?,id_card=?,bank_card=?,bank=?,hours=?,rate=?,note=?,updated_at=? WHERE id=?`)
+        await db.prepare(`UPDATE wb_teachers SET name=?,title=?,lang=?,phone=?,id_type=?,id_card=?,region=?,org=?,profession=?,bank_card=?,bank=?,hours=?,rate=?,note=?,updated_at=? WHERE id=?`)
           .bind(...Object.values(rec), today(), id).run();
         return json({ ok: true, id });
       }
-      const ins = await db.prepare(`INSERT INTO wb_teachers(name,title,lang,phone,id_card,bank_card,bank,hours,rate,note,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)`)
+      const ins = await db.prepare(`INSERT INTO wb_teachers(name,title,lang,phone,id_type,id_card,region,org,profession,bank_card,bank,hours,rate,note,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
         .bind(...Object.values(rec), today()).run();
       return json({ ok: true, id: ins.meta.last_row_id }, 201);
     }
@@ -915,14 +942,18 @@ function normalizeTeacher(b) {
   const title = String(b.title || "").slice(0, 20);
   const lang = String(b.lang || "").slice(0, 20);
   const phone = String(b.phone || "").slice(0, 30);
+  const idType = String(b.id_type || "").slice(0, 20);
   const idCard = String(b.id_card || "").slice(0, 40);
+  const region = String(b.region || "").slice(0, 30);
+  const org = String(b.org || "").slice(0, 60);
+  const profession = String(b.profession || "").slice(0, 20);
   const bankCard = String(b.bank_card || "").slice(0, 40);
   const bank = String(b.bank || "").slice(0, 40);
   const hours = Math.max(0, round2(num(b.hours)));
   let rate = num(b.rate);
   if (!rate) rate = teacherRate(title, lang);
   const note = String(b.note || "").slice(0, 120);
-  return { name, title, lang, phone, id_card: idCard, bank_card: bankCard, bank, hours, rate: round2(rate), note };
+  return { name, title, lang, phone, id_type: idType, id_card: idCard, region, org, profession, bank_card: bankCard, bank, hours, rate: round2(rate), note };
 }
 
 async function saveItinerary(db, code, list) {
