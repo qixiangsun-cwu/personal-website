@@ -450,6 +450,14 @@ function initToolFilter() {
             }
         });
 
+        // Harness 区按类型分了多组：组内一张都没命中就整组收起，避免只剩一个空标题
+        Array.prototype.slice.call(document.querySelectorAll('.harness-group')).forEach(function(grp) {
+            var anyShown = Array.prototype.slice.call(grp.querySelectorAll('.tool-card')).some(function(card) {
+                return !card.hidden;
+            });
+            grp.hidden = !anyShown;
+        });
+
         zones.forEach(function(zone) {
             var hasVisible = Array.prototype.slice.call(zone.querySelectorAll('.tool-category')).some(function(sec) {
                 return !sec.hidden;
