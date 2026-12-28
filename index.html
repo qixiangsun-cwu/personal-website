@@ -8,7 +8,7 @@
     <meta name="baidu-site-verification" content="codeva-BTw7o3XKce" />
     <meta name="google-site-verification" content="VBjH1DqNMvsK41dZAJkg5wBZMJST0NkId0D9NvoWZR0" />
     <link rel="icon" type="image/svg+xml" href="favicon.svg?v=3">
-    <link rel="stylesheet" href="styles.css?v=20261228">
+    <link rel="stylesheet" href="styles.css?v=20261228b">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -1259,7 +1259,7 @@
         <div class="tool-zone" data-zone="harness">
             <div class="tool-zone-head">
                 <span class="tool-zone-badge zone-badge-harness"><i class="ph ph-cube" aria-hidden="true"></i> HARNESS 专题 · 智能体的外壳</span>
-                <p class="tool-zone-note">模型是大脑，Harness 是手脚。同一个模型换一套外壳，公开评测里通过率能差 15 个百分点——这一区讲清「壳」是什么，以及常见的外壳有哪些。</p>
+                <p class="tool-zone-note">模型是大脑，Harness 是手脚：它决定模型能看见什么、能动手到什么程度。同一模型换套外壳，公开评测里最好与最差能差十几个百分点——这一区讲清「壳」是什么、常见外壳有哪些、评测该怎么读。</p>
             </div>
         <details class="glass-card tool-category" open>
             <summary class="tool-category-header">
@@ -1271,11 +1271,13 @@
 
             <div class="harness-primer">
                 <h4>一个模型，为什么还需要一层「壳」</h4>
-                <p>Harness 的原意是马具里的<strong>挽具</strong>：负责把力气很大的马套到车上，往哪走由人决定。大模型也一样——它只会输出文字，要真去读文件、改代码、跑测试、看报错，得靠外面这层程序把它「套」到工作环境里。于是同一句需求、同一个模型，换个外壳，最后能不能把事办成，差别可能很大。</p>
+                <p>Harness 的本义是<strong>「装备」</strong>，后来才专指套在役畜身上、把力气传导到车上的那套挽具。软件工程里早就用这个词：<strong>test harness</strong> 指把程序架起来、灌数据、判通过的那套脚手架；AI 里的 agent harness 正是这条线的延伸——把模型架到文件、终端、测试环境里。</p>
+                <p>大模型只产出 token，其中也包括「我要调用某个工具」这类意图；真正去读文件、改代码、跑测试、看报错，要靠外面这层程序执行动作，再把结果喂回模型。于是同一句需求、同一个模型，换个外壳，能不能把事办成常常不一样。</p>
+                <div class="harness-origin"><i class="ph ph-book-open" aria-hidden="true"></i><span>术语小注：agent harness 借的是「把东西架起来跑」这层意思（driver / stub / oracle 组成测试架子），不是「给马套车」的字面隐喻。记住挽具这个画面没问题，但别把它当词源讲。</span></div>
                 <div class="harness-stack">
                     <div class="harness-stack-row">
                         <span class="harness-stack-icon"><i class="ph ph-brain" aria-hidden="true"></i></span>
-                        <span class="harness-stack-text"><b>模型</b>只会生成文字：推理、写代码片段，本身不会动手</span>
+                        <span class="harness-stack-text"><b>模型</b>只产出 token：推理、写代码片段，也包括「我要调用某个工具」的意图，落地要等外壳执行</span>
                     </div>
                     <div class="harness-stack-arrow"><i class="ph ph-arrow-down" aria-hidden="true"></i></div>
                     <div class="harness-stack-row is-core">
@@ -1288,6 +1290,7 @@
                         <span class="harness-stack-text"><b>环境</b>文件、终端、测试框架、浏览器、数据库——真正被改变的东西</span>
                     </div>
                 </div>
+                <p class="harness-parts-lead">外壳的职责拆开是下面六项，合起来其实回答四个问题：模型能看见什么（上下文）、能动手到什么程度（工具与权限）、失败怎么收场（重试与回滚）、人在回路里处在哪个位置（逐条确认还是全自动）。</p>
                 <ul class="harness-parts">
                     <li class="harness-part"><span><i class="ph ph-wrench" aria-hidden="true"></i>工具接口</span><em>读写文件、执行命令、搜索代码、调用 MCP 服务</em></li>
                     <li class="harness-part"><span><i class="ph ph-arrows-clockwise" aria-hidden="true"></i>循环与规划</span><em>想一步做一步，看到结果再决定下一步</em></li>
@@ -1436,9 +1439,12 @@
                     <li class="harness-rank"><span class="harness-rank-name">OpenCode 2.2.7</span><span class="harness-rank-bar"><span style="width:88.5%"></span></span><span class="harness-rank-val">67.7%</span></li>
                     <li class="harness-rank is-low"><span class="harness-rank-name">Exo（最低）</span><span class="harness-rank-bar"><span style="width:22%"></span></span><span class="harness-rank-val">54.4%</span></li>
                 </ul>
-                <p class="harness-eval-takeaway">同一个模型，最好与最差相差 <strong>15 个百分点</strong>（69.4% ↔ 54.4%）；连同一个产品换版本也能差一截——OpenCode 1.19.4 是 63.3%，到 2.2.7 抬到 67.7%。所以选型别只盯模型榜单，外壳和版本同样在决定成败。</p>
+                <div class="harness-eval-takeaway">
+                    <p>差距是真的，但要连区间一起读：题目只有 62 道，单套 248 次计分又都集中在这 62 个任务上，任务层面的 95% 区间大约 <strong>±11 个百分点</strong>——所以 69.4% 与 69.0% 谁高谁低没有意义，榜单真正给的是配对差值（harness gain）及其区间，看那个。</p>
+                    <p>另外，这块落差里混着「换产品」（OpenCode 1.19.4 → 2.2.7，63.3% → 67.7%）和「换配置」（DeepSeek 的 Minimal / Standard / Code / Creator 四档）；同一个外壳换模型也有 11 个百分点上下的落差（Codex CLI 在 GLM-5.3 上 58.1%，在 DeepSeek 上 69.4%）。所以结论不是「壳比模型重要」，而是两者量级相当、还得配套。</p>
+                </div>
             </div>
-            <p class="harness-foot">评测口径见 <a href="https://frontierharness.org/about/" target="_blank" rel="noopener">about</a>，完整榜单见 <a href="https://frontierharness.org/leaderboard/v1.1/" target="_blank" rel="noopener">leaderboard v1.1</a>，想把自己团队的外壳送测走 <a href="https://frontierharness.org/evaluate-your-own-harness/" target="_blank" rel="noopener">evaluate-your-own-harness</a>。上面的数字于 2026-12-28 抓取并自行汇总，仅作教学示例，不代表官方排名。另外 Aider、Goose、OpenHands、Amp、Hermes Agent 也是常见外壳；Cursor、Trae、Windsurf 这类编辑器可以理解为自带外壳的 IDE。</p>
+            <p class="harness-foot">评测口径见 <a href="https://frontierharness.org/about/" target="_blank" rel="noopener">about</a>，完整榜单见 <a href="https://frontierharness.org/leaderboard/v1.1/" target="_blank" rel="noopener">leaderboard v1.1</a>，想把自己团队的外壳送测走 <a href="https://frontierharness.org/evaluate-your-own-harness/" target="_blank" rel="noopener">evaluate-your-own-harness</a>。上面的数字于 2026-12-28 抓取并自行汇总，仅作教学示例，不代表官方排名；这里只取裸通过率、未复算配对差值区间，要排名次请回官网榜单。另外 Aider、Goose、OpenHands、Amp、Hermes Agent 也是常见外壳；Cursor、Trae、Windsurf 这类编辑器可以理解为自带外壳的 IDE。</p>
         </details>
         </div>
         </div>
