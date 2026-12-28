@@ -477,12 +477,16 @@ async function viewArchiveClass(code) {
               <span class="file-ext">${esc(fileExt(f.filename))}</span>
               <div class="file-name"><b>${esc(f.filename)}</b>
                 <span>${fileSize(f.size)} · ${(f.created_at || "").slice(0, 16).replace("T", " ")}</span></div>
-              <button class="btn btn-xs file-view" data-open="${f.id}" data-name="${esc(f.filename)}" data-mime="${esc(f.mime)}">查看</button>
+              <div class="file-actions">
+                <button class="btn btn-xs btn-soft file-print" data-print="${f.id}" data-name="${esc(f.filename)}" data-mime="${esc(f.mime)}" title="直接打印，无需下载">${icon("print")}打印</button>
+                <button class="btn btn-xs file-view" data-open="${f.id}" data-name="${esc(f.filename)}" data-mime="${esc(f.mime)}">查看</button>
+              </div>
             </div>`).join("")}
         </div>
       </div>`;
     }).join("")}</div>`;
   $$("[data-open]", $("#view")).forEach((x) => x.addEventListener("click", () => previewAttachment(x.dataset.open, x.dataset.name, x.dataset.mime)));
+  $$("[data-print]", $("#view")).forEach((x) => x.addEventListener("click", () => printAttachment(x.dataset.print, x.dataset.name, x.dataset.mime)));
 }
 
 /* ---------------- 首页 ---------------- */
@@ -1134,6 +1138,64 @@ function downloadBlob(url, name) {
   const a = document.createElement("a");
   a.href = url; a.download = name || "附件";
   document.body.appendChild(a); a.click(); a.remove();
+}
+
+/* 可直接在浏览器内打印的类型：PDF 与图片；其余（Word/Excel/压缩包等）回退下载 */
+function printableKind(mime, name) {
+  const m = String(mime || "").toLowerCase();
+  const ext = String(name || "").split(".").pop().toLowerCase();
+  if (m === "application/pdf" || ext === "pdf") return "pdf";
+  if (m.startsWith("image/") || ["jpg", "jpeg", "png", "gif", "webp"].includes(ext)) return "image";
+  return "other";
+}
+
+async function printAttachment(id, name, mime) {
+  const kind = printableKind(mime, name);
+  let blob;
+  try {
+    const res = await api(`/api/files/${id}`);
+    blob = await res.blob();
+  } catch (e) {
+    toast(`无法读取附件：${e.message}`, "err");
+    return;
+  }
+  const url = URL.createObjectURL(blob);
+
+  if (kind === "other") {
+    downloadBlob(url, name);
+    setTimeout(() => URL.revokeObjectURL(url), 300000);
+    toast("该格式不支持直接打印，已下载后可打印");
+    return;
+  }
+
+  const frame = document.createElement("iframe");
+  frame.style.cssText = "position:fixed;left:-9999px;top:0;width:800px;height:600px;border:0;";
+  document.body.appendChild(frame);
+  let done = false;
+  const cleanup = () => {
+    if (done) return;
+    done = true;
+    setTimeout(() => { frame.remove(); URL.revokeObjectURL(url); }, 15000);
+  };
+  let fired = false;
+  const fire = () => {
+    if (fired) return;
+    fired = true;
+    setTimeout(() => {
+      try {
+        frame.contentWindow.focus();
+        frame.contentWindow.print();
+      } catch (e) {
+        toast("当前浏览器未能直接打印，请点「查看」后打印", "err");
+      }
+      cleanup();
+    }, kind === "pdf" ? 700 : 200);
+  };
+  frame.onload = fire;
+  frame.onerror = () => { toast("打印预览加载失败", "err"); cleanup(); };
+  frame.src = url;
+  /* PDF 内置阅读器 onload 可能不触发，兜底延时打印 */
+  setTimeout(fire, kind === "pdf" ? 1200 : 400);
 }
 
 /* ---------------- 结算表 ---------------- */
