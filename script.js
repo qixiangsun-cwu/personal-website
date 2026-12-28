@@ -163,6 +163,9 @@ function initReveal(reduced) {
         });
     });
 
+    // threshold 必须为 0：工具区这类超长区块（一万多像素）一旦超过
+    // 「视口高度 / 0.06」，6% 的面积永远进不了视口，区块就永远不出场、整块空白。
+    // 只要有 1 像素进入（扣掉底部 60px 余量）就出场。
     var observer = new IntersectionObserver(function(entries) {
         entries.forEach(function(entry) {
             if (entry.isIntersecting) {
@@ -171,7 +174,7 @@ function initReveal(reduced) {
             }
         });
     }, {
-        threshold: 0.06,
+        threshold: 0,
         rootMargin: '0px 0px -60px 0px'
     });
 
